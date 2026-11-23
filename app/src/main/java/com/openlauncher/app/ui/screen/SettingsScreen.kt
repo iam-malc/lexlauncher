@@ -315,6 +315,20 @@ fun SettingsScreen(
 
             SettingsDivider()
 
+            SettingsRow(
+                label    = "Show Android System Bars",
+                sublabel = "Keep the head unit's status and navigation bars visible",
+                icon     = Icons.Default.Settings
+            ) {
+                Switch(
+                    checked         = settings.showSystemBars,
+                    onCheckedChange = { onUpdate { copy(showSystemBars = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
+            SettingsDivider()
+
             SettingsRow(label = "Unit System", sublabel = if (settings.unitSystem == UnitSystem.METRIC) "Metric (°C, km)" else "Imperial (°F, mi)", icon = Icons.Default.Straighten) {
                 Row {
                     FilterChip(
