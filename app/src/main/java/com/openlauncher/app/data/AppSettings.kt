@@ -7,6 +7,8 @@ enum class ClockStyle { DIGITAL, ANALOG }
 enum class UnitSystem { METRIC, IMPERIAL }
 enum class AppFont { SYSTEM, JETBRAINS_MONO, SOURCE_CODE_PRO }
 enum class DayNightMode { DARK, LIGHT, AUTO, SYSTEM }
+/** DAYTIME follows the launcher's day/night theme state (isDayMode). */
+enum class KeepScreenOnMode { OFF, ALWAYS, DAYTIME }
 enum class SidebarPosition { LEFT, RIGHT, BOTTOM }
 enum class GradientDirection { TOP_TO_BOTTOM, LEFT_TO_RIGHT, DIAGONAL, RADIAL }
 
@@ -109,7 +111,7 @@ data class AppSettings(
     val dayBrightness: Int = -1,
     val nightBrightness: Int = -1,
     val use24HourClock: Boolean = true,
-    val keepScreenOn: Boolean = false
+    val keepScreenOnMode: KeepScreenOnMode = KeepScreenOnMode.OFF
 )
 
 fun defaultShortcuts() = listOf(

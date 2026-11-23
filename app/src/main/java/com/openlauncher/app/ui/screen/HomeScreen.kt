@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Lightbulb as OutlinedLightbulb
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,6 +39,7 @@ import com.openlauncher.app.data.ClockStyle
 import com.openlauncher.app.data.computeWidgetMove
 import com.openlauncher.app.data.GRID_COLS
 import com.openlauncher.app.data.GRID_ROWS
+import com.openlauncher.app.data.KeepScreenOnMode
 import com.openlauncher.app.data.WidgetConfig
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
@@ -103,6 +105,9 @@ fun HomeScreen(
     isWifi: Boolean,
     isData: Boolean,
     isDayMode: Boolean = false,
+    keepScreenOnActive: Boolean = false,
+    keepScreenOnPaused: Boolean = false,
+    onToggleKeepScreenOn: () -> Unit = {},
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
@@ -184,6 +189,27 @@ fun HomeScreen(
             if (isWifi) Spacer(Modifier.width(6.dp))
             AnimatedVisibility(visible = isData, enter = fadeIn(), exit = fadeOut()) {
                 Icon(Icons.Default.SignalCellularAlt, "Data", tint = statusIconColor, modifier = Modifier.size(16.dp))
+            }
+            // Keep-screen-on quick toggle: only when a mode is chosen in Settings
+            if (settings.keepScreenOnMode != KeepScreenOnMode.OFF) {
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = onToggleKeepScreenOn, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        imageVector        = if (keepScreenOnPaused) Icons.Outlined.OutlinedLightbulb else Icons.Default.Lightbulb,
+                        contentDescription = when {
+                            keepScreenOnPaused -> "Keep screen on: off. Tap to turn on"
+                            keepScreenOnActive -> "Keep screen on: on. Tap to turn off"
+                            else               -> "Keep screen on: waiting for daytime. Tap to turn off"
+                        },
+                        // accent = holding screen on; dimmed accent = Daytime-only mode at night
+                        tint               = when {
+                            keepScreenOnPaused -> controlIconColor
+                            keepScreenOnActive -> accent
+                            else               -> accent.copy(alpha = 0.4f)
+                        },
+                        modifier           = Modifier.size(15.dp)
+                    )
+                }
             }
             if (isLandscape) {
                 Spacer(Modifier.width(8.dp))

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.openlauncher.app.data.DayNightMode
+import com.openlauncher.app.data.KeepScreenOnMode
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.GradientDirection
 import com.openlauncher.app.model.NavDestination
@@ -96,10 +97,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
             // Window flag: only holds the screen on while the launcher window is visible
-            LaunchedEffect(settingsLoaded, settings.keepScreenOn) {
+            val keepScreenOnPaused by vm.keepScreenOnPaused.collectAsStateWithLifecycle()
+            val keepScreenOnActive = !keepScreenOnPaused && when (settings.keepScreenOnMode) {
+                KeepScreenOnMode.OFF     -> false
+                KeepScreenOnMode.ALWAYS  -> true
+                KeepScreenOnMode.DAYTIME -> isDayMode
+            }
+            LaunchedEffect(settingsLoaded, keepScreenOnActive) {
                 if (settingsLoaded) {
                     val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                    if (settings.keepScreenOn) window.addFlags(flag) else window.clearFlags(flag)
+                    if (keepScreenOnActive) window.addFlags(flag) else window.clearFlags(flag)
                 }
             }
             val appPickerTarget by vm.appPickerTarget.collectAsStateWithLifecycle()
@@ -229,6 +236,9 @@ class MainActivity : ComponentActivity() {
                                         isWifi              = isWifi,
                                         isData              = isData,
                                         isDayMode           = isDayMode,
+                                        keepScreenOnActive  = keepScreenOnActive,
+                                        keepScreenOnPaused  = keepScreenOnPaused,
+                                        onToggleKeepScreenOn = vm::toggleKeepScreenOnPaused,
                                         onPlayPause         = vm::playPause,
                                         onNext              = vm::skipNext,
                                         onPrev              = vm::skipPrev,

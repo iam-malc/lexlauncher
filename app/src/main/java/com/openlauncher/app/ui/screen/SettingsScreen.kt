@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.openlauncher.app.data.AppFont
 import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.data.DayNightMode
+import com.openlauncher.app.data.KeepScreenOnMode
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.data.GradientDirection
@@ -464,14 +465,36 @@ fun SettingsScreen(
 
             SettingsRow(
                 label    = "Keep Screen On",
-                sublabel = "While the launcher is visible",
-                icon     = Icons.Default.LightMode
+                sublabel = when (settings.keepScreenOnMode) {
+                    KeepScreenOnMode.OFF     -> "Off — normal screen timeout"
+                    KeepScreenOnMode.ALWAYS  -> "Always, while the launcher is visible"
+                    KeepScreenOnMode.DAYTIME -> "When Display Mode is in day/light, while the launcher is visible"
+                },
+                icon     = Icons.Default.Lightbulb
             ) {
-                Switch(
-                    checked         = settings.keepScreenOn,
-                    onCheckedChange = { onUpdate { copy(keepScreenOn = it) } },
-                    colors          = switchColors(accent)
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    KeepScreenOnMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = settings.keepScreenOnMode == mode,
+                            onClick  = { onUpdate { copy(keepScreenOnMode = mode) } },
+                            label    = {
+                                Text(
+                                    text      = when (mode) {
+                                        KeepScreenOnMode.OFF     -> "Off"
+                                        KeepScreenOnMode.ALWAYS  -> "Always"
+                                        KeepScreenOnMode.DAYTIME -> "Daytime"
+                                    },
+                                    fontSize  = 9.sp,
+                                    letterSpacing = 0.5.sp
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = accent,
+                                selectedLabelColor     = Color.Black
+                            )
+                        )
+                    }
+                }
             }
 
             SettingsDivider()
