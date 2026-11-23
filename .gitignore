@@ -38,3 +38,8 @@ Thumbs.db
 
 # Kotlin
 .kotlin/
+
+# Local signing secrets
+keystore.properties
+*.pk8
+*.p12
