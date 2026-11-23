@@ -62,6 +62,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_SYSTEM_BARS      = booleanPreferencesKey("show_system_bars")
         val DAY_BRIGHTNESS        = intPreferencesKey("day_brightness")
         val NIGHT_BRIGHTNESS      = intPreferencesKey("night_brightness")
+        val USE_24_HOUR_CLOCK     = booleanPreferencesKey("use_24_hour_clock")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
@@ -140,7 +141,8 @@ class SettingsRepository(private val context: Context) {
                 useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor,
                 showSystemBars   = prefs[Keys.SHOW_SYSTEM_BARS] ?: defaults.showSystemBars,
                 dayBrightness    = (prefs[Keys.DAY_BRIGHTNESS] ?: defaults.dayBrightness).coerceIn(-1, 100),
-                nightBrightness  = (prefs[Keys.NIGHT_BRIGHTNESS] ?: defaults.nightBrightness).coerceIn(-1, 100)
+                nightBrightness  = (prefs[Keys.NIGHT_BRIGHTNESS] ?: defaults.nightBrightness).coerceIn(-1, 100),
+                use24HourClock   = prefs[Keys.USE_24_HOUR_CLOCK] ?: defaults.use24HourClock
             )
     }
 
@@ -200,6 +202,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SHOW_SYSTEM_BARS]   = s.showSystemBars
             prefs[Keys.DAY_BRIGHTNESS]     = s.dayBrightness
             prefs[Keys.NIGHT_BRIGHTNESS]   = s.nightBrightness
+            prefs[Keys.USE_24_HOUR_CLOCK]  = s.use24HourClock
     }
 
     suspend fun resetToDefaults() {

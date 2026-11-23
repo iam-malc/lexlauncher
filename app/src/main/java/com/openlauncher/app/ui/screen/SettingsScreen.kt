@@ -448,6 +448,20 @@ fun SettingsScreen(
 
             SettingsDivider()
 
+            SettingsRow(
+                label    = "24-Hour Clock",
+                sublabel = if (settings.use24HourClock) "14:30" else "2:30 PM",
+                icon     = Icons.Default.Schedule
+            ) {
+                Switch(
+                    checked         = settings.use24HourClock,
+                    onCheckedChange = { onUpdate { copy(use24HourClock = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
+            SettingsDivider()
+
             // Accent color
             SettingsRow(
                 label    = "Accent Color",
