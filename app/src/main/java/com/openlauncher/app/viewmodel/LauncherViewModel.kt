@@ -171,9 +171,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val active    = resized.filter { it.enabled && it.id in activeIds }
             val inactive  = resized.filter { !it.enabled || it.id !in activeIds }
             val target    = active.find { it.id == id }
-            copy(widgetLayout = if (target != null)
-                computeWidgetMove(active, id, target.gridX, target.gridY) + inactive
-            else resized)
+            val resolved  = target?.let { computeWidgetMove(active, id, it.gridX, it.gridY) }
+            when {
+                target == null   -> copy(widgetLayout = resized)
+                resolved == null -> this // doesn't fit: reject the resize
+                else             -> copy(widgetLayout = resolved + inactive)
+            }
         }
     }
 
@@ -182,7 +185,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val activeIds = activeWidgetIds()
             val active   = widgetLayout.filter { it.enabled && it.id in activeIds }
             val inactive = widgetLayout.filter { !it.enabled || it.id !in activeIds }
-            copy(widgetLayout = computeWidgetMove(active, id, gridX, gridY) + inactive)
+            val resolved = computeWidgetMove(active, id, gridX, gridY) ?: return@updateSettings this
+            copy(widgetLayout = resolved + inactive)
         }
     }
 
