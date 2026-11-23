@@ -104,7 +104,10 @@ data class AppSettings(
     val speedometerDigitalOnly: Boolean = false,
     val gradientDirection: GradientDirection = GradientDirection.DIAGONAL,
     val useCustomBackgroundColor: Boolean = false,
-    val showSystemBars: Boolean = false
+    val showSystemBars: Boolean = false,
+    // Launcher window brightness per day/night theme, 5..100 %; -1 = system default
+    val dayBrightness: Int = -1,
+    val nightBrightness: Int = -1
 )
 
 fun defaultShortcuts() = listOf(

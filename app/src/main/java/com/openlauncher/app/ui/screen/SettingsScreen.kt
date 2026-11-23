@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.*
+import kotlin.math.roundToInt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -436,6 +437,14 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            SettingsDivider()
+
+            BrightnessSetting("Day Brightness", settings.dayBrightness, accent) { onUpdate { copy(dayBrightness = it) } }
+
+            SettingsDivider()
+
+            BrightnessSetting("Night Brightness", settings.nightBrightness, accent) { onUpdate { copy(nightBrightness = it) } }
 
             SettingsDivider()
 
@@ -886,6 +895,34 @@ private fun SettingsSection(
         HorizontalDivider(color = dividerColor)
         Column(modifier = Modifier.fillMaxWidth(), content = content)
         HorizontalDivider(color = dividerColor)
+    }
+}
+
+/** Launcher brightness for one theme: switch off = system default (-1), on = 5..100 %. */
+@Composable
+private fun BrightnessSetting(label: String, value: Int, accent: Color, onChange: (Int) -> Unit) {
+    Column {
+        SettingsRow(
+            label    = label,
+            sublabel = if (value < 0) "System default" else "$value% — launcher screen only",
+            icon     = Icons.Default.BrightnessMedium
+        ) {
+            Switch(
+                checked         = value >= 0,
+                onCheckedChange = { onChange(if (it) 50 else -1) },
+                colors          = switchColors(accent)
+            )
+        }
+        if (value >= 0) {
+            Slider(
+                value         = value.toFloat(),
+                onValueChange = { onChange(it.roundToInt()) },
+                valueRange    = 5f..100f,
+                steps         = 18,
+                colors        = sliderColors(accent),
+                modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            )
+        }
     }
 }
 

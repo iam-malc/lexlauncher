@@ -85,6 +85,16 @@ class MainActivity : ComponentActivity() {
             val systemIsDark = isSystemInDarkTheme()
             val isDayMode = if (settings.dayNightMode == DayNightMode.SYSTEM) !systemIsDark else isDayModeVM
             val pickerSlot      by vm.shortcutPickerSlot.collectAsStateWithLifecycle()
+
+            // Launcher-only brightness: applies to this window, not the system setting
+            val brightness = if (isDayMode) settings.dayBrightness else settings.nightBrightness
+            LaunchedEffect(settingsLoaded, brightness) {
+                if (settingsLoaded) {
+                    window.attributes = window.attributes.apply {
+                        screenBrightness = if (brightness < 0) -1f else brightness / 100f
+                    }
+                }
+            }
             val appPickerTarget by vm.appPickerTarget.collectAsStateWithLifecycle()
 
             val accent         = Color(settings.accentColor)
