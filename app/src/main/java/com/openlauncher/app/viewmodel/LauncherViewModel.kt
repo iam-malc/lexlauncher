@@ -2,7 +2,9 @@ package com.openlauncher.app.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -10,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings as AndroidSettings
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.openlauncher.app.data.AppSettings
@@ -346,13 +349,29 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val intent = pm.getLaunchIntentForPackage(packageName)
             ?: pm.queryIntentActivities(
                 Intent(Intent.ACTION_MAIN).setPackage(packageName), 0
-            ).firstOrNull()?.activityInfo?.let { ai ->
+            ).firstOrNull {
+                // Skip activities we can't start (vendor/system-only ones on head units)
+                val ai = it.activityInfo
+                ai.exported && ai.enabled &&
+                    (ai.permission == null ||
+                        pm.checkPermission(ai.permission, app.packageName) == PackageManager.PERMISSION_GRANTED)
+            }?.activityInfo?.let { ai ->
                 Intent(Intent.ACTION_MAIN).apply {
                     setClassName(ai.packageName, ai.name)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }
-        intent?.let { app.startActivity(it) }
+        if (intent != null) {
+            try {
+                app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Package can disappear after the app list was loaded
+            } catch (_: SecurityException) {
+                // Some vendor activities are restricted to system apps
+            }
+        }
+        Toast.makeText(app, "This app cannot be opened", Toast.LENGTH_SHORT).show()
     }
 
     // ── Now Playing ───────────────────────────────────────────────────────────
