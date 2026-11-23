@@ -63,6 +63,7 @@ class SettingsRepository(private val context: Context) {
         val DAY_BRIGHTNESS        = intPreferencesKey("day_brightness")
         val NIGHT_BRIGHTNESS      = intPreferencesKey("night_brightness")
         val USE_24_HOUR_CLOCK     = booleanPreferencesKey("use_24_hour_clock")
+        val KEEP_SCREEN_ON        = booleanPreferencesKey("keep_screen_on")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
@@ -142,7 +143,8 @@ class SettingsRepository(private val context: Context) {
                 showSystemBars   = prefs[Keys.SHOW_SYSTEM_BARS] ?: defaults.showSystemBars,
                 dayBrightness    = (prefs[Keys.DAY_BRIGHTNESS] ?: defaults.dayBrightness).coerceIn(-1, 100),
                 nightBrightness  = (prefs[Keys.NIGHT_BRIGHTNESS] ?: defaults.nightBrightness).coerceIn(-1, 100),
-                use24HourClock   = prefs[Keys.USE_24_HOUR_CLOCK] ?: defaults.use24HourClock
+                use24HourClock   = prefs[Keys.USE_24_HOUR_CLOCK] ?: defaults.use24HourClock,
+                keepScreenOn     = prefs[Keys.KEEP_SCREEN_ON] ?: defaults.keepScreenOn
             )
     }
 
@@ -203,6 +205,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.DAY_BRIGHTNESS]     = s.dayBrightness
             prefs[Keys.NIGHT_BRIGHTNESS]   = s.nightBrightness
             prefs[Keys.USE_24_HOUR_CLOCK]  = s.use24HourClock
+            prefs[Keys.KEEP_SCREEN_ON]     = s.keepScreenOn
     }
 
     suspend fun resetToDefaults() {

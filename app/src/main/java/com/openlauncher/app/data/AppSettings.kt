@@ -108,7 +108,8 @@ data class AppSettings(
     // Launcher window brightness per day/night theme, 5..100 %; -1 = system default
     val dayBrightness: Int = -1,
     val nightBrightness: Int = -1,
-    val use24HourClock: Boolean = true
+    val use24HourClock: Boolean = true,
+    val keepScreenOn: Boolean = false
 )
 
 fun defaultShortcuts() = listOf(

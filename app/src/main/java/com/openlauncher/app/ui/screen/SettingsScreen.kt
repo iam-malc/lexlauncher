@@ -462,6 +462,20 @@ fun SettingsScreen(
 
             SettingsDivider()
 
+            SettingsRow(
+                label    = "Keep Screen On",
+                sublabel = "While the launcher is visible",
+                icon     = Icons.Default.LightMode
+            ) {
+                Switch(
+                    checked         = settings.keepScreenOn,
+                    onCheckedChange = { onUpdate { copy(keepScreenOn = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
+            SettingsDivider()
+
             // Accent color
             SettingsRow(
                 label    = "Accent Color",

@@ -95,6 +95,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            // Window flag: only holds the screen on while the launcher window is visible
+            LaunchedEffect(settingsLoaded, settings.keepScreenOn) {
+                if (settingsLoaded) {
+                    val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                    if (settings.keepScreenOn) window.addFlags(flag) else window.clearFlags(flag)
+                }
+            }
             val appPickerTarget by vm.appPickerTarget.collectAsStateWithLifecycle()
 
             val accent         = Color(settings.accentColor)
