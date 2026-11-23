@@ -1,6 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Optional release signing. Secrets stay outside the repo: path from env LEXLAUNCHER_KEYSTORE_PROPS,
+// else ~/headunit/keys/keystore.properties. If the file is missing, release builds stay unsigned.
+val keystorePropsFile = file(
+    System.getenv("LEXLAUNCHER_KEYSTORE_PROPS")
+        ?: "${System.getProperty("user.home")}/headunit/keys/keystore.properties"
+)
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.isFile) keystorePropsFile.inputStream().use { load(it) }
 }
 
 android {
@@ -17,12 +29,24 @@ android {
         versionName    = "0.0.5"
     }
 
+    signingConfigs {
+        if (!keystoreProps.isEmpty) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Default signing config for normal device testing (restores app visibility)
         }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
