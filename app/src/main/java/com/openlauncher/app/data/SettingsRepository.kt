@@ -64,6 +64,7 @@ class SettingsRepository(private val context: Context) {
         val NIGHT_BRIGHTNESS      = intPreferencesKey("night_brightness")
         val USE_24_HOUR_CLOCK     = booleanPreferencesKey("use_24_hour_clock")
         val KEEP_SCREEN_ON_MODE   = stringPreferencesKey("keep_screen_on_mode")
+        val COMPASS_APP_PACKAGE   = stringPreferencesKey("compass_app_package")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
@@ -144,7 +145,8 @@ class SettingsRepository(private val context: Context) {
                 dayBrightness    = (prefs[Keys.DAY_BRIGHTNESS] ?: defaults.dayBrightness).coerceIn(-1, 100),
                 nightBrightness  = (prefs[Keys.NIGHT_BRIGHTNESS] ?: defaults.nightBrightness).coerceIn(-1, 100),
                 use24HourClock   = prefs[Keys.USE_24_HOUR_CLOCK] ?: defaults.use24HourClock,
-                keepScreenOnMode = prefs[Keys.KEEP_SCREEN_ON_MODE]?.let { runCatching { KeepScreenOnMode.valueOf(it) }.getOrNull() } ?: defaults.keepScreenOnMode
+                keepScreenOnMode = prefs[Keys.KEEP_SCREEN_ON_MODE]?.let { runCatching { KeepScreenOnMode.valueOf(it) }.getOrNull() } ?: defaults.keepScreenOnMode,
+                compassAppPackage = prefs[Keys.COMPASS_APP_PACKAGE] ?: defaults.compassAppPackage
             )
     }
 
@@ -206,6 +208,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.NIGHT_BRIGHTNESS]   = s.nightBrightness
             prefs[Keys.USE_24_HOUR_CLOCK]  = s.use24HourClock
             prefs[Keys.KEEP_SCREEN_ON_MODE] = s.keepScreenOnMode.name
+            prefs[Keys.COMPASS_APP_PACKAGE] = s.compassAppPackage
     }
 
     suspend fun resetToDefaults() {

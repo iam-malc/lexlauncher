@@ -138,6 +138,9 @@ fun HomeScreen(
     onRadioSwitchAm: () -> Unit = {},
     onRadioTune: (band: String, freq: Float) -> Unit = { _, _ -> },
     onAssignRadio: () -> Unit = {},
+    onTapCompass: () -> Unit = {},
+    onAssignCompass: () -> Unit = {},
+    onClearCompass: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val accent       = Color(settings.accentColor)
@@ -464,6 +467,9 @@ fun HomeScreen(
                             bearing   = (bearing + settings.compassOffset + 360f) % 360f,
                             accent    = accent,
                             isDayMode = isDayMode,
+                            // Outside edit mode: tap opens the compass app; long-press keeps the menu
+                            onTap       = if (editMode) null else onTapCompass,
+                            onLongPress = { contextMenuId = w.id },
                             modifier  = Modifier.fillMaxSize()
                         )
                         "ALTIMETER" -> AltimeterWidget(
@@ -537,6 +543,9 @@ fun HomeScreen(
             carPlayPackage      = settings.carPlayPackage,
             androidAutoPackage  = settings.androidAutoPackage,
             pipAppPackage       = settings.pipAppPackage,
+            compassAppPackage   = settings.compassAppPackage,
+            onAssignCompass     = { contextMenuId = null; onAssignCompass() },
+            onClearCompass      = { contextMenuId = null; onClearCompass() },
             isDayMode           = isDayMode,
             onResize            = { contextMenuId = null; resizingId = id },
             onAssignCarPlay     = { contextMenuId = null; onAssignCarPlay() },
@@ -592,6 +601,9 @@ private fun WidgetContextMenu(
     carPlayPackage: String = "",
     androidAutoPackage: String = "",
     pipAppPackage: String = "",
+    compassAppPackage: String = "",
+    onAssignCompass: () -> Unit = {},
+    onClearCompass: () -> Unit = {},
     isDayMode: Boolean,
     onResize: () -> Unit,
     onAssignCarPlay: () -> Unit,
@@ -685,6 +697,14 @@ private fun WidgetContextMenu(
                 if (androidAutoPackage.isNotEmpty()) {
                     HorizontalDivider(color = menuDivider)
                     ContextRow("CLEAR ANDROID AUTO APP", Icons.Default.DirectionsCar, Color(0xFF884444), onClearAndroidAuto, isDayMode = isDayMode)
+                }
+            }
+            if (widgetId == "TELEMETRY") {
+                HorizontalDivider(color = menuDivider)
+                ContextRow("ASSIGN COMPASS APP", Icons.Default.Explore, accent, onAssignCompass, isDayMode = isDayMode)
+                if (compassAppPackage.isNotEmpty()) {
+                    HorizontalDivider(color = menuDivider)
+                    ContextRow("CLEAR COMPASS APP", Icons.Default.Explore, Color(0xFF884444), onClearCompass, isDayMode = isDayMode)
                 }
             }
 

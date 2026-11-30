@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,12 +24,16 @@ import androidx.compose.ui.unit.sp
 import com.openlauncher.app.util.LocationData
 import kotlin.math.abs
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TelemetryWidget(
     location: LocationData?,
     bearing: Float,
     accent: Color,
     isDayMode: Boolean = false,
+    // null = not tappable (edit mode, where the grid handles taps)
+    onTap: (() -> Unit)? = null,
+    onLongPress: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
@@ -47,7 +52,14 @@ fun TelemetryWidget(
     }
 
     Column(
-        modifier = modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier = modifier
+            .then(
+                // The widget handles both gestures itself: an inner tap handler would
+                // otherwise swallow the grid's long-press that opens the widget menu
+                if (onTap != null) Modifier.combinedClickable(onClick = onTap, onLongClick = onLongPress)
+                else Modifier
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         // ── Compass ring — fills available space ─────────────────────────────

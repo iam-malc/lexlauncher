@@ -122,7 +122,33 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     // ── CarPlay / Android Auto picker ─────────────────────────────────────────
-    enum class AppPickerTarget { CARPLAY, ANDROID_AUTO, PIP, RADIO }
+    // Apps for the unassigned default sidebar slots and the compass tap, first installed wins.
+    // ponytail: fixed lists for the TopWay IS250 unit (+ szchoiceway radio upstream supports);
+    // a slot the user assigns always overrides these.
+    private val defaultSlotApps = mapOf(
+        DefaultShortcutIcon.RADIO to listOf("com.tw.radio", "com.szchoiceway.radio"),
+        DefaultShortcutIcon.MUSIC to listOf("com.tw.music"),
+        DefaultShortcutIcon.PHONE to listOf("com.tw.bt")
+    )
+    private val knownGpsApps = listOf(
+        "com.androits.gps.test.pro", "com.androits.gps.test.free",
+        "com.chartcross.gpstest", "com.eclipsim.gpsstatus2"
+    )
+
+    fun defaultAppFor(icon: DefaultShortcutIcon): String {
+        if (icon == DefaultShortcutIcon.RADIO && settings.value.radioPackage.isNotEmpty()) return settings.value.radioPackage
+        return defaultSlotApps[icon].orEmpty().firstOrNull { packageInstalled(it) }.orEmpty()
+    }
+
+    /** Compass tap: the assigned app, else a known GPS app, else ask which app to use. */
+    fun openCompassApp() {
+        val pkg = settings.value.compassAppPackage.ifEmpty { knownGpsApps.firstOrNull { packageInstalled(it) }.orEmpty() }
+        if (pkg.isNotEmpty()) launchApp(pkg) else startCompassPicker()
+    }
+
+    fun clearCompassApp() = updateSettings { copy(compassAppPackage = "") }
+
+    enum class AppPickerTarget { CARPLAY, ANDROID_AUTO, PIP, RADIO, COMPASS }
 
     private val _appPickerTarget = MutableStateFlow<AppPickerTarget?>(null)
     val carPlayPickerActive: StateFlow<Boolean> = MutableStateFlow(false) // kept for compat
@@ -148,12 +174,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _nav.value = NavDestination.APP_LIBRARY
     }
 
+    fun startCompassPicker() {
+        _appPickerTarget.value = AppPickerTarget.COMPASS
+        _nav.value = NavDestination.APP_LIBRARY
+    }
+
     fun assignPickerApp(app: AppInfo) {
         when (_appPickerTarget.value) {
             AppPickerTarget.CARPLAY      -> updateSettings { copy(carPlayPackage = app.packageName) }
             AppPickerTarget.ANDROID_AUTO -> updateSettings { copy(androidAutoPackage = app.packageName) }
             AppPickerTarget.PIP          -> updateSettings { copy(pipAppPackage = app.packageName) }
             AppPickerTarget.RADIO        -> updateSettings { copy(radioPackage = app.packageName) }
+            AppPickerTarget.COMPASS      -> updateSettings { copy(compassAppPackage = app.packageName) }
             null -> {}
         }
         _appPickerTarget.value = null

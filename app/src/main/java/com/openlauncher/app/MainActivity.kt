@@ -209,9 +209,10 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onShortcutClick = { slot ->
                                         val shortcut = settings.shortcuts[slot]
-                                        if (shortcut.packageName.isNotEmpty()) {
-                                            vm.launchApp(shortcut.packageName)
-                                        }
+                                        // Unassigned default slots used to do nothing on tap. Use the
+                                        // unit's matching app, or open the picker so a tap is never dead.
+                                        val pkg = shortcut.packageName.ifEmpty { vm.defaultAppFor(shortcut.defaultIcon) }
+                                        if (pkg.isNotEmpty()) vm.launchApp(pkg) else vm.startShortcutPicker(slot)
                                     },
                                     onShortcutLongPress  = { slot -> vm.startShortcutPicker(slot) },
                                     onShortcutRemove     = { slot -> vm.removeShortcut(slot) },
@@ -276,7 +277,10 @@ class MainActivity : ComponentActivity() {
                                         onRadioCycleFm        = { vm.radioCycleFm() },
                                         onRadioSwitchAm       = { vm.radioSwitchAm() },
                                         onRadioTune           = { band, freq -> vm.radioTune(band, freq) },
-                                        onAssignRadio         = { vm.startRadioPicker() }
+                                        onAssignRadio         = { vm.startRadioPicker() },
+                                        onTapCompass          = { vm.openCompassApp() },
+                                        onAssignCompass       = { vm.startCompassPicker() },
+                                        onClearCompass        = { vm.clearCompassApp() }
                                     )
 
                                     NavDestination.APP_LIBRARY -> AppLibraryScreen(
@@ -289,6 +293,7 @@ class MainActivity : ComponentActivity() {
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.ANDROID_AUTO -> "CHOOSE ANDROID AUTO APP"
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.PIP          -> "CHOOSE PIP APP"
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.RADIO        -> "CHOOSE RADIO APP"
+                                            com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.COMPASS      -> "CHOOSE COMPASS APP"
                                             else -> "CHOOSE CARPLAY APP"
                                         },
                                         accent              = accent,

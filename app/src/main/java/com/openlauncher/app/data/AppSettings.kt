@@ -111,7 +111,9 @@ data class AppSettings(
     val dayBrightness: Int = -1,
     val nightBrightness: Int = -1,
     val use24HourClock: Boolean = true,
-    val keepScreenOnMode: KeepScreenOnMode = KeepScreenOnMode.OFF
+    val keepScreenOnMode: KeepScreenOnMode = KeepScreenOnMode.OFF,
+    // App opened by tapping the compass widget; empty = first installed known GPS app
+    val compassAppPackage: String = ""
 )
 
 fun defaultShortcuts() = listOf(
