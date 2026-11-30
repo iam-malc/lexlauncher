@@ -333,11 +333,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     try {
                         val label = pm.getApplicationLabel(appInfo).toString()
                         if (label.isBlank()) return@mapNotNull null
+                        val inFirmware = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                        // Head units install their car apps silently (TopWay's carchoose runs
+                        // `pm install -r` as the system user), which records no installer. Apps
+                        // installed through the install prompt or a store record one.
+                        @Suppress("DEPRECATION")
+                        val installer = runCatching { pm.getInstallerPackageName(appInfo.packageName) }.getOrNull()
                         AppInfo(
                             packageName = appInfo.packageName,
                             appName     = label,
                             icon        = pm.getApplicationIcon(appInfo),
-                            isSystemApp = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                            isSystemApp = inFirmware || installer == null,
+                            canLaunch   = resolveLaunchIntent(pm, appInfo.packageName) != null
                         )
                     } catch (_: Exception) { null }
                 }
@@ -347,11 +354,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun launchApp(packageName: String) {
-        val app = getApplication<Application>()
-        val pm  = app.packageManager
-        // Try standard launch intent first; fall back to first ACTION_MAIN activity in package
-        val intent = pm.getLaunchIntentForPackage(packageName)
+    /** Try standard launch intent first; fall back to first startable ACTION_MAIN activity in package. */
+    private fun resolveLaunchIntent(pm: PackageManager, packageName: String): Intent? {
+        val self = getApplication<Application>().packageName
+        return pm.getLaunchIntentForPackage(packageName)
             ?: pm.queryIntentActivities(
                 Intent(Intent.ACTION_MAIN).setPackage(packageName), 0
             ).firstOrNull {
@@ -359,13 +365,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 val ai = it.activityInfo
                 ai.exported && ai.enabled &&
                     (ai.permission == null ||
-                        pm.checkPermission(ai.permission, app.packageName) == PackageManager.PERMISSION_GRANTED)
+                        pm.checkPermission(ai.permission, self) == PackageManager.PERMISSION_GRANTED)
             }?.activityInfo?.let { ai ->
                 Intent(Intent.ACTION_MAIN).apply {
                     setClassName(ai.packageName, ai.name)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }
+    }
+
+    fun launchApp(packageName: String) {
+        val app = getApplication<Application>()
+        val intent = resolveLaunchIntent(app.packageManager, packageName)
         if (intent != null) {
             try {
                 app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

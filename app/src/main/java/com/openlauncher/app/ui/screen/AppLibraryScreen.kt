@@ -30,7 +30,8 @@ import androidx.core.graphics.drawable.toBitmap
 import com.openlauncher.app.model.AppInfo
 import com.openlauncher.app.ui.theme.LocalDayMode
 
-private enum class AppFilter { USER, SYSTEM, ALL }
+// Tab order on screen: All | System | Installed
+private enum class AppFilter { ALL, SYSTEM, USER }
 
 private val TILE_RADIUS = RoundedCornerShape(4.dp)
 
@@ -59,17 +60,21 @@ fun AppLibraryScreen(
 
     val anyPickerMode = isPickerMode || isCarPlayPickerMode
     var query     by remember { mutableStateOf("") }
-    var appFilter by remember { mutableStateOf(AppFilter.USER) }
+    var appFilter by remember { mutableStateOf(AppFilter.ALL) }
 
     val filtered = remember(apps, query, appFilter, anyPickerMode) {
         val byName = if (query.isBlank()) apps
                      else apps.filter { it.appName.contains(query, ignoreCase = true) }
         // In picker mode always show everything so shortcuts can be set to any app
         if (anyPickerMode) byName
-        else when (appFilter) {
-            AppFilter.USER   -> byName.filter { !it.isSystemApp }
-            AppFilter.SYSTEM -> byName.filter { it.isSystemApp }
-            AppFilter.ALL    -> byName
+        else {
+            // Browsing: only apps that can actually be opened (no overlays, libraries, providers)
+            val openable = byName.filter { it.canLaunch }
+            when (appFilter) {
+                AppFilter.ALL    -> openable
+                AppFilter.SYSTEM -> openable.filter { it.isSystemApp }
+                AppFilter.USER   -> openable.filter { !it.isSystemApp }
+            }
         }
     }
 

@@ -6,5 +6,8 @@ data class AppInfo(
     val packageName: String,
     val appName: String,
     val icon: Drawable,
-    val isSystemApp: Boolean = false
+    /** Came with the unit: part of the firmware, or installed silently by it (no installer recorded). */
+    val isSystemApp: Boolean = false,
+    /** Has an activity launchApp() can start — same check as launchApp. */
+    val canLaunch: Boolean = true
 )
