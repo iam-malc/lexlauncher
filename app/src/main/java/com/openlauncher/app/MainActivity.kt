@@ -182,12 +182,10 @@ class MainActivity : ComponentActivity() {
                         val isBottomBar    = settings.sidebarPosition == SidebarPosition.BOTTOM
                         val layoutDivColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
 
+                        // ponytail: sidebar follows UI Scale fully (upstream damped it to 35%, which left
+                        // the most-pressed buttons tiny on a 160 dpi head unit). Its shortcut list scrolls,
+                        // so a larger sidebar can't overflow.
                         val sidebarContent: @Composable () -> Unit = {
-                            val sidebarDensity = Density(
-                                density = baseDensity.density * (1.0f + (settings.uiScale - 1.0f) * 0.35f),
-                                fontScale = baseDensity.fontScale
-                            )
-                            CompositionLocalProvider(LocalDensity provides sidebarDensity) {
                                 Sidebar(
                                     currentDest   = nav,
                                     settings      = settings,
@@ -212,7 +210,6 @@ class MainActivity : ComponentActivity() {
                                     onShortcutSetIcon    = { slot, icon -> vm.setShortcutIcon(slot, icon) },
                                     onReorder            = { from, to -> vm.reorderShortcut(from, to) }
                                 )
-                            }
                         }
 
                         val mainPane: @Composable (Modifier) -> Unit = { paneModifier ->
