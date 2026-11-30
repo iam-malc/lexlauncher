@@ -131,6 +131,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         DefaultShortcutIcon.PHONE to listOf("com.tw.bt")
     )
     private val knownGpsApps = listOf(
+        "com.android.gpstest.osmdroid", "com.android.gpstest",   // GPSTest (F-Droid, Play)
         "com.androits.gps.test.pro", "com.androits.gps.test.free",
         "com.chartcross.gpstest", "com.eclipsim.gpsstatus2"
     )
