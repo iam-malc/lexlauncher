@@ -1,10 +1,15 @@
 package com.openlauncher.app.ui.widget
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -32,6 +37,15 @@ fun TelemetryWidget(
     val cardinalMain = if (isDayMode) Color(0xFF555555) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
     val cardinalSub  = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
     val arrowColor   = if (isDayMode) Color(0xFF222222) else MaterialTheme.colorScheme.onBackground
+
+    // Turn smoothly between ~1 Hz GPS headings, always the short way round
+    // (going straight from 350° to 10° would spin 340° the wrong way).
+    val rotation = remember { Animatable(bearing) }
+    LaunchedEffect(bearing) {
+        val delta = ((bearing - rotation.value) % 360f + 540f) % 360f - 180f
+        rotation.animateTo(rotation.value + delta, tween(durationMillis = 600, easing = LinearOutSlowInEasing))
+    }
+
     Column(
         modifier = modifier.padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
@@ -56,7 +70,7 @@ fun TelemetryWidget(
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { rotationZ = -bearing }
+                        .graphicsLayer { rotationZ = -rotation.value }
                 ) {
                     val cx = size.width  / 2f
                     val cy = size.height / 2f
@@ -74,7 +88,7 @@ fun TelemetryWidget(
                 Box(
                     modifier         = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { rotationZ = -bearing },
+                        .graphicsLayer { rotationZ = -rotation.value },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

@@ -39,6 +39,12 @@ class LocationCompassManager(context: Context) {
     private var bearingSin   = 0f
     private var bearingCos   = 1f   // initial: pointing north
     private var lastLocationForBearing: Location? = null
+    // In a car, direction of travel from GPS is the real heading. A dash-mounted unit's
+    // magnetometer (screen near-upright, surrounded by steel/speakers) is unreliable, so
+    // it may only drive the compass when no GPS heading has arrived recently (parked).
+    private var lastGpsHeadingMs = 0L
+    private var lastGpsFixMs = 0L
+    private val gpsHeadingWins get() = System.currentTimeMillis() - lastGpsHeadingMs < 5_000L
 
     private val sensorListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
@@ -50,6 +56,7 @@ class LocationCompassManager(context: Context) {
                     System.arraycopy(event.values, 0, geomagnetic, 0, 3)
                 }
             }
+            if (gpsHeadingWins) return
             val r = FloatArray(9)
             val i = FloatArray(9)
             if (SensorManager.getRotationMatrix(r, i, gravity, geomagnetic)) {
@@ -68,6 +75,14 @@ class LocationCompassManager(context: Context) {
 
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(loc: Location) {
+            // Network (cell/Wi-Fi) fixes carry no speed and are far less accurate: while GPS
+            // is live they'd zero the speedometer every few seconds. Use them only without GPS.
+            val now = System.currentTimeMillis()
+            // Fix age from its own clock, so the cached last-known GPS fix at startup doesn't count as live
+            val fixAgeMs = (android.os.SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos) / 1_000_000
+            if (loc.provider == LocationManager.GPS_PROVIDER) { if (fixAgeMs < 10_000L) lastGpsFixMs = now }
+            else if (now - lastGpsFixMs < 10_000L) return
+
             _location.value = LocationData(
                 latitude  = loc.latitude,
                 longitude = loc.longitude,
@@ -76,24 +91,25 @@ class LocationCompassManager(context: Context) {
                 speedMps  = if (loc.hasSpeed()) loc.speed else 0f
             )
 
-            // 1. If GPS has a hardware-computed bearing, use it (works offline)
-            if (loc.hasBearing() && loc.bearing != 0f) {
+            // Heading comes from GPS fixes only: network (cell/Wi-Fi) fixes can be tens of
+            // metres off, so a bearing derived from them points anywhere. Below walking pace
+            // GPS course is noise, so the last heading is held.
+            if (loc.provider != LocationManager.GPS_PROVIDER) return
+            val moving = !loc.hasSpeed() || loc.speed >= MIN_HEADING_SPEED_MPS
+            if (!moving) return
+
+            if (loc.hasBearing()) {
+                // 1. GNSS course over ground (0° = north is valid, not "missing")
                 _bearing.value = loc.bearing
+                lastGpsHeadingMs = System.currentTimeMillis()
             } else {
-                // 2. Math fallback: Calculate bearing between consecutive location points (works offline & sensor-less!)
+                // 2. Fallback: bearing between consecutive GPS fixes
                 val lastLoc = lastLocationForBearing
-                if (lastLoc != null) {
-                    val distance = lastLoc.distanceTo(loc)
-                    // Ensure the distance is enough to overcome GPS jitter (e.g. 3 meters)
-                    if (distance > 3f) {
-                        val computedBearing = lastLoc.bearingTo(loc)
-                        // Normalize bearing to 0-360
-                        _bearing.value = (computedBearing + 360f) % 360f
-                        lastLocationForBearing = loc
-                    }
-                } else {
-                    lastLocationForBearing = loc
+                if (lastLoc != null && lastLoc.distanceTo(loc) > 3f) {   // beat GPS jitter
+                    _bearing.value = (lastLoc.bearingTo(loc) + 360f) % 360f
+                    lastGpsHeadingMs = System.currentTimeMillis()
                 }
+                if (lastLoc == null || lastLoc.distanceTo(loc) > 3f) lastLocationForBearing = loc
             }
         }
         @Deprecated("Deprecated in Java")
@@ -119,8 +135,10 @@ class LocationCompassManager(context: Context) {
         // GPS Provider (Works 100% offline, sat-based)
         try {
             if (locationManager.allProviders.contains(LocationManager.GPS_PROVIDER)) {
+                // 1 s / 0 m: the compass and speedometer need every fix while driving
+                // (3 s / 5 m left the compass frozen between jumps and the speedo stuck when stopped)
                 locationManager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER, 3000L, 5f, locationListener
+                    LocationManager.GPS_PROVIDER, 1000L, 0f, locationListener
                 )
                 locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let {
                     locationListener.onLocationChanged(it)
@@ -145,5 +163,10 @@ class LocationCompassManager(context: Context) {
         sensorManager.unregisterListener(sensorListener)
         locationManager.removeUpdates(locationListener)
         lastLocationForBearing = null
+    }
+
+    private companion object {
+        // ~5 km/h: below this GPS course is noise (car stopped or crawling)
+        const val MIN_HEADING_SPEED_MPS = 1.4f
     }
 }
