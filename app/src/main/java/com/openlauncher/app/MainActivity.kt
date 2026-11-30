@@ -73,6 +73,14 @@ class MainActivity : ComponentActivity() {
                 if (settingsLoaded) applySystemBars(settings.showSystemBars)
             }
             val nav            by vm.nav.collectAsStateWithLifecycle()
+            // A launcher must never close on Back: with no handler Android 10 finishes the
+            // activity and drops to the vendor home app underneath. Back = go Home instead.
+            androidx.activity.compose.BackHandler {
+                vm.cancelShortcutPicker()
+                vm.cancelCarPlayPicker()
+                vm.exitRearrangeMode()
+                vm.navigate(NavDestination.HOME)
+            }
             val apps        by vm.apps.collectAsStateWithLifecycle()
             val appsLoading by vm.appsLoading.collectAsStateWithLifecycle()
             val nowPlaying  by vm.nowPlaying.collectAsStateWithLifecycle()
