@@ -198,61 +198,61 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun clearPipApp()          { updateSettings { copy(pipAppPackage = "") } }
     fun clearRadioApp()        { updateSettings { copy(radioPackage = "") } }
 
-    fun updateWidgetConfig(id: String, spanX: Int, spanY: Int) {
-        updateSettings {
-            val resized = widgetLayout.map { w ->
-                if (w.id == id) w.copy(
-                    spanX = spanX.coerceIn(1, GRID_COLS - w.gridX),
-                    spanY = spanY.coerceIn(1, GRID_ROWS - w.gridY)
-                ) else w
-            }
-            // Re-run collision resolution so enlarging a widget pushes neighbors
-            // aside instead of stacking on top of them
-            val activeIds = activeWidgetIds()
-            val active    = resized.filter { it.enabled && it.id in activeIds }
-            val inactive  = resized.filter { !it.enabled || it.id !in activeIds }
-            val target    = active.find { it.id == id }
-            val resolved  = target?.let { computeWidgetMove(active, id, it.gridX, it.gridY) }
-            when {
-                target == null   -> copy(widgetLayout = resized)
-                resolved == null -> this // doesn't fit: reject the resize
-                else             -> copy(widgetLayout = resolved + inactive)
-            }
+    /** New layout with [id] resized, or null if it doesn't fit (neighbours can't be pushed aside). */
+    private fun AppSettings.resizedLayout(id: String, spanX: Int, spanY: Int): List<com.openlauncher.app.data.WidgetConfig>? {
+        val resized = widgetLayout.map { w ->
+            if (w.id == id) w.copy(
+                spanX = spanX.coerceIn(1, GRID_COLS - w.gridX),
+                spanY = spanY.coerceIn(1, GRID_ROWS - w.gridY)
+            ) else w
         }
+        // Re-run collision resolution so enlarging a widget pushes neighbors
+        // aside instead of stacking on top of them
+        val activeIds = activeWidgetIds()
+        val active    = resized.filter { it.enabled && it.id in activeIds }
+        val inactive  = resized.filter { !it.enabled || it.id !in activeIds }
+        val target    = active.find { it.id == id } ?: return resized
+        return computeWidgetMove(active, id, target.gridX, target.gridY)?.plus(inactive)
+    }
+
+    /** New layout with [id] moved to (gridX, gridY), or null if it doesn't fit there. */
+    private fun AppSettings.movedLayout(id: String, gridX: Int, gridY: Int): List<com.openlauncher.app.data.WidgetConfig>? {
+        val activeIds = activeWidgetIds()
+        val active   = widgetLayout.filter { it.enabled && it.id in activeIds }
+        val inactive = widgetLayout.filter { !it.enabled || it.id !in activeIds }
+        return computeWidgetMove(active, id, gridX, gridY)?.plus(inactive)
+    }
+
+    // Layout changes that can't fit used to be dropped silently; say why instead.
+    private fun toast(msg: String) = Toast.makeText(getApplication(), msg, Toast.LENGTH_LONG).show()
+
+    fun updateWidgetConfig(id: String, spanX: Int, spanY: Int) {
+        if (settings.value.resizedLayout(id, spanX, spanY) == null) {
+            toast("No room for that size — shrink or remove another widget first")
+            return
+        }
+        updateSettings { resizedLayout(id, spanX, spanY)?.let { copy(widgetLayout = it) } ?: this }
     }
 
     fun moveWidgetConfig(id: String, gridX: Int, gridY: Int) {
-        updateSettings {
-            val activeIds = activeWidgetIds()
-            val active   = widgetLayout.filter { it.enabled && it.id in activeIds }
-            val inactive = widgetLayout.filter { !it.enabled || it.id !in activeIds }
-            val resolved = computeWidgetMove(active, id, gridX, gridY) ?: return@updateSettings this
-            copy(widgetLayout = resolved + inactive)
+        if (settings.value.movedLayout(id, gridX, gridY) == null) {
+            toast("Doesn't fit there — the tiles it would push can't be placed anywhere")
+            return
         }
+        updateSettings { movedLayout(id, gridX, gridY)?.let { copy(widgetLayout = it) } ?: this }
     }
 
     fun addWidget(id: String) {
+        // A full grid no longer auto-shrinks the biggest widget (it silently shrank
+        // Now Playing and never grew it back): the user chooses what to shrink or remove.
+        if (settings.value.let { s -> freeCellIn(s.widgetLayout, s.activeWidgetIds()) } == null) {
+            toast("All cells are full — shrink or remove a widget first")
+            return
+        }
         updateSettings {
             val activeIds = activeWidgetIds()
-            var layout    = widgetLayout
-            var cell      = freeCellIn(layout, activeIds)
-
-            // If grid is full, shrink the largest multi-cell widget by one span to make room
-            if (cell == null) {
-                val candidate = layout
-                    .filter { it.enabled && it.id in activeIds && it.spanX * it.spanY > 1 }
-                    .maxByOrNull { it.spanX * it.spanY }
-                if (candidate != null) {
-                    layout = layout.map { w ->
-                        if (w.id == candidate.id)
-                            if (w.spanY > 1) w.copy(spanY = w.spanY - 1) else w.copy(spanX = w.spanX - 1)
-                        else w
-                    }
-                    cell = freeCellIn(layout, activeIds)
-                }
-            }
-
-            val cell_ = cell ?: return@updateSettings this
+            val layout    = widgetLayout
+            val cell_     = freeCellIn(layout, activeIds) ?: return@updateSettings this
 
             val withShow = when (id) {
                 "CLOCK"       -> copy(showClock = true)

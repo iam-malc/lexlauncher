@@ -173,7 +173,13 @@ fun computeWidgetMove(
     }
 
     for (w in displaced) {
-        val pos = firstFreeGridPos(w.spanX, w.spanY, occupied) ?: return null
+        // Swap first: the displaced widget takes the mover's old spot if it fits there,
+        // so dropping A on B swaps them instead of B jumping to the first free cell.
+        val swap = (moving.gridX to moving.gridY).takeIf { (x, y) ->
+            x + w.spanX <= GRID_COLS && y + w.spanY <= GRID_ROWS &&
+                (0 until w.spanX).all { dx -> (0 until w.spanY).all { dy -> (x + dx to y + dy) !in occupied } }
+        }
+        val pos = swap ?: firstFreeGridPos(w.spanX, w.spanY, occupied) ?: return null
         val resolved = w.copy(gridX = pos.first, gridY = pos.second)
         result.add(resolved)
         for (dx in 0 until resolved.spanX) for (dy in 0 until resolved.spanY) occupied.add(resolved.gridX + dx to resolved.gridY + dy)

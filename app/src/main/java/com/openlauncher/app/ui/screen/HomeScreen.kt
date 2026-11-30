@@ -7,7 +7,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -50,6 +53,35 @@ import com.openlauncher.app.util.LocationData
 
 private val WIDGET_RADIUS = RoundedCornerShape(0.dp)
 
+/**
+ * Long-press seen in the Initial pass, i.e. before the widget's own children. Widgets made
+ * mostly of tap targets (Now Playing: track title + transport buttons) never let the grid's
+ * combinedClickable see a long-press, so their menu (Resize, Move…) was unreachable.
+ * After firing, the rest of the gesture is consumed so the child doesn't also get a tap.
+ */
+private fun Modifier.widgetLongPress(enabled: Boolean, onLongPress: () -> Unit): Modifier =
+    if (!enabled) this else pointerInput(onLongPress) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val endedEarly = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                    // lifted (a tap) or moved past slop (a drag/scroll): not a long-press
+                    if (change == null || !change.pressed ||
+                        (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                }
+                true
+            }
+            if (endedEarly == null) {
+                onLongPress()
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+    }
+
 private data class WidgetTypeInfo(
     val id: String,
     val label: String,
@@ -90,9 +122,8 @@ private fun canAddWidget(settings: com.openlauncher.app.data.AppSettings): Boole
     val hasFreeCell = (0 until com.openlauncher.app.data.GRID_ROWS).any { r ->
         (0 until com.openlauncher.app.data.GRID_COLS).any { c -> (c to r) !in occupied }
     }
-    // Also true if any active widget spans >1 cell and can be shrunk to make room
-    val hasShrinkable = activeWidgets.any { it.spanX * it.spanY > 1 }
-    return hasFreeCell || hasShrinkable
+    // No auto-shrink any more: a full grid means full (the user picks what to shrink/remove)
+    return hasFreeCell
 }
 
 @Composable
@@ -162,6 +193,7 @@ fun HomeScreen(
 
     var resizingId    by remember { mutableStateOf<String?>(null) }
     var contextMenuId by remember { mutableStateOf<String?>(null) }
+    var movingId      by remember { mutableStateOf<String?>(null) }   // tile picked via "MOVE"
 
     val configuration    = LocalConfiguration.current
     val isLandscape      = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -376,6 +408,7 @@ fun HomeScreen(
                             },
                             shape = WIDGET_RADIUS
                         )
+                        .widgetLongPress(enabled = !editMode && movingId == null) { contextMenuId = w.id }
                         .combinedClickable(
                             indication        = null,
                             interactionSource = remember { MutableInteractionSource() },
@@ -468,8 +501,7 @@ fun HomeScreen(
                             accent    = accent,
                             isDayMode = isDayMode,
                             // Outside edit mode: tap opens the compass app; long-press keeps the menu
-                            onTap       = if (editMode) null else onTapCompass,
-                            onLongPress = { contextMenuId = w.id },
+                            onTap       = if (editMode || movingId != null) null else onTapCompass,
                             modifier  = Modifier.fillMaxSize()
                         )
                         "ALTIMETER" -> AltimeterWidget(
@@ -529,6 +561,35 @@ fun HomeScreen(
                     )
                 }
             }
+
+            // ── Move mode: tap the cell where the tile's top-left corner should go ──
+            movingId?.let { mid ->
+                val mover = visible.find { it.id == mid }
+                for (r in 0 until GRID_ROWS) for (c in 0 until GRID_COLS) {
+                    val isCurrent = mover != null &&
+                        c in mover.gridX until mover.gridX + mover.spanX &&
+                        r in mover.gridY until mover.gridY + mover.spanY
+                    Box(
+                        modifier = Modifier
+                            .absoluteOffset(x = (cellW + gap) * c, y = (cellH + gap) * r)
+                            .size(cellW, cellH)
+                            .background(accent.copy(alpha = if (isCurrent) 0.25f else 0.10f))
+                            .border(1.dp, accent.copy(alpha = 0.6f), WIDGET_RADIUS)
+                            .clickable {
+                                movingId = null
+                                if (!isCurrent) onMoveWidget(mid, c, r)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text          = if (isCurrent) "TAP TO CANCEL" else "MOVE HERE",
+                            color         = accent,
+                            fontSize      = 9.sp,
+                            letterSpacing = 1.5.sp
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -548,6 +609,7 @@ fun HomeScreen(
             onClearCompass      = { contextMenuId = null; onClearCompass() },
             isDayMode           = isDayMode,
             onResize            = { contextMenuId = null; resizingId = id },
+            onMove              = { contextMenuId = null; movingId = id },
             onAssignCarPlay     = { contextMenuId = null; onAssignCarPlay() },
             onAssignAndroidAuto = { contextMenuId = null; onAssignAndroidAuto() },
             onClearCarPlay      = { contextMenuId = null; onClearCarPlay() },
@@ -606,6 +668,7 @@ private fun WidgetContextMenu(
     onClearCompass: () -> Unit = {},
     isDayMode: Boolean,
     onResize: () -> Unit,
+    onMove: () -> Unit,
     onAssignCarPlay: () -> Unit,
     onAssignAndroidAuto: () -> Unit,
     onClearCarPlay: () -> Unit,
@@ -630,7 +693,9 @@ private fun WidgetContextMenu(
                 .width(200.dp)
         ) {
             val inactiveMenuTint = if (isDayMode) Color(0xFF777777) else Color(0xFF555555)
-            ContextRow("RESIZE", Icons.Default.OpenWith, accent, onResize, isDayMode = isDayMode)
+            ContextRow("RESIZE", Icons.Default.AspectRatio, accent, onResize, isDayMode = isDayMode)
+            HorizontalDivider(color = menuDivider)
+            ContextRow("MOVE", Icons.Default.OpenWith, accent, onMove, isDayMode = isDayMode)
             if (widgetId == "CLOCK") {
                 HorizontalDivider(color = menuDivider)
                 ContextRow(
