@@ -68,7 +68,8 @@ fun NowPlayingWidget(
     onRadioCycleFm: () -> Unit = {},
     onRadioSwitchAm: () -> Unit = {},
     onRadioTune: (band: String, freq: Float) -> Unit = { _, _ -> },
-    onAssignRadio: () -> Unit = {}
+    onAssignRadio: () -> Unit = {},
+    radioLinked: Boolean = false
 ) {
     val context     = LocalContext.current
     val isConnected by MediaListenerService.isConnected.collectAsState()
@@ -112,6 +113,7 @@ fun NowPlayingWidget(
                     onRadioSwitchAm = onRadioSwitchAm,
                     onRadioTune = onRadioTune,
                     onAssignRadio = onAssignRadio,
+                    radioLinked = radioLinked,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -205,6 +207,7 @@ private fun RadioDeck(
     onRadioSwitchAm: () -> Unit,
     onRadioTune: (band: String, freq: Float) -> Unit,
     onAssignRadio: () -> Unit,
+    radioLinked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
@@ -221,34 +224,26 @@ private fun RadioDeck(
             Icon(Icons.Default.Radio, null, tint = dimColor, modifier = Modifier.size(22.dp))
             Spacer(Modifier.height(6.dp))
             Text(
-                "NO RADIO SOURCE",
+                if (radioLinked) "RADIO APP LINKED" else "NO RADIO SOURCE",
                 color = contentColor.copy(alpha = 0.85f),
                 fontSize = 9.sp, fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                "Start your head unit's radio app — or assign it below so Open Launcher can mirror and control it",
+                // Linked but silent: some vendor radios (e.g. TopWay's) don't share their
+                // station with other apps — say so instead of looking like the link failed.
+                if (radioLinked) "This radio app doesn't share its station with other apps, so it can't be shown here. Open it to listen."
+                else "Start your head unit's radio app — or assign it below so Open Launcher can mirror and control it",
                 color = dimColor, fontSize = 7.sp, fontFamily = FontFamily.Monospace,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 lineHeight = 10.sp,
                 modifier = Modifier.padding(horizontal = 28.dp)
             )
             Spacer(Modifier.height(10.dp))
-            Box(
-                modifier = Modifier
-                    .height(26.dp)
-                    .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
-                    .clip(RoundedCornerShape(3.dp))
-                    .clickable { onAssignRadio() }
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "ASSIGN RADIO APP",
-                    color = accent, fontSize = 7.5.sp, fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold, letterSpacing = 1.sp
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (radioLinked) RadioDeckButton("OPEN RADIO", accent, onLaunchHardwareRadio)
+                RadioDeckButton(if (radioLinked) "CHANGE" else "ASSIGN RADIO APP", accent, onAssignRadio)
             }
         }
         return
@@ -736,3 +731,22 @@ private fun formatMs(ms: Long): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
+
+@Composable
+private fun RadioDeckButton(label: String, accent: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .height(26.dp)
+            .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(3.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = accent, fontSize = 7.5.sp, fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.sp
+        )
+    }
+}

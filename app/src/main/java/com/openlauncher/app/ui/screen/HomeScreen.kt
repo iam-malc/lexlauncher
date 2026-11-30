@@ -456,7 +456,8 @@ fun HomeScreen(
                             onRadioCycleFm        = onRadioCycleFm,
                             onRadioSwitchAm       = onRadioSwitchAm,
                             onRadioTune           = onRadioTune,
-                            onAssignRadio         = onAssignRadio
+                            onAssignRadio         = onAssignRadio,
+                            radioLinked           = settings.radioPackage.isNotEmpty()
                         )
                         "TELEMETRY" -> TelemetryWidget(
                             location  = location,
