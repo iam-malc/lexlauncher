@@ -8,6 +8,6 @@ data class AppInfo(
     val icon: Drawable,
     /** Came with the unit: part of the firmware, or installed silently by it (no installer recorded). */
     val isSystemApp: Boolean = false,
-    /** Has an activity launchApp() can start — same check as launchApp. */
-    val canLaunch: Boolean = true
+    /** Has a home-screen icon (CATEGORY_LAUNCHER) — what the app library browses. */
+    val hasLauncherIcon: Boolean = true
 )

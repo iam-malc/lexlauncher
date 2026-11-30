@@ -326,6 +326,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             _appsLoading.value = true
             val pm = getApplication<Application>().packageManager
 
+            // Packages with a home-screen icon — the set a normal app drawer shows. Vendor
+            // services can expose a hidden ACTION_MAIN screen (e.g. TopWay's TWCore), which
+            // launchApp() can open but which shouldn't clutter the library.
+            val withIcon = pm.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
+            ).map { it.activityInfo.packageName }.toSet()
+
             // Use getInstalledApplications — same source Android Settings uses,
             // catches apps with no launcher/ACTION_MAIN activity (e.g. CarPlay companions)
             _apps.value = pm.getInstalledApplications(0)
@@ -343,8 +350,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                             packageName = appInfo.packageName,
                             appName     = label,
                             icon        = pm.getApplicationIcon(appInfo),
-                            isSystemApp = inFirmware || installer == null,
-                            canLaunch   = resolveLaunchIntent(pm, appInfo.packageName) != null
+                            isSystemApp     = inFirmware || installer == null,
+                            hasLauncherIcon = appInfo.packageName in withIcon
                         )
                     } catch (_: Exception) { null }
                 }

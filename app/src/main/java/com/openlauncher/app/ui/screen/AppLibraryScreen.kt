@@ -33,6 +33,17 @@ import com.openlauncher.app.ui.theme.LocalDayMode
 // Tab order on screen: All | System | Installed
 private enum class AppFilter { ALL, SYSTEM, USER }
 
+// ponytail: fixed list of setup/system tools hidden from browsing on the IS250 unit
+// (boot logo, TopWay theme/launcher, SIM menu, keyboard settings, Play services).
+// Pickers still list them. Upgrade path: a user-editable hide list if this needs to change.
+private val HIDDEN_FROM_LIBRARY = setOf(
+    "com.tw.bootanimation",
+    "com.dofun.variety",
+    "com.android.stk",
+    "com.android.inputmethod.latin",
+    "com.google.android.gms"
+)
+
 private val TILE_RADIUS = RoundedCornerShape(4.dp)
 
 @Composable
@@ -68,8 +79,8 @@ fun AppLibraryScreen(
         // In picker mode always show everything so shortcuts can be set to any app
         if (anyPickerMode) byName
         else {
-            // Browsing: only apps that can actually be opened (no overlays, libraries, providers)
-            val openable = byName.filter { it.canLaunch }
+            // Browsing: apps with a home-screen icon, minus the setup tools above
+            val openable = byName.filter { it.hasLauncherIcon && it.packageName !in HIDDEN_FROM_LIBRARY }
             when (appFilter) {
                 AppFilter.ALL    -> openable
                 AppFilter.SYSTEM -> openable.filter { it.isSystemApp }
