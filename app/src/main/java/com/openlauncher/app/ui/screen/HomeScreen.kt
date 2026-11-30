@@ -210,13 +210,33 @@ fun HomeScreen(
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text          = settings.vehicleName.uppercase(),
-                style         = MaterialTheme.typography.titleLarge,
-                color         = headerTextColor,
-                letterSpacing = 3.sp,
-                fontSize      = 14.sp
-            )
+            // Header logo (picked in Settings, copied into the launcher's storage)
+            val logo = settings.headerLogoPath
+            val hasLogo = remember(logo) { logo.isNotEmpty() && java.io.File(logo).exists() }
+            if (hasLogo) {
+                coil.compose.AsyncImage(
+                    model              = java.io.File(logo),
+                    contentDescription = null,
+                    modifier           = Modifier.height(22.dp)
+                )
+            }
+            if (hasLogo && settings.vehicleName.isNotBlank()) {
+                Text(
+                    text     = "•",
+                    color    = headerTextColor.copy(alpha = 0.5f),
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
+            }
+            if (settings.vehicleName.isNotBlank()) {
+                Text(
+                    text          = settings.vehicleName.uppercase(),
+                    style         = MaterialTheme.typography.titleLarge,
+                    color         = headerTextColor,
+                    letterSpacing = 3.sp,
+                    fontSize      = 14.sp
+                )
+            }
             Spacer(Modifier.weight(1f))
             AnimatedVisibility(visible = isWifi, enter = fadeIn(), exit = fadeOut()) {
                 Icon(Icons.Default.Wifi, "WiFi", tint = statusIconColor, modifier = Modifier.size(16.dp))

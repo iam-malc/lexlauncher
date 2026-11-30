@@ -73,6 +73,21 @@ fun SettingsScreen(
         }
     }
 
+    // Header logo: copied into the launcher's own storage, so it stays after the
+    // source (e.g. the USB stick) is removed
+    val logoScope = rememberCoroutineScope()
+    val logoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) logoScope.launch {
+            val path = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { copyHeaderLogo(context, uri) }.getOrNull()
+            }
+            if (path != null) onUpdate { copy(headerLogoPath = path) }
+            else android.widget.Toast.makeText(context, "Couldn't use that file — pick a PNG or JPG image", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     val isDayMode = LocalDayMode.current
     val screenBg  = MaterialTheme.colorScheme.background
 
@@ -626,6 +641,29 @@ fun SettingsScreen(
 
             SettingsDivider()
 
+            // Header logo
+            SettingsButton(
+                label    = "Header Logo",
+                sublabel = if (settings.headerLogoPath.isNotEmpty()) "Shown before the vehicle name — tap to change"
+                           else "Choose an image to show before the vehicle name",
+                icon     = Icons.Default.Image,
+                accent   = accent,
+                onClick  = { logoPicker.launch(arrayOf("image/*")) }
+            )
+            if (settings.headerLogoPath.isNotEmpty()) {
+                TextButton(
+                    onClick  = {
+                        java.io.File(context.filesDir, "header_logo").listFiles()?.forEach { it.delete() }
+                        onUpdate { copy(headerLogoPath = "") }
+                    },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("REMOVE LOGO", color = Color(0xFF993333), fontSize = 9.sp, letterSpacing = 1.sp)
+                }
+            }
+
+            SettingsDivider()
+
             // Wallpaper
             SettingsButton(
                 label    = "Set Wallpaper",
@@ -1077,4 +1115,22 @@ private fun fontDisplayName(font: AppFont): String = when (font) {
     AppFont.SYSTEM          -> "System"
     AppFont.JETBRAINS_MONO  -> "JetBrains Mono"
     AppFont.SOURCE_CODE_PRO -> "Source Code Pro"
+}
+
+/** Copies the picked image into the launcher's storage; returns its path. Throws if it isn't an image. */
+private fun copyHeaderLogo(context: android.content.Context, uri: Uri): String {
+    val dir = java.io.File(context.filesDir, "header_logo").apply { mkdirs() }
+    // New name each time so the header reloads instead of showing a cached copy
+    val out = java.io.File(dir, "logo-${System.currentTimeMillis()}")
+    try {
+        context.contentResolver.openInputStream(uri)!!.use { input -> out.outputStream().use { input.copyTo(it) } }
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(out.path, bounds)
+        require(bounds.outWidth > 0) { "not an image" }
+    } catch (e: Throwable) {
+        out.delete()
+        throw e
+    }
+    dir.listFiles()?.filter { it != out }?.forEach { it.delete() }
+    return out.path
 }

@@ -115,7 +115,9 @@ data class AppSettings(
     // App opened by tapping the compass widget; empty = first installed known GPS app
     val compassAppPackage: String = "",
     // Experimental: read band/frequency/station from TopWay firmware (TWUtil), read-only
-    val readTopwayRadio: Boolean = false
+    val readTopwayRadio: Boolean = false,
+    // Header logo before the vehicle name: a copy in the launcher's own storage; "" = none
+    val headerLogoPath: String = ""
 )
 
 fun defaultShortcuts() = listOf(
