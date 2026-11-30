@@ -49,6 +49,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_PIP              = booleanPreferencesKey("show_pip")
         val PIP_APP_PACKAGE       = stringPreferencesKey("pip_app_package")
         val RADIO_PACKAGE         = stringPreferencesKey("radio_package")
+        val READ_TOPWAY_RADIO     = booleanPreferencesKey("read_topway_radio")
         val ONBOARDING_COMPLETED  = booleanPreferencesKey("onboarding_completed")
         val SHOW_VITALS           = booleanPreferencesKey("show_vitals")
         val SHOW_TRIP_TRACKER     = booleanPreferencesKey("show_trip_tracker")
@@ -146,7 +147,8 @@ class SettingsRepository(private val context: Context) {
                 nightBrightness  = (prefs[Keys.NIGHT_BRIGHTNESS] ?: defaults.nightBrightness).coerceIn(-1, 100),
                 use24HourClock   = prefs[Keys.USE_24_HOUR_CLOCK] ?: defaults.use24HourClock,
                 keepScreenOnMode = prefs[Keys.KEEP_SCREEN_ON_MODE]?.let { runCatching { KeepScreenOnMode.valueOf(it) }.getOrNull() } ?: defaults.keepScreenOnMode,
-                compassAppPackage = prefs[Keys.COMPASS_APP_PACKAGE] ?: defaults.compassAppPackage
+                compassAppPackage = prefs[Keys.COMPASS_APP_PACKAGE] ?: defaults.compassAppPackage,
+                readTopwayRadio  = prefs[Keys.READ_TOPWAY_RADIO] ?: defaults.readTopwayRadio
             )
     }
 
@@ -209,6 +211,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.USE_24_HOUR_CLOCK]  = s.use24HourClock
             prefs[Keys.KEEP_SCREEN_ON_MODE] = s.keepScreenOnMode.name
             prefs[Keys.COMPASS_APP_PACKAGE] = s.compassAppPackage
+            prefs[Keys.READ_TOPWAY_RADIO]  = s.readTopwayRadio
     }
 
     suspend fun resetToDefaults() {

@@ -537,13 +537,46 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val freq: String,
         val stationName: String? = null,
         // Direct tuning + FM1/FM2/FM3/AM switching — vendor MCU backend only
-        val canTune: Boolean = false
+        val canTune: Boolean = false,
+        // Seek/power work (MCU or session); false for the read-only TopWay listener
+        val canSeek: Boolean = true
     ) {
         val display get() = "$band  $freq"
         val isAm    get() = band.equals("AM", ignoreCase = true)
     }
 
     private val _mcuRadio = MutableStateFlow<HardwareRadioState?>(null)
+
+    // TopWay firmware radio (experimental setting, read-only — see TopwayRadio)
+    private val _twRadio = MutableStateFlow<HardwareRadioState?>(null)
+    private var twRadio: com.openlauncher.app.util.TopwayRadio? = null
+
+    private fun setTopwayRadio(on: Boolean) {
+        twRadio?.close()
+        twRadio = null
+        _twRadio.value = null
+        if (!on) return
+        // A crash inside the firmware's native code can't be caught; if one happened
+        // mid-subscribe, the marker is still set on restart — switch off, don't loop.
+        val guard = getApplication<Application>().getSharedPreferences("topway_radio", Context.MODE_PRIVATE)
+        if (guard.getBoolean("opening", false)) {
+            guard.edit().putBoolean("opening", false).commit()
+            updateSettings { copy(readTopwayRadio = false) }
+            com.openlauncher.app.util.TopwayRadio.status.value =
+                "Switched off: subscribing closed the launcher last time."
+            return
+        }
+        guard.edit().putBoolean("opening", true).commit()
+        val r = com.openlauncher.app.util.TopwayRadio { _twRadio.value = it }
+        val ok = r.open()
+        if (ok) twRadio = r
+        // Keep the marker through the first messages too, then clear it.
+        // ponytail: a native crash later than 30 s isn't guarded; turn the setting off by hand.
+        viewModelScope.launch {
+            if (ok) delay(30_000)
+            guard.edit().putBoolean("opening", false).commit()
+        }
+    }
 
     private fun packageInstalled(pkg: String) = runCatching {
         getApplication<Application>().packageManager.getPackageInfo(pkg, 0)
@@ -631,10 +664,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         return HardwareRadioState(band = band, freq = rawFreq ?: "—", stationName = station, canTune = false)
     }
 
-    // MCU backend wins when present; otherwise mirror the radio app's session
+    // MCU backend wins when present; then the TopWay listener; otherwise mirror the
+    // radio app's session. The TopWay station steps aside while another player is
+    // playing, so the panel follows whatever is playing.
+    // ponytail: "playing" comes from MediaSessions only; if TopWay Music reports
+    // playing while the radio is on, the log will show it and this needs a radio-active signal.
     val hardwareRadio: StateFlow<HardwareRadioState?> =
-        combine(_mcuRadio, nowPlaying, settings) { mcu, np, _ ->
-            mcu ?: np?.let { parseSessionRadio(it) }
+        combine(_mcuRadio, _twRadio, nowPlaying, settings) { mcu, tw, np, _ ->
+            mcu ?: tw?.takeUnless { np?.isPlaying == true } ?: np?.let { parseSessionRadio(it) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun radioSessionController() = nowPlaying.value?.controller?.takeIf { c ->
@@ -698,7 +735,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val pkg = settings.value.radioPackage.ifEmpty {
             when {
                 hasSzchoicewayMcu -> "com.szchoiceway.radio"
-                else              -> radioSessionController()?.packageName ?: ""
+                else              -> radioSessionController()?.packageName ?: defaultAppFor(DefaultShortcutIcon.RADIO)
             }
         }
         if (pkg.isNotEmpty()) {
@@ -741,12 +778,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         locationMgr.stop()
         radioObserver?.let { getApplication<Application>().contentResolver.unregisterContentObserver(it) }
         radioObserver = null
+        twRadio?.close()
     }
 
     init {
         loadInstalledApps()
         refreshConnectivity()
         if (hasSzchoicewayMcu) startHardwareRadioObserver()
+        viewModelScope.launch {
+            settings.map { it.readTopwayRadio }.distinctUntilChanged().collect { setTopwayRadio(it) }
+        }
         // Fetch weather on first location fix, then every 30 minutes.
         // The minute ticker covers the parked case where no location updates arrive.
         viewModelScope.launch {

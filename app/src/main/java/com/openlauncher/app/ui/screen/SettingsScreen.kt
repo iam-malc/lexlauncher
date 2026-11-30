@@ -332,6 +332,20 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            SettingsDivider()
+
+            SettingsRow(
+                label    = "Read Station from TopWay Radio",
+                sublabel = "Experimental · shows band, frequency and station on the radio panel",
+                icon     = Icons.Default.Radio
+            ) {
+                Switch(
+                    checked         = settings.readTopwayRadio,
+                    onCheckedChange = { onUpdate { copy(readTopwayRadio = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
         }
 
         // ── Sidebar Shortcuts ─────────────────────────────────────────────────

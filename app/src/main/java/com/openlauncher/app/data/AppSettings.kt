@@ -113,7 +113,9 @@ data class AppSettings(
     val use24HourClock: Boolean = true,
     val keepScreenOnMode: KeepScreenOnMode = KeepScreenOnMode.OFF,
     // App opened by tapping the compass widget; empty = first installed known GPS app
-    val compassAppPackage: String = ""
+    val compassAppPackage: String = "",
+    // Experimental: read band/frequency/station from TopWay firmware (TWUtil), read-only
+    val readTopwayRadio: Boolean = false
 )
 
 fun defaultShortcuts() = listOf(

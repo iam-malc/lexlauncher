@@ -214,6 +214,7 @@ private fun RadioDeck(
     val dimColor     = if (isDayMode) Color(0xFF444444) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
     val borderColor  = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f)
 
+    val topwayStatus by com.openlauncher.app.util.TopwayRadio.status.collectAsState()
     if (hardwareRadio == null) {
         // No real tuner detected — be honest about it instead of simulating one
         Column(
@@ -224,7 +225,7 @@ private fun RadioDeck(
             Icon(Icons.Default.Radio, null, tint = dimColor, modifier = Modifier.size(22.dp))
             Spacer(Modifier.height(6.dp))
             Text(
-                if (radioLinked) "RADIO APP LINKED" else "NO RADIO SOURCE",
+                when { topwayStatus != null -> "TOPWAY RADIO"; radioLinked -> "RADIO APP LINKED"; else -> "NO RADIO SOURCE" },
                 color = contentColor.copy(alpha = 0.85f),
                 fontSize = 9.sp, fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp
@@ -233,7 +234,7 @@ private fun RadioDeck(
             Text(
                 // Linked but silent: some vendor radios (e.g. TopWay's) don't share their
                 // station with other apps — say so instead of looking like the link failed.
-                if (radioLinked) "This radio app doesn't share its station with other apps, so it can't be shown here. Open it to listen."
+                topwayStatus ?: if (radioLinked) "This radio app doesn't share its station with other apps, so it can't be shown here. Open it to listen."
                 else "Start your head unit's radio app — or assign it below so Open Launcher can mirror and control it",
                 color = dimColor, fontSize = 7.sp, fontFamily = FontFamily.Monospace,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -322,7 +323,7 @@ private fun RadioDeck(
                 }
             }
 
-            Box(
+            if (hardwareRadio.canSeek) Box(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
@@ -373,7 +374,7 @@ private fun RadioDeck(
 
         // ── Row 3: seek + open ────────────────────────────────────────────────
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            RadioFlatButton(
+            if (hardwareRadio.canSeek) RadioFlatButton(
                 label = "◄ SEEK", enabled = powerOn, active = false,
                 accent = accent, borderColor = borderColor, dimColor = dimColor,
                 modifier = Modifier.weight(1f),
@@ -385,7 +386,7 @@ private fun RadioDeck(
                 modifier = Modifier.weight(1f),
                 onClick = onLaunchHardwareRadio
             )
-            RadioFlatButton(
+            if (hardwareRadio.canSeek) RadioFlatButton(
                 label = "SEEK ►", enabled = powerOn, active = false,
                 accent = accent, borderColor = borderColor, dimColor = dimColor,
                 modifier = Modifier.weight(1f),
