@@ -3,6 +3,7 @@ package com.openlauncher.app.service
 import android.content.ComponentName
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.service.notification.NotificationListenerService
@@ -15,16 +16,33 @@ class MediaListenerService : NotificationListenerService() {
 
     private var activeController: MediaController? = null
 
+    // Callbacks go on EVERY session, not just the one shown: head-unit vendor apps
+    // (TopWay Music/BT) keep a session active permanently and may not post
+    // notifications, so a session that starts playing is only noticed through its
+    // own playback-state callback. Keyed by token: getActiveSessions returns new
+    // MediaController instances on every call.
+    private val watched = mutableMapOf<MediaSession.Token, MediaController>()
+
     private val controllerCallback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = refreshNowPlaying()
         override fun onMetadataChanged(metadata: MediaMetadata?)   = refreshNowPlaying()
         override fun onSessionDestroyed()                          = refreshNowPlaying()
     }
 
+    private val sessionsListener =
+        MediaSessionManager.OnActiveSessionsChangedListener { refreshNowPlaying() }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         instance = this
         isConnected.value = true
+        runCatching {
+            (getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager).addOnActiveSessionsChangedListener(
+                sessionsListener,
+                ComponentName(this, MediaListenerService::class.java),
+                android.os.Handler(android.os.Looper.getMainLooper())
+            )
+        }
         refreshNowPlaying()
     }
 
@@ -32,8 +50,14 @@ class MediaListenerService : NotificationListenerService() {
         super.onListenerDisconnected()
         instance = null
         isConnected.value = false
+        removeSessionsListener()
         clearController()
         _nowPlaying.value = null
+    }
+
+    private fun removeSessionsListener() = runCatching {
+        (getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager)
+            .removeOnActiveSessionsChangedListener(sessionsListener)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?)  { refreshNowPlaying() }
@@ -41,6 +65,7 @@ class MediaListenerService : NotificationListenerService() {
 
     override fun onDestroy() {
         instance = null
+        removeSessionsListener()
         clearController()
         // Clear the static flow so the UI doesn't keep showing a dead session
         // (and pinning its album-art bitmap) after the service is killed
@@ -49,8 +74,15 @@ class MediaListenerService : NotificationListenerService() {
     }
 
     private fun clearController() {
-        activeController?.unregisterCallback(controllerCallback)
+        watched.values.forEach { it.unregisterCallback(controllerCallback) }
+        watched.clear()
         activeController = null
+    }
+
+    private fun hasTitle(c: MediaController): Boolean {
+        val m = c.metadata ?: return false
+        return !m.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() ||
+            !m.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isNullOrBlank()
     }
 
     private fun refreshNowPlaying() {
@@ -61,27 +93,31 @@ class MediaListenerService : NotificationListenerService() {
             emptyList()
         }
 
+        // Watch every session; drop callbacks for sessions that are gone.
+        val tokens = sessions.map { it.sessionToken }.toSet()
+        watched.keys.filter { it !in tokens }.forEach { watched.remove(it)?.unregisterCallback(controllerCallback) }
+        sessions.forEach { c ->
+            if (c.sessionToken !in watched) {
+                c.registerCallback(controllerCallback, android.os.Handler(android.os.Looper.getMainLooper()))
+                watched[c.sessionToken] = c
+            }
+        }
+
+        // Whatever is playing wins (Android lists the most recently active first).
+        // Otherwise keep showing the last session while it still has a track (paused),
+        // else any session with a title. Always-on vendor sessions with no metadata
+        // are skipped — they showed up as "Unknown / Unknown".
         val active = sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: sessions.firstOrNull()
+            ?: sessions.firstOrNull { it.sessionToken == activeController?.sessionToken && hasTitle(it) }
+            ?: sessions.firstOrNull { hasTitle(it) }
 
         if (active == null) {
-            clearController()
+            activeController = null
             _nowPlaying.value = null
             return
         }
 
-        // getActiveSessions returns NEW MediaController instances on every call —
-        // compare session tokens, not references, or we churn callbacks and
-        // recompose the UI on every notification system-wide.
-        if (active.sessionToken != activeController?.sessionToken) {
-            clearController()
-            activeController = active
-            active.registerCallback(
-                controllerCallback,
-                android.os.Handler(android.os.Looper.getMainLooper())
-            )
-        }
-
+        activeController = watched[active.sessionToken] ?: active
         updateFromController(activeController)
     }
 

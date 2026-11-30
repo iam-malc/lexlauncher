@@ -401,16 +401,30 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val nowPlaying: StateFlow<NowPlayingState?> = MediaListenerService.nowPlaying
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun playPause() { nowPlaying.value?.controller?.also { ctrl ->
-        val state = ctrl.playbackState?.state
-        if (state == android.media.session.PlaybackState.STATE_PLAYING)
-            ctrl.transportControls?.pause()
-        else
-            ctrl.transportControls?.play()
-    }}
+    // TopWay Music's media session ignores transport controls (it only sets a callback
+    // when a vendor property is on, which it isn't on the IS250 unit). Its MusicService
+    // takes these broadcasts instead: com.tw.music.action.{pp,next,prev}.
+    private fun topwayMusicCommand(cmd: String): Boolean {
+        if (nowPlaying.value?.controller?.packageName != "com.tw.music") return false
+        getApplication<Application>().sendBroadcast(
+            Intent("com.tw.music.action.$cmd").setPackage("com.tw.music")
+        )
+        return true
+    }
 
-    fun skipNext() { nowPlaying.value?.controller?.transportControls?.skipToNext() }
-    fun skipPrev() { nowPlaying.value?.controller?.transportControls?.skipToPrevious() }
+    fun playPause() {
+        if (topwayMusicCommand("pp")) return
+        nowPlaying.value?.controller?.also { ctrl ->
+            val state = ctrl.playbackState?.state
+            if (state == android.media.session.PlaybackState.STATE_PLAYING)
+                ctrl.transportControls?.pause()
+            else
+                ctrl.transportControls?.play()
+        }
+    }
+
+    fun skipNext() { if (!topwayMusicCommand("next")) nowPlaying.value?.controller?.transportControls?.skipToNext() }
+    fun skipPrev() { if (!topwayMusicCommand("prev")) nowPlaying.value?.controller?.transportControls?.skipToPrevious() }
 
     // ── Weather ───────────────────────────────────────────────────────────────
     private val _weather = MutableStateFlow<WeatherState?>(null)
