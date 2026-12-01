@@ -119,7 +119,9 @@ data class AppSettings(
     // Header logo before the vehicle name: a copy in the launcher's own storage; "" = none
     val headerLogoPath: String = "",
     // Diagnostics: log all sensor readings at ~10 Hz (tag LexSensors)
-    val recordSensors: Boolean = false
+    val recordSensors: Boolean = false,
+    // Back acts as Home in these apps (BackKeyService), so players aren't closed
+    val backAsHomeApps: Set<String> = setOf("com.tw.music", "com.tw.radio", "com.tw.bt")
 )
 
 fun defaultShortcuts() = listOf(

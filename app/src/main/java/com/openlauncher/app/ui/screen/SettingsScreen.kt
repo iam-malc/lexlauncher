@@ -190,6 +190,24 @@ fun SettingsScreen(
                     )
                 }
             )
+            val backServiceOn = remember(permissionRefresh) {
+                com.openlauncher.app.service.BackKeyService.isEnabled(context)
+            }
+            SettingsDivider()
+            SettingsButton(
+                label    = "Back Button Service",
+                sublabel = if (backServiceOn) "On — Back acts as Home in the apps under Back Button"
+                           else "Off — turn on \"Open Launcher Back Button\" in Accessibility",
+                icon     = Icons.Default.ArrowBack,
+                accent   = if (backServiceOn) accent else Color(0xFF993333),
+                onClick  = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
+            )
             // ponytail: no "Draw Over Other Apps" row — PiP was deleted upstream in v0.0.4 and
             // SYSTEM_ALERT_WINDOW was never declared, so Android always greyed the switch out.
             SettingsDivider()
@@ -389,6 +407,38 @@ fun SettingsScreen(
                 accent   = accent,
                 onClick  = { onUpdate { copy(shortcuts = shortcuts + ShortcutConfig()) } }
             )
+        }
+
+        // ── Back Button ──────────────────────────────────────────────────────
+        SettingsSection("Back Button") {
+            var showAll by remember { mutableStateOf(false) }
+            val apps = remember {
+                val pm = context.packageManager
+                pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                    .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+                    .filter { it.first != context.packageName }
+                    .distinctBy { it.first }
+                    .sortedBy { it.second.lowercase() }
+            }
+            SettingsButton(
+                label    = if (showAll) "Hide app list" else "Choose apps",
+                sublabel = "In these apps Back goes Home and leaves them running. Other apps keep normal Back.",
+                icon     = Icons.Default.Apps,
+                accent   = accent,
+                onClick  = { showAll = !showAll }
+            )
+            apps.filter { showAll || it.first in settings.backAsHomeApps }.forEach { (pkg, label) ->
+                SettingsDivider()
+                SettingsRow(label = label, sublabel = pkg, icon = Icons.Default.ArrowBack) {
+                    Switch(
+                        checked = pkg in settings.backAsHomeApps,
+                        onCheckedChange = { on -> onUpdate {
+                            copy(backAsHomeApps = if (on) backAsHomeApps + pkg else backAsHomeApps - pkg)
+                        } },
+                        colors = switchColors(accent)
+                    )
+                }
+            }
         }
 
         // ── Appearance ───────────────────────────────────────────────────────

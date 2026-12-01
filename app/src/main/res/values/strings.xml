@@ -3,4 +3,5 @@
     <string name="app_name">Open Launcher</string>
     <string name="settings_label">Open Launcher Settings</string>
     <string name="media_label">Open Launcher Media</string>
+    <string name="back_key_service_desc">Makes Back act like Home in the apps you pick in Open Launcher Settings → Back Button, so music and radio keep running. It reads which app is open and the Back key only.</string>
 </resources>

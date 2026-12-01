@@ -68,6 +68,7 @@ class SettingsRepository(private val context: Context) {
         val USE_24_HOUR_CLOCK     = booleanPreferencesKey("use_24_hour_clock")
         val KEEP_SCREEN_ON_MODE   = stringPreferencesKey("keep_screen_on_mode")
         val COMPASS_APP_PACKAGE   = stringPreferencesKey("compass_app_package")
+        val BACK_AS_HOME_APPS     = stringSetPreferencesKey("back_as_home_apps")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
@@ -152,7 +153,8 @@ class SettingsRepository(private val context: Context) {
                 compassAppPackage = prefs[Keys.COMPASS_APP_PACKAGE] ?: defaults.compassAppPackage,
                 readTopwayRadio  = prefs[Keys.READ_TOPWAY_RADIO] ?: defaults.readTopwayRadio,
                 headerLogoPath   = prefs[Keys.HEADER_LOGO_PATH] ?: defaults.headerLogoPath,
-                recordSensors    = prefs[Keys.RECORD_SENSORS] ?: defaults.recordSensors
+                recordSensors    = prefs[Keys.RECORD_SENSORS] ?: defaults.recordSensors,
+                backAsHomeApps   = prefs[Keys.BACK_AS_HOME_APPS] ?: defaults.backAsHomeApps
             )
     }
 
@@ -218,6 +220,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.READ_TOPWAY_RADIO]  = s.readTopwayRadio
             prefs[Keys.HEADER_LOGO_PATH]   = s.headerLogoPath
             prefs[Keys.RECORD_SENSORS]     = s.recordSensors
+            prefs[Keys.BACK_AS_HOME_APPS]  = s.backAsHomeApps
     }
 
     suspend fun resetToDefaults() {
