@@ -787,7 +787,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         radioObserver?.let { getApplication<Application>().contentResolver.unregisterContentObserver(it) }
         radioObserver = null
         twRadio?.close()
+        sensorRecorder.stop()
     }
+
+    private val sensorRecorder by lazy { com.openlauncher.app.util.SensorRecorder(getApplication()) }
 
     init {
         loadInstalledApps()
@@ -795,6 +798,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (hasSzchoicewayMcu) startHardwareRadioObserver()
         viewModelScope.launch {
             settings.map { it.readTopwayRadio }.distinctUntilChanged().collect { setTopwayRadio(it) }
+        }
+        com.openlauncher.app.util.SensorRecorder.logSensorList(getApplication())
+        viewModelScope.launch {
+            settings.map { it.recordSensors }.distinctUntilChanged().collect {
+                if (it) sensorRecorder.start() else sensorRecorder.stop()
+            }
         }
         // Fetch weather on first location fix, then every 30 minutes.
         // The minute ticker covers the parked case where no location updates arrive.

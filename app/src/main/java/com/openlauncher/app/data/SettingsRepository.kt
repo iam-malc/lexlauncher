@@ -51,6 +51,7 @@ class SettingsRepository(private val context: Context) {
         val RADIO_PACKAGE         = stringPreferencesKey("radio_package")
         val READ_TOPWAY_RADIO     = booleanPreferencesKey("read_topway_radio")
         val HEADER_LOGO_PATH      = stringPreferencesKey("header_logo_path")
+        val RECORD_SENSORS        = booleanPreferencesKey("record_sensors")
         val ONBOARDING_COMPLETED  = booleanPreferencesKey("onboarding_completed")
         val SHOW_VITALS           = booleanPreferencesKey("show_vitals")
         val SHOW_TRIP_TRACKER     = booleanPreferencesKey("show_trip_tracker")
@@ -150,7 +151,8 @@ class SettingsRepository(private val context: Context) {
                 keepScreenOnMode = prefs[Keys.KEEP_SCREEN_ON_MODE]?.let { runCatching { KeepScreenOnMode.valueOf(it) }.getOrNull() } ?: defaults.keepScreenOnMode,
                 compassAppPackage = prefs[Keys.COMPASS_APP_PACKAGE] ?: defaults.compassAppPackage,
                 readTopwayRadio  = prefs[Keys.READ_TOPWAY_RADIO] ?: defaults.readTopwayRadio,
-                headerLogoPath   = prefs[Keys.HEADER_LOGO_PATH] ?: defaults.headerLogoPath
+                headerLogoPath   = prefs[Keys.HEADER_LOGO_PATH] ?: defaults.headerLogoPath,
+                recordSensors    = prefs[Keys.RECORD_SENSORS] ?: defaults.recordSensors
             )
     }
 
@@ -215,6 +217,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.COMPASS_APP_PACKAGE] = s.compassAppPackage
             prefs[Keys.READ_TOPWAY_RADIO]  = s.readTopwayRadio
             prefs[Keys.HEADER_LOGO_PATH]   = s.headerLogoPath
+            prefs[Keys.RECORD_SENSORS]     = s.recordSensors
     }
 
     suspend fun resetToDefaults() {

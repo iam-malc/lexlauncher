@@ -117,7 +117,9 @@ data class AppSettings(
     // Experimental: read band/frequency/station from TopWay firmware (TWUtil), read-only
     val readTopwayRadio: Boolean = false,
     // Header logo before the vehicle name: a copy in the launcher's own storage; "" = none
-    val headerLogoPath: String = ""
+    val headerLogoPath: String = "",
+    // Diagnostics: log all sensor readings at ~10 Hz (tag LexSensors)
+    val recordSensors: Boolean = false
 )
 
 fun defaultShortcuts() = listOf(

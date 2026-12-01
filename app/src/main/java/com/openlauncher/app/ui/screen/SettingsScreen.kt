@@ -757,6 +757,20 @@ fun SettingsScreen(
             var isCalibratingCompass by remember { mutableStateOf(false) }
             var compassCountdown by remember { mutableIntStateOf(0) }
 
+            SettingsRow(
+                label    = "Record Motion Sensors",
+                sublabel = "Diagnostics · logs all sensor readings 10×/s for drive analysis",
+                icon     = Icons.Default.Sensors
+            ) {
+                Switch(
+                    checked         = settings.recordSensors,
+                    onCheckedChange = { onUpdate { copy(recordSensors = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
+            SettingsDivider()
+
             // 1. Reset A-GPS Button
             SettingsButton(
                 label    = "Reset A-GPS Assistance Data",
