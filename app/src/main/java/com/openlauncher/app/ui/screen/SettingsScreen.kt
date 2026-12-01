@@ -37,6 +37,7 @@ import com.openlauncher.app.data.UnitSystem
 import com.openlauncher.app.ui.theme.LocalDayMode
 import com.openlauncher.app.util.SunriseSunset
 import kotlinx.coroutines.launch
+import com.openlauncher.app.ui.components.isImageFile
 import kotlinx.coroutines.delay
 import com.openlauncher.app.ui.components.ColorPickerDialog
 import com.openlauncher.app.ui.components.ConfirmDialog
@@ -58,35 +59,18 @@ fun SettingsScreen(
     var showGradientEndPicker by remember { mutableStateOf(false) }
     var showFontColorPicker   by remember { mutableStateOf(false) }
 
-    // OpenDocument (not GetContent): only SAF document URIs carry a persistable
-    // grant, so this is what actually keeps the wallpaper readable after reboot
-    val wallpaperPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        uri?.let {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            }
-            onUpdate { copy(wallpaperUri = it.toString()) }
-        }
-    }
-
-    // Header logo: copied into the launcher's own storage, so it stays after the
-    // source (e.g. the USB stick) is removed
-    val logoScope = rememberCoroutineScope()
-    val logoPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) logoScope.launch {
-            val path = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { copyHeaderLogo(context, uri) }.getOrNull()
-            }
-            if (path != null) onUpdate { copy(headerLogoPath = path) }
-            else android.widget.Toast.makeText(context, "Couldn't use that file — pick a PNG or JPG image", android.widget.Toast.LENGTH_LONG).show()
-        }
-    }
+    // Wallpaper and header logo are copied into the launcher's own storage, so they
+    // stay after the USB stick is removed (this unit has no system file picker)
+    val wallpaperPicker = com.openlauncher.app.ui.components.rememberFileImporter(
+        dirName = "wallpaper", mimeType = "image/*",
+        extensions = com.openlauncher.app.ui.components.IMAGE_EXTENSIONS, replaceOld = true,
+        isValid = ::isImageFile
+    ) { f -> onUpdate { copy(wallpaperUri = Uri.fromFile(f).toString()) } }
+    val logoPicker = com.openlauncher.app.ui.components.rememberFileImporter(
+        dirName = "header_logo", mimeType = "image/*",
+        extensions = com.openlauncher.app.ui.components.IMAGE_EXTENSIONS, replaceOld = true,
+        isValid = ::isImageFile
+    ) { f -> onUpdate { copy(headerLogoPath = f.path) } }
 
     val isDayMode = LocalDayMode.current
     val screenBg  = MaterialTheme.colorScheme.background
@@ -648,7 +632,7 @@ fun SettingsScreen(
                            else "Choose an image to show before the vehicle name",
                 icon     = Icons.Default.Image,
                 accent   = accent,
-                onClick  = { logoPicker.launch(arrayOf("image/*")) }
+                onClick  = logoPicker
             )
             if (settings.headerLogoPath.isNotEmpty()) {
                 TextButton(
@@ -667,10 +651,10 @@ fun SettingsScreen(
             // Wallpaper
             SettingsButton(
                 label    = "Set Wallpaper",
-                sublabel = if (settings.wallpaperUri.isNotEmpty()) "Custom wallpaper active" else "Choose image from gallery",
+                sublabel = if (settings.wallpaperUri.isNotEmpty()) "Custom wallpaper active" else "Choose an image from the USB stick or gallery",
                 icon     = Icons.Default.Wallpaper,
                 accent   = accent,
-                onClick  = { wallpaperPicker.launch(arrayOf("image/*")) }
+                onClick  = wallpaperPicker
             )
             if (settings.wallpaperUri.isNotEmpty()) {
                 Column {
@@ -689,7 +673,10 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     TextButton(
-                        onClick  = { onUpdate { copy(wallpaperUri = "") } },
+                        onClick  = {
+                            java.io.File(context.filesDir, "wallpaper").listFiles()?.forEach { it.delete() }
+                            onUpdate { copy(wallpaperUri = "") }
+                        },
                         modifier = Modifier.align(Alignment.End)
                     ) {
                         Text("REMOVE WALLPAPER", color = Color(0xFF993333), fontSize = 9.sp, letterSpacing = 1.sp)
@@ -1117,20 +1104,3 @@ private fun fontDisplayName(font: AppFont): String = when (font) {
     AppFont.SOURCE_CODE_PRO -> "Source Code Pro"
 }
 
-/** Copies the picked image into the launcher's storage; returns its path. Throws if it isn't an image. */
-private fun copyHeaderLogo(context: android.content.Context, uri: Uri): String {
-    val dir = java.io.File(context.filesDir, "header_logo").apply { mkdirs() }
-    // New name each time so the header reloads instead of showing a cached copy
-    val out = java.io.File(dir, "logo-${System.currentTimeMillis()}")
-    try {
-        context.contentResolver.openInputStream(uri)!!.use { input -> out.outputStream().use { input.copyTo(it) } }
-        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        android.graphics.BitmapFactory.decodeFile(out.path, bounds)
-        require(bounds.outWidth > 0) { "not an image" }
-    } catch (e: Throwable) {
-        out.delete()
-        throw e
-    }
-    dir.listFiles()?.filter { it != out }?.forEach { it.delete() }
-    return out.path
-}

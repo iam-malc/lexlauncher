@@ -157,19 +157,13 @@ private fun PadAssignDialog(
     var synthType   by remember { mutableStateOf(pad.synthType) }
     var audioUri    by remember { mutableStateOf(pad.audioUri) }
 
-    val filePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            }
-            audioUri = uri.toString()
-            val rawName = uri.path?.substringAfterLast('/') ?: "custom_sound"
-            labelText = rawName.substringAfterLast(':').substringBeforeLast('.')
-        }
+    // Copied into the launcher's storage (each pad keeps its own file)
+    val filePicker = com.openlauncher.app.ui.components.rememberFileImporter(
+        dirName = "sounds", mimeType = "audio/*",
+        extensions = com.openlauncher.app.ui.components.AUDIO_EXTENSIONS, replaceOld = false
+    ) { f ->
+        audioUri = android.net.Uri.fromFile(f).toString()
+        labelText = f.name.substringAfter('-').substringBeforeLast('.')
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -260,7 +254,7 @@ private fun PadAssignDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
-                        onClick = { filePicker.launch(arrayOf("audio/*")) },
+                        onClick = filePicker,
                         modifier = Modifier.weight(1f).height(30.dp),
                         shape = RoundedCornerShape(2.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),

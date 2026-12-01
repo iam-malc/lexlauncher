@@ -82,6 +82,7 @@ class TopwayRadio(private val onState: (HardwareRadioState) -> Unit) {
         handler.removeCallbacksAndMessages(null)
         val t = tw ?: return
         tw = null
+        Log.i(TAG, "close")
         runCatching {
             t.javaClass.getMethod("removeHandler", String::class.java).invoke(t, TAG)
             t.javaClass.getMethod("stop").invoke(t)
