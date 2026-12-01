@@ -34,6 +34,7 @@ class MediaListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        android.util.Log.i(TAG, "listener connected")
         instance = this
         isConnected.value = true
         runCatching {
@@ -48,6 +49,7 @@ class MediaListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        android.util.Log.i(TAG, "listener disconnected")
         instance = null
         isConnected.value = false
         removeSessionsListener()
@@ -89,8 +91,19 @@ class MediaListenerService : NotificationListenerService() {
         val msm = getSystemService(MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return
         val sessions: List<MediaController> = try {
             msm.getActiveSessions(ComponentName(this, MediaListenerService::class.java))
-        } catch (_: SecurityException) {
+        } catch (e: SecurityException) {
+            android.util.Log.w(TAG, "getActiveSessions refused: ${e.message}")
             emptyList()
+        }
+
+        // Diagnostics: log the session list whenever it (or a state/title) changes
+        val summary = sessions.joinToString(" | ") { c ->
+            "${c.packageName} state=${c.playbackState?.state} " +
+                "'${c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()}'"
+        }
+        if (summary != lastSummary) {
+            lastSummary = summary
+            android.util.Log.i(TAG, "sessions: ${summary.ifEmpty { "none" }}")
         }
 
         // Watch every session; drop callbacks for sessions that are gone.
@@ -112,6 +125,7 @@ class MediaListenerService : NotificationListenerService() {
             ?: sessions.firstOrNull { hasTitle(it) }
 
         if (active == null) {
+            if (_nowPlaying.value != null) android.util.Log.i(TAG, "show: nothing")
             activeController = null
             _nowPlaying.value = null
             return
@@ -156,6 +170,7 @@ class MediaListenerService : NotificationListenerService() {
             (prev.albumArt != null) == (art != null)
         ) return
 
+        android.util.Log.i(TAG, "show: ${controller.packageName} playing=$isPlaying '$title' / '$artist'")
         _nowPlaying.value = NowPlayingState(
             title      = title,
             artist     = artist,
@@ -166,7 +181,10 @@ class MediaListenerService : NotificationListenerService() {
         )
     }
 
+    private var lastSummary: String? = null
+
     companion object {
+        private const val TAG = "LexMedia"
         private val _nowPlaying = MutableStateFlow<NowPlayingState?>(null)
         val nowPlaying: StateFlow<NowPlayingState?> = _nowPlaying
         val isConnected = MutableStateFlow(false)
