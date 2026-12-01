@@ -560,9 +560,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         android.util.Log.i("LexRadio", "setting ${if (on) "on" else "off"}")
         if (!on) return
         // A crash inside the firmware's native code can't be caught. The marker holds the
-        // PID that was subscribing; finding one from an EARLIER process on startup means
-        // that process died mid-subscribe — switch off instead of crash-looping.
-        // (Keyed on PID: a marker from this same process is never a crash.)
+        // PID that was subscribing and covers only the subscribe call itself (~1 s), the
+        // one risky moment; finding one from an EARLIER process on startup means that
+        // process died mid-subscribe — switch off instead of crash-looping.
+        // (Keyed on PID: a marker from this same process is never a crash. Kept short:
+        // a 30 s window was tripped by ordinary kills — swipe-away, TopWay's ignition-off
+        // killPackages — which Android 10 can't tell apart from a crash.)
         val guard = getApplication<Application>().getSharedPreferences("topway_radio", Context.MODE_PRIVATE)
         val pid = android.os.Process.myPid()
         val markerPid = guard.getInt("opening_pid", 0)
@@ -577,13 +580,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         guard.edit().putInt("opening_pid", pid).commit()
         val r = com.openlauncher.app.util.TopwayRadio { _twRadio.value = it }
         val ok = withContext(Dispatchers.IO) { r.open() }
+        guard.edit().putInt("opening_pid", 0).commit()
         if (ok) twRadio = r
-        // Keep the marker through the first messages too, then clear it.
-        // ponytail: a native crash later than 30 s isn't guarded; turn the setting off by hand.
-        viewModelScope.launch {
-            if (ok) delay(30_000)
-            if (guard.getInt("opening_pid", 0) == pid) guard.edit().putInt("opening_pid", 0).commit()
-        }
     }
 
     private fun packageInstalled(pkg: String) = runCatching {

@@ -11,6 +11,7 @@ import android.service.notification.StatusBarNotification
 import com.openlauncher.app.model.NowPlayingState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 class MediaListenerService : NotificationListenerService() {
 
@@ -191,5 +192,34 @@ class MediaListenerService : NotificationListenerService() {
 
         @Volatile private var instance: MediaListenerService? = null
         fun requestRefresh() { instance?.refreshNowPlaying() }
+
+        private var lastToggleMs = 0L
+
+        /**
+         * Android drops the listener when the launcher is force-stopped — by an APK update
+         * or by TopWay's TWService on ignition off ("killPackages=com.openlauncher.app") —
+         * and doesn't bind it again, so Now Playing stays empty. requestRebind() doesn't
+         * help (it only undoes requestUnbind; seen ignored 11× on 2026-12-01). Turning the
+         * service component off and on makes Android see a package change and rebind
+         * every enabled listener. Waits 3 s first so a normal startup bind isn't churned.
+         */
+        fun ensureConnected(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope) {
+            scope.launch {
+                kotlinx.coroutines.delay(3_000)
+                if (isConnected.value) return@launch
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (lastToggleMs != 0L && now - lastToggleMs < 30_000) return@launch
+                lastToggleMs = now
+                runCatching {
+                    val pm = context.packageManager
+                    val cn = ComponentName(context, MediaListenerService::class.java)
+                    pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        android.content.pm.PackageManager.DONT_KILL_APP)
+                    pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        android.content.pm.PackageManager.DONT_KILL_APP)
+                    android.util.Log.i(TAG, "listener not connected; toggled component to force a rebind")
+                }.onFailure { android.util.Log.w(TAG, "component toggle failed", it) }
+            }
+        }
     }
 }

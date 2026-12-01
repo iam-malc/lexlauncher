@@ -29,8 +29,10 @@ import com.openlauncher.app.ui.components.Sidebar
 import com.openlauncher.app.ui.screen.*
 import com.openlauncher.app.ui.theme.OpenLauncherTheme
 import com.openlauncher.app.viewmodel.LauncherViewModel
+import androidx.lifecycle.lifecycleScope
 
 class MainActivity : ComponentActivity() {
+    private companion object { var latest: java.lang.ref.WeakReference<MainActivity>? = null }
 
     private val vm: LauncherViewModel by viewModels()
 
@@ -61,6 +63,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // singleTask isn't enough on Android 10: once the launcher was opened as a normal
+        // app (e.g. from the app list), a Home press starts a SECOND home task (seen
+        // 2026-12-01 11:36:01, t463 + t465), each with its own ViewModel — two radio
+        // subscriptions, two sensor recorders. Keep only the newest screen.
+        latest?.get()?.takeIf { it !== this && !it.isFinishing && !it.isDestroyed }?.let {
+            android.util.Log.i("LexLauncher", "closing older launcher screen (task ${it.taskId}) for task $taskId")
+            it.finish()
+        }
+        latest = java.lang.ref.WeakReference(this)
         // Manifest theme is *.Fullscreen; clear its flag so the bars can be shown on demand
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -359,14 +370,6 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         vm.startLocationUpdates()
-        // Android can leave the media listener unbound after the launcher crashes or
-        // is updated, and Now Playing then stays empty. Ask it to reconnect (no-op
-        // when already connected; refused harmlessly if access isn't granted).
-        if (!com.openlauncher.app.service.MediaListenerService.isConnected.value) runCatching {
-            android.service.notification.NotificationListenerService.requestRebind(
-                android.content.ComponentName(this, com.openlauncher.app.service.MediaListenerService::class.java)
-            )
-            android.util.Log.i("LexMedia", "listener not connected; requested rebind")
-        }.onFailure { android.util.Log.w("LexMedia", "rebind refused", it) }
+        com.openlauncher.app.service.MediaListenerService.ensureConnected(this, lifecycleScope)
     }
 }
