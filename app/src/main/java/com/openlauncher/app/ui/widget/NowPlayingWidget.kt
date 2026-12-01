@@ -591,7 +591,10 @@ private fun StandardMinimalPlayer(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(Icons.Default.MusicNote, null, tint = idleIconColor, modifier = Modifier.size(24.dp))
-                        Text("NO MEDIA PLAYING", color = idleTextColor, fontSize = 7.sp, letterSpacing = 1.sp)
+                        // Not connected = Android isn't giving the launcher media sessions at all
+                        Text(if (isConnected) "NO MEDIA PLAYING" else "MEDIA ACCESS OFF — REOPEN THE LAUNCHER OR CHECK NOTIFICATION ACCESS",
+                            color = idleTextColor, fontSize = 7.sp, letterSpacing = 1.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             }

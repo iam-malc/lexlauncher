@@ -359,5 +359,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         vm.startLocationUpdates()
+        // Android can leave the media listener unbound after the launcher crashes or
+        // is updated, and Now Playing then stays empty. Ask it to reconnect (no-op
+        // when already connected; refused harmlessly if access isn't granted).
+        if (!com.openlauncher.app.service.MediaListenerService.isConnected.value) runCatching {
+            android.service.notification.NotificationListenerService.requestRebind(
+                android.content.ComponentName(this, com.openlauncher.app.service.MediaListenerService::class.java)
+            )
+            android.util.Log.i("LexMedia", "listener not connected; requested rebind")
+        }.onFailure { android.util.Log.w("LexMedia", "rebind refused", it) }
     }
 }
