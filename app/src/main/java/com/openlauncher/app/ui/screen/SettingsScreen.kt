@@ -9,6 +9,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -75,28 +81,27 @@ fun SettingsScreen(
     val isDayMode = LocalDayMode.current
     val screenBg  = MaterialTheme.colorScheme.background
 
+    val scroll  = rememberScrollState()
+    val tracker = remember { SectionTracker(scroll) }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(screenBg)
     ) {
+    // Section list on the left (tap to jump, follows the scroll); settings on the right
+    Row(Modifier.fillMaxSize()) {
+    SectionIndex(tracker, accent, isDayMode)
+    CompositionLocalProvider(LocalSectionTracker provides tracker) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .weight(1f)
+            .fillMaxHeight()
+            .onGloballyPositioned { tracker.viewportTop = it.positionInRoot().y }
+            .verticalScroll(scroll)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // ── Title ────────────────────────────────────────────────────────────
-        Text(
-            text          = "SETTINGS",
-            style         = MaterialTheme.typography.titleLarge,
-            color         = if (isDayMode) Color(0xFF111111) else accent,
-            letterSpacing = 3.sp,
-            fontSize      = 14.sp
-        )
-
-        Spacer(Modifier.height(4.dp))
 
         // ── Permissions ──────────────────────────────────────────────────────
         SettingsSection("Permissions") {
@@ -903,6 +908,8 @@ fun SettingsScreen(
                 .padding(bottom = 16.dp)
         )
     }
+    } // end CompositionLocalProvider
+    } // end Row
     } // end Box
 
     // ── Dialogs ──────────────────────────────────────────────────────────────
@@ -967,6 +974,82 @@ fun SettingsScreen(
     }
 }
 
+// ── Section index ───────────────────────────────────────────────────────────
+
+/** Where each SettingsSection starts in the scrolling column, keyed by title. */
+private class SectionTracker(val scroll: ScrollState) {
+    val tops = mutableStateMapOf<String, Int>()
+    var viewportTop = 0f
+    var tapped by mutableStateOf<String?>(null)
+
+    fun record(title: String, rootY: Float) {
+        val y = (rootY - viewportTop + scroll.value).roundToInt()
+        val old = tops[title]
+        if (old == null || kotlin.math.abs(old - y) > 2) tops[title] = y   // ignore sub-pixel jitter
+    }
+}
+
+private val LocalSectionTracker = staticCompositionLocalOf<SectionTracker?> { null }
+
+@Composable
+private fun SectionIndex(tracker: SectionTracker, accent: Color, isDayMode: Boolean) {
+    val scope   = rememberCoroutineScope()
+    val linePx  = with(LocalDensity.current) { 24.dp.toPx() }
+    // Built from the sections that actually laid out, so the list can't drift from the screen
+    val sections by remember { derivedStateOf { tracker.tops.entries.sortedBy { it.value }.map { it.key } } }
+    val current by remember { derivedStateOf {
+        val s    = tracker.scroll
+        val line = s.value + linePx
+        val tapped = tracker.tapped
+        // Short sections at the bottom can never scroll up to the top line: once at the
+        // end, keep the one that was tapped highlighted
+        if (tapped != null && s.value >= s.maxValue - 2 && (tracker.tops[tapped] ?: 0) > line) tapped
+        else tracker.tops.entries.filter { it.value <= line }.maxByOrNull { it.value }?.key ?: sections.firstOrNull()
+    } }
+    val divider  = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
+    val onColor  = if (isDayMode) Color(0xFF111111) else Color.White
+    val offColor = if (isDayMode) Color(0xFF888888) else Color(0xFF666666)
+    val onBg     = if (isDayMode) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.05f)
+
+    Column(
+        Modifier
+            .width(150.dp)
+            .fillMaxHeight()
+            .drawBehind { drawLine(divider, Offset(size.width, 0f), Offset(size.width, size.height), 1.dp.toPx()) }
+            .padding(vertical = 16.dp)
+    ) {
+        Text(
+            text          = "SETTINGS",
+            style         = MaterialTheme.typography.titleLarge,
+            color         = if (isDayMode) Color(0xFF111111) else accent,
+            letterSpacing = 3.sp,
+            fontSize      = 14.sp,
+            modifier      = Modifier.padding(start = 20.dp, bottom = 12.dp)
+        )
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            sections.forEach { title ->
+                val on = title == current
+                Text(
+                    text          = title.uppercase(),
+                    color         = if (on) onColor else offColor,
+                    fontSize      = 10.sp,
+                    letterSpacing = 2.sp,
+                    maxLines      = 1,
+                    modifier      = Modifier
+                        .fillMaxWidth()
+                        .background(if (on) onBg else Color.Transparent)
+                        .drawBehind { if (on) drawRect(onColor, size = size.copy(width = 2.dp.toPx())) }
+                        .clickable {
+                            tracker.tapped = title
+                            scope.launch { tracker.scroll.animateScrollTo(tracker.tops[title] ?: 0) }
+                        }
+                        .padding(start = 20.dp, end = 8.dp, top = 13.dp, bottom = 13.dp)
+                )
+            }
+        }
+    }
+}
+
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 @Composable
@@ -977,7 +1060,12 @@ private fun SettingsSection(
     val isDayMode     = LocalDayMode.current
     val sectionColor  = if (isDayMode) Color(0xFF888888) else Color(0xFF3A3A3A)
     val dividerColor  = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
-    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    val tracker       = LocalSectionTracker.current
+    Column(
+        modifier = if (tracker == null) Modifier
+                   else Modifier.onGloballyPositioned { tracker.record(title, it.positionInRoot().y) },
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
         Text(
             text          = title.uppercase(),
             style         = MaterialTheme.typography.labelSmall,
