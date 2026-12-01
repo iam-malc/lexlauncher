@@ -4,14 +4,15 @@ data class WeatherState(
     val temperatureCelsius: Double,
     val weatherCode: Int,
     val windspeedKmh: Double,
-    val isDay: Boolean
+    val isDay: Boolean,
+    val label: String? = null        // condition text from the unit's weather app, if it supplied one
 ) {
     // roundToInt, not toInt — truncation displayed 20.9° as 20°
     fun temperatureDisplay(metric: Boolean): String =
         if (metric) "${Math.round(temperatureCelsius)}°C"
         else "${Math.round(celsiusToFahrenheit(temperatureCelsius))}°F"
 
-    val conditionLabel: String get() = wmoCodeToLabel(weatherCode)
+    val conditionLabel: String get() = label ?: wmoCodeToLabel(weatherCode)
     val conditionIcon: String get() = wmoCodeToEmoji(weatherCode, isDay)
 }
 

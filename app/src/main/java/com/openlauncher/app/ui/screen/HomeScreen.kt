@@ -51,7 +51,7 @@ import com.openlauncher.app.ui.widget.*
 import java.util.Calendar
 import com.openlauncher.app.util.LocationData
 
-private val WIDGET_RADIUS = RoundedCornerShape(0.dp)
+private val WIDGET_RADIUS = RoundedCornerShape(10.dp)   // matches the mockup
 
 /**
  * Long-press seen in the Initial pass, i.e. before the widget's own children. Widgets made
@@ -170,6 +170,7 @@ fun HomeScreen(
     onRadioTune: (band: String, freq: Float) -> Unit = { _, _ -> },
     onAssignRadio: () -> Unit = {},
     onTapCompass: () -> Unit = {},
+    onTapWeather: () -> Unit = {},
     onAssignCompass: () -> Unit = {},
     onClearCompass: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -179,13 +180,16 @@ fun HomeScreen(
     val hasWallpaper = settings.wallpaperUri.isNotEmpty()
     val widgetBg     = when {
         isDayMode    -> Color(0xFFFFFFFF)
-        hasWallpaper -> Color(0xCC000000)
-        else         -> Color.Black.copy(alpha = 0.35f)
+        // Night cards were black-on-black (35 % black fill over a black screen = no fill),
+        // so only the 1 dp border showed and they read as outlines. A light tint gives
+        // #141414 over black (the mockup's card) and lets a gradient show through.
+        hasWallpaper -> Color.Black.copy(alpha = 0.45f)
+        else         -> Color.White.copy(alpha = 0.08f)
     }
     val widgetBorder = when {
         isDayMode    -> Color(0xFFCCCCCC)
         hasWallpaper -> Color(0x22FFFFFF)
-        else         -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+        else         -> Color.White.copy(alpha = 0.11f)   // #1c1c1c over black, as in the mockup
     }
     val headerTextColor   = if (isDayMode) Color(0xFF111111) else accent
     val statusIconColor   = if (isDayMode) Color(0xFF444444) else Color(0xFF666666)
@@ -488,7 +492,10 @@ fun HomeScreen(
                             accent     = accent,
                             metric     = settings.unitSystem.name == "METRIC",
                             isDayMode  = isDayMode,
-                            modifier   = Modifier.fillMaxSize()
+                            modifier   = Modifier.fillMaxSize().then(
+                                if (editMode || movingId != null) Modifier
+                                else Modifier.clickable(onClick = onTapWeather)
+                            )
                         )
                         "NOW_PLAYING" -> NowPlayingWidget(
                             state               = nowPlaying,
@@ -567,7 +574,7 @@ fun HomeScreen(
                         isGhost -> Color.Transparent
                         w.id == "NOW_PLAYING" && nowPlaying?.albumArt != null && nowPlaying.title.isNotEmpty() -> Color.Transparent
                         isDayMode -> Color(0xFF999999)
-                        else      -> Color(0xFF3A3A3A)
+                        else      -> Color(0xFF888888)
                     }
                     Text(
                         text          = label,

@@ -57,8 +57,14 @@ fun Sidebar(
     onShortcutSetIcon: (Int, DefaultShortcutIcon?) -> Unit,
     onReorder: (from: Int, to: Int) -> Unit,
     isHorizontal: Boolean = false,
+    isWifi: Boolean = false,
+    isData: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    // Off the home screen (whose header and clock widget already show them) the bar
+    // carries the clock and connection icons: opposite the nav buttons when at the
+    // bottom, at the top of the rail when at the side
+    val showStatus   = currentDest != NavDestination.HOME
     val isDayMode    = LocalDayMode.current
     val accent       = Color(settings.accentColor)
     val sidebarBg    = if (isDayMode) Color(0xFFE0E0E0) else Color.Black.copy(alpha = 0.4f)
@@ -169,12 +175,20 @@ fun Sidebar(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxHeight()
-                    .padding(horizontal = 150.dp)
+                    .padding(horizontal = 160.dp)
                     .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 shortcutsContent()
             }
+
+            if (showStatus) BarStatus(
+                use24Hour = settings.use24HourClock, isWifi = isWifi, isData = isData,
+                vertical  = false,
+                modifier  = Modifier
+                    .align(if (settings.bottomBarShortcutsRight) Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(horizontal = 16.dp)
+            )
 
             // Nav buttons pinned to one edge, Home always outermost
             Row(
@@ -202,6 +216,14 @@ fun Sidebar(
                 .background(sidebarBg),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (showStatus) {
+                BarStatus(
+                    use24Hour = settings.use24HourClock, isWifi = isWifi, isData = isData,
+                    vertical  = true,
+                    modifier  = Modifier.padding(top = 10.dp, bottom = 8.dp)
+                )
+                HorizontalDivider(color = dividerColor)
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -483,6 +505,39 @@ private fun IconPickerDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Clock + Wi-Fi/data icons for the bar. Vertical = stacked for the 56 dp side rail. */
+@Composable
+private fun BarStatus(use24Hour: Boolean, isWifi: Boolean, isData: Boolean, vertical: Boolean, modifier: Modifier = Modifier) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L)   // wake on the minute
+            now = System.currentTimeMillis()
+        }
+    }
+    val dayMode = LocalDayMode.current
+    val fg      = if (dayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
+    val iconCol = if (dayMode) Color(0xFF555555) else Color(0xFF888888)
+    val time    = java.text.SimpleDateFormat(if (use24Hour) "HH:mm" else "h:mm", java.util.Locale.getDefault()).format(java.util.Date(now))
+    val ampm    = if (use24Hour) "" else java.text.SimpleDateFormat("a", java.util.Locale.getDefault()).format(java.util.Date(now))
+    val icons: @Composable () -> Unit = {
+        if (isWifi) Icon(Icons.Default.Wifi, "Wi-Fi", tint = iconCol, modifier = Modifier.size(14.dp))
+        if (isData) Icon(Icons.Default.SignalCellularAlt, "Mobile data", tint = iconCol, modifier = Modifier.size(14.dp))
+    }
+    if (vertical) {
+        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(time, color = fg, fontSize = 13.sp, maxLines = 1, softWrap = false)
+            if (ampm.isNotEmpty()) Text(ampm, color = iconCol, fontSize = 8.sp, letterSpacing = 1.sp)
+            if (isWifi || isData) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { icons() }
+        }
+    } else {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { icons() }
+            Text(if (ampm.isEmpty()) time else "$time $ampm", color = fg, fontSize = 16.sp, letterSpacing = 1.sp, maxLines = 1)
         }
     }
 }

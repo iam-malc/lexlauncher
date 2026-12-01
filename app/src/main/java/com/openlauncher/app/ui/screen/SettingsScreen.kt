@@ -578,9 +578,20 @@ fun SettingsScreen(
 
             SettingsDivider()
 
-            SettingsRow(label = "Use Gradient", sublabel = "Blend two colors as background", icon = Icons.Default.Gradient) {
+            SettingsRow(
+                label    = "Use Gradient",
+                sublabel = if (settings.wallpaperUri.isNotEmpty()) "Hidden while a wallpaper is set"
+                           else "Blend two colors as background",
+                icon     = Icons.Default.Gradient
+            ) {
+                // The background only draws when useCustomBackgroundColor is on, and both
+                // colours default to black — so the switch alone used to change nothing
                 Switch(checked = settings.useGradient,
-                    onCheckedChange = { onUpdate { copy(useGradient = it) } },
+                    onCheckedChange = { on -> onUpdate { copy(
+                        useGradient = on,
+                        useCustomBackgroundColor = useCustomBackgroundColor || on,
+                        gradientEndColor = if (on && gradientEndColor == backgroundColor) 0xFF2B2F36.toInt() else gradientEndColor
+                    ) } },
                     colors = switchColors(accent))
             }
 

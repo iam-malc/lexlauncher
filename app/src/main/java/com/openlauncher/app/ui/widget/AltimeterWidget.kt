@@ -34,7 +34,7 @@ fun AltimeterWidget(
     modifier: Modifier = Modifier
 ) {
     val iconTint = if (isDayMode) Color(0xFF333333) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f)
-    val labelColor = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.30f)
+    val labelColor = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.53f)
     val context = LocalContext.current
 
     // Accelerometer sensor state

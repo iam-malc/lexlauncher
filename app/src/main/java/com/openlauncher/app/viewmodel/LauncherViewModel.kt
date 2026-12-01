@@ -147,6 +147,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (pkg.isNotEmpty()) launchApp(pkg) else startCompassPicker()
     }
 
+    /** Weather tap: the unit's weather app (DoFun Weather on the TopWay unit). */
+    fun openWeatherApp() {
+        listOf(com.openlauncher.app.util.DofunWeather.PACKAGE).firstOrNull { packageInstalled(it) }?.let { launchApp(it) }
+    }
+
     fun clearCompassApp() = updateSettings { copy(compassAppPackage = "") }
 
     enum class AppPickerTarget { CARPLAY, ANDROID_AUTO, PIP, RADIO, COMPASS }
@@ -467,6 +472,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val weatherError: StateFlow<String?> = _weatherError
 
     private var weatherJob: Job? = null
+    @Volatile private var weatherOkMs = 0L
 
     fun fetchWeather(lat: Double, lon: Double, metric: Boolean) {
         weatherJob?.cancel()
@@ -483,10 +489,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         windspeedKmh      = cw.windspeed,
                         isDay             = cw.isDay == 1
                     )
+                    weatherOkMs = System.currentTimeMillis()
+                    android.util.Log.i("LexWeather", "ok ${cw.temperature}C code=${cw.weathercode}")
                 }
                 _weatherError.value = null
             } catch (e: Exception) {
                 _weatherError.value = e.message
+                if (e !is CancellationException) android.util.Log.w("LexWeather", "fetch failed: $e")
             }
         }
     }
@@ -779,8 +788,40 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private val dofunReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: android.content.Intent) {
+            android.util.Log.i("LexWeather", "dofun broadcast unit=${i.getIntExtra("temperature_unit_key", -1)}")
+            val path = i.getStringExtra("weatherInfoPath")
+            viewModelScope.launch { loadDofunWeather(path?.let { java.io.File(it) }) }
+        }
+    }
+
+    /** Shows DoFun Weather's reading if it has a recent one; true if it did. */
+    private suspend fun loadDofunWeather(file: java.io.File? = null): Boolean {
+        val loc = locationMgr.location.value
+        val isDay = if (loc != null) SunriseSunset.isDay(loc.latitude, loc.longitude)
+                    else java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) in 6..18
+        val w = withContext(Dispatchers.IO) {
+            com.openlauncher.app.util.DofunWeather.read(file ?: com.openlauncher.app.util.DofunWeather.defaultFile, isDay)
+        } ?: return false
+        _weather.value = w
+        weatherOkMs = System.currentTimeMillis()
+        return true
+    }
+
+    private val netCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) = refreshConnectivity()
+        override fun onLost(network: android.net.Network) = refreshConnectivity()
+        override fun onCapabilitiesChanged(network: android.net.Network, caps: NetworkCapabilities) = refreshConnectivity()
+    }
+
     override fun onCleared() {
         super.onCleared()
+        runCatching { getApplication<Application>().unregisterReceiver(dofunReceiver) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) runCatching {
+            (getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
+                .unregisterNetworkCallback(netCallback)
+        }
         locationMgr.stop()
         radioObserver?.let { getApplication<Application>().contentResolver.unregisterContentObserver(it) }
         radioObserver = null
@@ -803,20 +844,40 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 if (it) sensorRecorder.start() else sensorRecorder.stop()
             }
         }
-        // Fetch weather on first location fix, then every 30 minutes.
-        // The minute ticker covers the parked case where no location updates arrive.
+        // Weather: refresh 30 min after the last SUCCESS. The old gate counted attempts, so
+        // a fetch made before mobile data was up (common after ignition on) failed and
+        // nothing was tried again for 30 min. Retries every 2 min while failing, and at
+        // once when a network comes up. The minute ticker covers a parked car.
         viewModelScope.launch {
-            var lastFetchMs = 0L
+            var lastTryMs = 0L
             merge(
-                locationMgr.location.filterNotNull(),
-                minuteTicker.mapNotNull { locationMgr.location.value }
-            ).collect { loc ->
+                locationMgr.location.filterNotNull().map { false },
+                minuteTicker.map { false },
+                combine(_isWifi, _isData) { w, d -> w || d }.filter { it }.map { true }
+            ).collect { networkUp ->
                 val now = System.currentTimeMillis()
-                if (now - lastFetchMs >= 30 * 60 * 1_000L) {
-                    lastFetchMs = now
+                if (now - weatherOkMs < 30 * 60_000L) return@collect
+                if (loadDofunWeather()) return@collect          // the unit's weather app first
+                val loc = locationMgr.location.value ?: return@collect
+                // ponytail: fixed 2-min retry; an offline unit fails fast at DNS, so it's cheap
+                if (networkUp || now - lastTryMs >= 2 * 60_000L) {
+                    lastTryMs = now
                     fetchWeather(loc.latitude, loc.longitude, settings.value.unitSystem.name == "METRIC")
                 }
             }
+        }
+        // DoFun Weather announces each fresh reading; take it straight away
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                getApplication(), dofunReceiver,
+                android.content.IntentFilter(com.openlauncher.app.util.DofunWeather.ACTION),
+                androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+            )
+        }
+        // Keep the Wi-Fi/data icons live (they were only read on resume)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) runCatching {
+            (getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
+                .registerDefaultNetworkCallback(netCallback)
         }
     }
 }

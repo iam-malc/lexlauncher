@@ -209,6 +209,8 @@ class MainActivity : ComponentActivity() {
                                     currentDest   = nav,
                                     settings      = settings,
                                     isHorizontal  = isBottomBar,
+                                    isWifi        = isWifi,
+                                    isData        = isData,
                                     installedIconFor = { pkg ->
                                         apps.find { it.packageName == pkg }?.icon
                                     },
@@ -290,6 +292,7 @@ class MainActivity : ComponentActivity() {
                                         onRadioTune           = { band, freq -> vm.radioTune(band, freq) },
                                         onAssignRadio         = { vm.startRadioPicker() },
                                         onTapCompass          = { vm.openCompassApp() },
+                                        onTapWeather          = { vm.openWeatherApp() },
                                         onAssignCompass       = { vm.startCompassPicker() },
                                         onClearCompass        = { vm.clearCompassApp() }
                                     )
