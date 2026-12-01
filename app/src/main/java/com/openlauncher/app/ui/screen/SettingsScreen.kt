@@ -498,7 +498,7 @@ fun SettingsScreen(
             // Accent color
             SettingsRow(
                 label    = "Accent Color",
-                sublabel = "UI highlight color",
+                sublabel = "UI highlight color · white shows as near-black in light mode",
                 icon     = Icons.Default.Palette
             ) {
                 Box(
@@ -515,7 +515,7 @@ fun SettingsScreen(
             // Background color + gradient
             SettingsRow(
                 label    = "Background",
-                sublabel = if (settings.useGradient) "Gradient" else "Solid color",
+                sublabel = (if (settings.useGradient) "Start → End colour" else "Solid colour") + " · Home screen · dark mode only",
                 icon     = Icons.Default.FormatColorFill
             ) {
                 Row(
@@ -586,7 +586,7 @@ fun SettingsScreen(
             SettingsRow(
                 label    = "Use Gradient",
                 sublabel = if (settings.wallpaperUri.isNotEmpty()) "Hidden while a wallpaper is set"
-                           else "Blend two colors as background",
+                           else "Blend two colors behind the Home widgets · dark mode only",
                 icon     = Icons.Default.Gradient
             ) {
                 // The background only draws when useCustomBackgroundColor is on, and both
@@ -1034,7 +1034,7 @@ private fun SectionIndex(tracker: SectionTracker, accent: Color, isDayMode: Bool
                     color         = if (on) onColor else offColor,
                     fontSize      = 10.sp,
                     letterSpacing = 2.sp,
-                    maxLines      = 1,
+                    maxLines      = 2,   // "GPS & CALIBRATION" was cut to "GPS &"
                     modifier      = Modifier
                         .fillMaxWidth()
                         .background(if (on) onBg else Color.Transparent)

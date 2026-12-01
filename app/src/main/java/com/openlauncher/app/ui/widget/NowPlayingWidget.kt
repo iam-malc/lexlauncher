@@ -1,6 +1,5 @@
 package com.openlauncher.app.ui.widget
 
-import android.media.MediaMetadata
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -601,14 +600,26 @@ private fun StandardMinimalPlayer(
         } else {
             // Non-null playing track state
             val nonNullState = state!!
-            var positionMs by remember { mutableLongStateOf(nonNullState.controller?.playbackState?.position ?: 0L) }
-            val durationMs = nonNullState.controller?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-
-            LaunchedEffect(nonNullState.isPlaying, nonNullState.title) {
-                while (nonNullState.isPlaying) {
-                    positionMs = nonNullState.controller?.playbackState?.position ?: positionMs
-                    delay(500)
+            val durationMs = nonNullState.durationMs
+            // PlaybackState.position is a snapshot taken at lastPositionUpdateTime; apps like
+            // com.tw.bt only refresh it on play/pause, so extrapolate. A snapshot older than
+            // the current track belongs to the previous one: count from the track start.
+            fun currentPos(): Long {
+                val ps = nonNullState.controller?.playbackState ?: return 0L
+                val now = android.os.SystemClock.elapsedRealtime()
+                val p = when {
+                    ps.lastPositionUpdateTime < nonNullState.trackSince ->
+                        if (nonNullState.isPlaying) now - nonNullState.trackSince else 0L
+                    nonNullState.isPlaying && ps.lastPositionUpdateTime > 0 ->
+                        ps.position + ((now - ps.lastPositionUpdateTime) * (ps.playbackSpeed.takeIf { it > 0f } ?: 1f)).toLong()
+                    else -> ps.position
                 }
+                return if (durationMs > 0) p.coerceIn(0L, durationMs) else p.coerceAtLeast(0L)
+            }
+            var positionMs by remember { mutableLongStateOf(currentPos()) }
+
+            LaunchedEffect(nonNullState.isPlaying, nonNullState.title, nonNullState.controller?.sessionToken, nonNullState.trackSince) {
+                do { positionMs = currentPos(); delay(500) } while (nonNullState.isPlaying)
             }
 
             // Draw Album Art as background with smooth blur overlay if present

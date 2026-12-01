@@ -450,8 +450,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         return true
     }
 
+    // com.tw.bt's sessions advertise no actions (actions=0) and its own controls go through
+    // the vendor MCU path, which we never touch. Experiment: a standard media key, routed
+    // by Android to whichever app owns media buttons. Logged so a drive shows if it works.
+    private fun btMediaKey(code: Int): Boolean {
+        if (nowPlaying.value?.controller?.packageName != "com.tw.bt") return false
+        val am = getApplication<Application>().getSystemService(android.media.AudioManager::class.java)
+        runCatching {
+            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+        }.onSuccess { android.util.Log.i("LexMedia", "bt: sent media key ${android.view.KeyEvent.keyCodeToString(code)}") }
+         .onFailure { android.util.Log.w("LexMedia", "bt: media key failed", it) }
+        return true
+    }
+
     fun playPause() {
         if (topwayMusicCommand("pp")) return
+        if (btMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) return
         nowPlaying.value?.controller?.also { ctrl ->
             val state = ctrl.playbackState?.state
             if (state == android.media.session.PlaybackState.STATE_PLAYING)
@@ -461,8 +476,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun skipNext() { if (!topwayMusicCommand("next")) nowPlaying.value?.controller?.transportControls?.skipToNext() }
-    fun skipPrev() { if (!topwayMusicCommand("prev")) nowPlaying.value?.controller?.transportControls?.skipToPrevious() }
+    fun skipNext() { if (!topwayMusicCommand("next") && !btMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)) nowPlaying.value?.controller?.transportControls?.skipToNext() }
+    fun skipPrev() { if (!topwayMusicCommand("prev") && !btMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)) nowPlaying.value?.controller?.transportControls?.skipToPrevious() }
 
     // ── Weather ───────────────────────────────────────────────────────────────
     private val _weather = MutableStateFlow<WeatherState?>(null)

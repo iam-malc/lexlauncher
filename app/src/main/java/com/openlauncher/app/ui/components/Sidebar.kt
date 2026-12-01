@@ -40,6 +40,7 @@ import com.openlauncher.app.data.DefaultShortcutIcon
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.ui.theme.LocalDayMode
+import com.openlauncher.app.ui.theme.accentFor
 import kotlin.math.roundToInt
 
 private val ICON_SIZE   = 22.dp
@@ -66,7 +67,7 @@ fun Sidebar(
     // bottom, at the top of the rail when at the side
     val showStatus   = currentDest != NavDestination.HOME
     val isDayMode    = LocalDayMode.current
-    val accent       = Color(settings.accentColor)
+    val accent       = accentFor(settings.accentColor, isDayMode)
     val sidebarBg    = if (isDayMode) Color(0xFFE0E0E0) else Color.Black.copy(alpha = 0.4f)
     val iconInactive = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
     val dividerColor = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)

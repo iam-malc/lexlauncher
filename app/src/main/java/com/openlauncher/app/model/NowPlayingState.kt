@@ -11,5 +11,10 @@ data class NowPlayingState(
     // preferred over the (often downscaled) metadata bitmap
     val artUri: String? = null,
     val isPlaying: Boolean,
-    val controller: MediaController?
+    val controller: MediaController?,
+    val durationMs: Long = 0L,
+    // elapsedRealtime when this track's title first appeared (0 = unknown, e.g. already
+    // playing when the launcher started). com.tw.bt only pushes PlaybackState on
+    // play/pause, so a position updated before this belongs to the previous track.
+    val trackSince: Long = 0L
 )

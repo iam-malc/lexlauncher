@@ -28,6 +28,7 @@ import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.ui.components.Sidebar
 import com.openlauncher.app.ui.screen.*
 import com.openlauncher.app.ui.theme.OpenLauncherTheme
+import com.openlauncher.app.ui.theme.accentFor
 import com.openlauncher.app.viewmodel.LauncherViewModel
 import androidx.lifecycle.lifecycleScope
 
@@ -130,15 +131,15 @@ class MainActivity : ComponentActivity() {
             }
             val appPickerTarget by vm.appPickerTarget.collectAsStateWithLifecycle()
 
-            val accent         = Color(settings.accentColor)
-            val bg             = if (settings.useCustomBackgroundColor) {
-                Color(settings.backgroundColor)
-            } else {
-                if (isDayMode) Color(0xFFEEEEEE) else Color.Black
-            }
+            val accent         = accentFor(settings.accentColor, isDayMode)
+            // Custom background/gradient are night-only, like Font Color: day-mode text is
+            // hard-coded dark, so a dark custom bg made the header and card gaps black
+            val customBg       = settings.useCustomBackgroundColor && !isDayMode
+            val bg             = if (customBg) Color(settings.backgroundColor)
+                                 else if (isDayMode) Color(0xFFEEEEEE) else Color.Black
             val textColor      = if (isDayMode) Color(0xFF111111) else Color(settings.fontColor)
             val bgGradientEnd  = Color(settings.gradientEndColor)
-            val bgBrush        = if (settings.useCustomBackgroundColor && settings.useGradient) {
+            val bgBrush        = if (customBg && settings.useGradient) {
                 val colors = listOf(bg, bgGradientEnd)
                 when (settings.gradientDirection) {
                     GradientDirection.TOP_TO_BOTTOM -> androidx.compose.ui.graphics.Brush.verticalGradient(colors)
@@ -152,7 +153,8 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalDensity provides Density(
                     density   = baseDensity.density * settings.uiScale,
-                    fontScale = baseDensity.fontScale
+                    // Text Scale applies to every sp (hard-coded widget sizes too), not just typography
+                    fontScale = baseDensity.fontScale * settings.textScale
                 )
             ) {
                 Box(
@@ -168,10 +170,10 @@ class MainActivity : ComponentActivity() {
                     background = bg,
                     textColor  = textColor,
                     fontBold   = settings.fontBold,
-                    textScale  = settings.textScale,
+                    textScale  = 1f,
                     appFont    = settings.appFont,
                     isDayMode  = isDayMode,
-                    useCustomBg = settings.useCustomBackgroundColor
+                    useCustomBg = customBg
                 ) {
                 if (!settings.onboardingCompleted) {
                     OnboardingScreen(
