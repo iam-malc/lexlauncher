@@ -551,30 +551,38 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _twRadio = MutableStateFlow<HardwareRadioState?>(null)
     private var twRadio: com.openlauncher.app.util.TopwayRadio? = null
 
-    private fun setTopwayRadio(on: Boolean) {
-        twRadio?.close()
+    // Called from one collector, so runs never overlap. The firmware calls take ~1 s
+    // (seen as a 1 s UI freeze in the 2026-12-01 log), so they run off the main thread.
+    private suspend fun setTopwayRadio(on: Boolean) {
+        twRadio?.let { withContext(Dispatchers.IO) { it.close() } }
         twRadio = null
         _twRadio.value = null
+        android.util.Log.i("LexRadio", "setting ${if (on) "on" else "off"}")
         if (!on) return
-        // A crash inside the firmware's native code can't be caught; if one happened
-        // mid-subscribe, the marker is still set on restart — switch off, don't loop.
+        // A crash inside the firmware's native code can't be caught. The marker holds the
+        // PID that was subscribing; finding one from an EARLIER process on startup means
+        // that process died mid-subscribe — switch off instead of crash-looping.
+        // (Keyed on PID: a marker from this same process is never a crash.)
         val guard = getApplication<Application>().getSharedPreferences("topway_radio", Context.MODE_PRIVATE)
-        if (guard.getBoolean("opening", false)) {
-            guard.edit().putBoolean("opening", false).commit()
+        val pid = android.os.Process.myPid()
+        val markerPid = guard.getInt("opening_pid", 0)
+        if (markerPid != 0 && markerPid != pid) {
+            android.util.Log.w("LexRadio", "guard tripped: pid $markerPid died while subscribing")
+            guard.edit().putInt("opening_pid", 0).commit()
             updateSettings { copy(readTopwayRadio = false) }
             com.openlauncher.app.util.TopwayRadio.status.value =
                 "Switched off: subscribing closed the launcher last time."
             return
         }
-        guard.edit().putBoolean("opening", true).commit()
+        guard.edit().putInt("opening_pid", pid).commit()
         val r = com.openlauncher.app.util.TopwayRadio { _twRadio.value = it }
-        val ok = r.open()
+        val ok = withContext(Dispatchers.IO) { r.open() }
         if (ok) twRadio = r
         // Keep the marker through the first messages too, then clear it.
         // ponytail: a native crash later than 30 s isn't guarded; turn the setting off by hand.
         viewModelScope.launch {
             if (ok) delay(30_000)
-            guard.edit().putBoolean("opening", false).commit()
+            if (guard.getInt("opening_pid", 0) == pid) guard.edit().putInt("opening_pid", 0).commit()
         }
     }
 
