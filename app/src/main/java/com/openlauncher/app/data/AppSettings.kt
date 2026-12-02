@@ -118,8 +118,6 @@ data class AppSettings(
     val readTopwayRadio: Boolean = false,
     // Header logo before the vehicle name: a copy in the launcher's own storage; "" = none
     val headerLogoPath: String = "",
-    // Diagnostics: log all sensor readings at ~10 Hz (tag LexSensors)
-    val recordSensors: Boolean = false,
     // Diagnostics: logcat to <filesDir>/logs (util/Diagnostics)
     val recordLogs: Boolean = false,
     // Back acts as Home in these apps (BackKeyService), so players aren't closed

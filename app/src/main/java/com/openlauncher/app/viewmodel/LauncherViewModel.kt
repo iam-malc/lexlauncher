@@ -830,10 +830,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         radioObserver?.let { getApplication<Application>().contentResolver.unregisterContentObserver(it) }
         radioObserver = null
         twRadio?.close()
-        sensorRecorder.stop()
     }
-
-    private val sensorRecorder by lazy { com.openlauncher.app.util.SensorRecorder(getApplication()) }
 
     init {
         loadInstalledApps()
@@ -841,12 +838,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (hasSzchoicewayMcu) startHardwareRadioObserver()
         viewModelScope.launch {
             settings.map { it.readTopwayRadio }.distinctUntilChanged().collect { setTopwayRadio(it) }
-        }
-        com.openlauncher.app.util.SensorRecorder.logSensorList(getApplication())
-        viewModelScope.launch {
-            settings.map { it.recordSensors }.distinctUntilChanged().collect {
-                if (it) sensorRecorder.start() else sensorRecorder.stop()
-            }
         }
         // Raw repo flow, not `settings`: its AppSettings() placeholder would stop a running
         // recorder before the saved value loads. Covers process start and the toggle.
