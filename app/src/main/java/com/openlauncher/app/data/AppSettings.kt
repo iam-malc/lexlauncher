@@ -8,7 +8,6 @@ enum class UnitSystem { METRIC, IMPERIAL }
 enum class AppFont { SYSTEM, JETBRAINS_MONO, SOURCE_CODE_PRO }
 enum class DayNightMode { DARK, LIGHT, AUTO, SYSTEM }
 /** DAYTIME follows the launcher's day/night theme state (isDayMode). */
-enum class KeepScreenOnMode { OFF, ALWAYS, DAYTIME }
 enum class SidebarPosition { LEFT, RIGHT, BOTTOM }
 enum class GradientDirection { TOP_TO_BOTTOM, LEFT_TO_RIGHT, DIAGONAL, RADIAL }
 
@@ -111,7 +110,8 @@ data class AppSettings(
     val dayBrightness: Int = -1,
     val nightBrightness: Int = -1,
     val use24HourClock: Boolean = true,
-    val keepScreenOnMode: KeepScreenOnMode = KeepScreenOnMode.OFF,
+    // Power icon on Home: TopWay's own screen-off (util/TwScreen). Replaced Keep Screen On.
+    val showScreenOffButton: Boolean = true,
     // App opened by tapping the compass widget; empty = first installed known GPS app
     val compassAppPackage: String = "",
     // Experimental: read band/frequency/station from TopWay firmware (TWUtil), read-only

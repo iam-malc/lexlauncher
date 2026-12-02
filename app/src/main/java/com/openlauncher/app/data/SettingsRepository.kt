@@ -66,7 +66,7 @@ class SettingsRepository(private val context: Context) {
         val DAY_BRIGHTNESS        = intPreferencesKey("day_brightness")
         val NIGHT_BRIGHTNESS      = intPreferencesKey("night_brightness")
         val USE_24_HOUR_CLOCK     = booleanPreferencesKey("use_24_hour_clock")
-        val KEEP_SCREEN_ON_MODE   = stringPreferencesKey("keep_screen_on_mode")
+        val SHOW_SCREEN_OFF_BUTTON = booleanPreferencesKey("show_screen_off_button")
         val COMPASS_APP_PACKAGE   = stringPreferencesKey("compass_app_package")
         val BACK_AS_HOME_APPS     = stringSetPreferencesKey("back_as_home_apps")
     }
@@ -149,7 +149,7 @@ class SettingsRepository(private val context: Context) {
                 dayBrightness    = (prefs[Keys.DAY_BRIGHTNESS] ?: defaults.dayBrightness).coerceIn(-1, 100),
                 nightBrightness  = (prefs[Keys.NIGHT_BRIGHTNESS] ?: defaults.nightBrightness).coerceIn(-1, 100),
                 use24HourClock   = prefs[Keys.USE_24_HOUR_CLOCK] ?: defaults.use24HourClock,
-                keepScreenOnMode = prefs[Keys.KEEP_SCREEN_ON_MODE]?.let { runCatching { KeepScreenOnMode.valueOf(it) }.getOrNull() } ?: defaults.keepScreenOnMode,
+                showScreenOffButton = prefs[Keys.SHOW_SCREEN_OFF_BUTTON] ?: defaults.showScreenOffButton,
                 compassAppPackage = prefs[Keys.COMPASS_APP_PACKAGE] ?: defaults.compassAppPackage,
                 readTopwayRadio  = prefs[Keys.READ_TOPWAY_RADIO] ?: defaults.readTopwayRadio,
                 headerLogoPath   = prefs[Keys.HEADER_LOGO_PATH] ?: defaults.headerLogoPath,
@@ -215,7 +215,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.DAY_BRIGHTNESS]     = s.dayBrightness
             prefs[Keys.NIGHT_BRIGHTNESS]   = s.nightBrightness
             prefs[Keys.USE_24_HOUR_CLOCK]  = s.use24HourClock
-            prefs[Keys.KEEP_SCREEN_ON_MODE] = s.keepScreenOnMode.name
+            prefs[Keys.SHOW_SCREEN_OFF_BUTTON] = s.showScreenOffButton
             prefs[Keys.COMPASS_APP_PACKAGE] = s.compassAppPackage
             prefs[Keys.READ_TOPWAY_RADIO]  = s.readTopwayRadio
             prefs[Keys.HEADER_LOGO_PATH]   = s.headerLogoPath

@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -21,7 +22,6 @@ import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.openlauncher.app.data.DayNightMode
-import com.openlauncher.app.data.KeepScreenOnMode
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.GradientDirection
 import com.openlauncher.app.model.NavDestination
@@ -116,19 +116,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            // Window flag: only holds the screen on while the launcher window is visible
-            val keepScreenOnPaused by vm.keepScreenOnPaused.collectAsStateWithLifecycle()
-            val keepScreenOnActive = !keepScreenOnPaused && when (settings.keepScreenOnMode) {
-                KeepScreenOnMode.OFF     -> false
-                KeepScreenOnMode.ALWAYS  -> true
-                KeepScreenOnMode.DAYTIME -> isDayMode
-            }
-            LaunchedEffect(settingsLoaded, keepScreenOnActive) {
-                if (settingsLoaded) {
-                    val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                    if (keepScreenOnActive) window.addFlags(flag) else window.clearFlags(flag)
-                }
-            }
+            // ponytail: Keep Screen On setting removed. TopWay switches the screen with the
+            // ignition and no timeout screen-off was ever logged, so the launcher just always
+            // holds it on while visible (the old "Always").
+            LaunchedEffect(Unit) { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            // Screen off via TopWay; a black layer catches the wake tap. Any stop (sleep,
+            // reverse camera, another app) drops the layer.
+            var screenOff by remember { mutableStateOf(false) }
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { screenOff = false }
             val appPickerTarget by vm.appPickerTarget.collectAsStateWithLifecycle()
 
             val accent         = accentFor(settings.accentColor, isDayMode)
@@ -257,9 +252,12 @@ class MainActivity : ComponentActivity() {
                                         isWifi              = isWifi,
                                         isData              = isData,
                                         isDayMode           = isDayMode,
-                                        keepScreenOnActive  = keepScreenOnActive,
-                                        keepScreenOnPaused  = keepScreenOnPaused,
-                                        onToggleKeepScreenOn = vm::toggleKeepScreenOnPaused,
+                                        onScreenOff         = {
+                                            com.openlauncher.app.util.TwScreen.send(this@MainActivity, com.openlauncher.app.util.TwScreen.CLOSE) { ok ->
+                                                if (ok) screenOff = true
+                                                else android.widget.Toast.makeText(this@MainActivity, "Screen off isn't available on this unit", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
                                         onPlayPause         = vm::playPause,
                                         onNext              = vm::skipNext,
                                         onPrev              = vm::skipPrev,
@@ -356,6 +354,12 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+                if (screenOff) Box(
+                    Modifier.fillMaxSize().background(Color.Black).clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) { com.openlauncher.app.util.TwScreen.send(this@MainActivity, com.openlauncher.app.util.TwScreen.OPEN) { screenOff = false } }
+                )
                 } // System bar insets
             } // CompositionLocalProvider
         }

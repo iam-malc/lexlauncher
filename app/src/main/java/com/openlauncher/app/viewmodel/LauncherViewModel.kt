@@ -67,9 +67,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // ── Shortcut picker ───────────────────────────────────────────────────────
     // Home-screen quick toggle: pauses keep-screen-on for this session only (not persisted)
-    private val _keepScreenOnPaused = MutableStateFlow(false)
-    val keepScreenOnPaused: StateFlow<Boolean> = _keepScreenOnPaused
-    fun toggleKeepScreenOnPaused() { _keepScreenOnPaused.value = !_keepScreenOnPaused.value }
 
     private val _shortcutPickerSlot = MutableStateFlow<Int?>(null)
     val shortcutPickerSlot: StateFlow<Int?> = _shortcutPickerSlot

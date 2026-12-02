@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import com.openlauncher.app.data.AppFont
 import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.data.DayNightMode
-import com.openlauncher.app.data.KeepScreenOnMode
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.data.GradientDirection
@@ -293,7 +292,7 @@ fun SettingsScreen(
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = accent,
-                                selectedLabelColor     = Color.Black
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
                             )
                         )
                     }
@@ -339,7 +338,7 @@ fun SettingsScreen(
                         label    = { Text("Metric", fontSize = 11.sp) },
                         colors   = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = accent,
-                            selectedLabelColor     = Color.Black
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
                         )
                     )
                     Spacer(Modifier.width(6.dp))
@@ -349,7 +348,7 @@ fun SettingsScreen(
                         label    = { Text("Imperial", fontSize = 11.sp) },
                         colors   = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = accent,
-                            selectedLabelColor     = Color.Black
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
                         )
                     )
                 }
@@ -478,7 +477,7 @@ fun SettingsScreen(
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = accent,
-                                selectedLabelColor     = Color.Black
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
                             )
                         )
                     }
@@ -510,37 +509,15 @@ fun SettingsScreen(
             SettingsDivider()
 
             SettingsRow(
-                label    = "Keep Screen On",
-                sublabel = when (settings.keepScreenOnMode) {
-                    KeepScreenOnMode.OFF     -> "Off — normal screen timeout"
-                    KeepScreenOnMode.ALWAYS  -> "Always, while the launcher is visible"
-                    KeepScreenOnMode.DAYTIME -> "When Display Mode is in day/light, while the launcher is visible"
-                },
-                icon     = Icons.Default.Lightbulb
+                label    = "Screen Off Button",
+                sublabel = "Power icon on Home turns the display off, like TopWay's button · tap anywhere to wake",
+                icon     = Icons.Default.PowerSettingsNew
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    KeepScreenOnMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = settings.keepScreenOnMode == mode,
-                            onClick  = { onUpdate { copy(keepScreenOnMode = mode) } },
-                            label    = {
-                                Text(
-                                    text      = when (mode) {
-                                        KeepScreenOnMode.OFF     -> "Off"
-                                        KeepScreenOnMode.ALWAYS  -> "Always"
-                                        KeepScreenOnMode.DAYTIME -> "Daytime"
-                                    },
-                                    fontSize  = 9.sp,
-                                    letterSpacing = 0.5.sp
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = accent,
-                                selectedLabelColor     = Color.Black
-                            )
-                        )
-                    }
-                }
+                Switch(
+                    checked         = settings.showScreenOffButton,
+                    onCheckedChange = { onUpdate { copy(showScreenOffButton = it) } },
+                    colors          = switchColors(accent)
+                )
             }
 
             SettingsDivider()
@@ -681,7 +658,7 @@ fun SettingsScreen(
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = accent,
-                                    selectedLabelColor     = Color.Black
+                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
                                 )
                             )
                         }
@@ -762,7 +739,7 @@ fun SettingsScreen(
                             label    = { Text(fontDisplayName(font), fontSize = 9.sp, letterSpacing = 0.5.sp) },
                             colors   = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = accent,
-                                selectedLabelColor     = Color.Black
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
                             )
                         )
                     }
@@ -949,7 +926,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(32.dp))
 
         Text(
-            text          = "v0.0.5  ·  Made by David Lam  ·  2026",
+            text          = "v${com.openlauncher.app.BuildConfig.VERSION_NAME}  ·  Made by David Lam  ·  2026",
             color         = if (isDayMode) Color(0xFFAAAAAA) else Color(0xFF2A2A2A),
             fontSize      = 10.sp,
             letterSpacing = 1.sp,
@@ -1063,7 +1040,8 @@ private fun SectionIndex(tracker: SectionTracker, accent: Color, isDayMode: Bool
 
     Column(
         Modifier
-            .width(150.dp)
+            // grows with Text Scale so "SETTINGS" and the section names stay on their lines
+            .width(150.dp * LocalDensity.current.fontScale)
             .fillMaxHeight()
             .drawBehind { drawLine(divider, Offset(size.width, 0f), Offset(size.width, size.height), 1.dp.toPx()) }
             .padding(vertical = 16.dp)

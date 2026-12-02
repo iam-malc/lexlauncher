@@ -25,8 +25,8 @@ android {
         applicationId  = "com.openlauncher.app"
         minSdk         = 21
         targetSdk      = 36
-        versionCode    = 25
-        versionName    = "0.0.6-lexus.4"
+        versionCode    = 26
+        versionName    = "0.0.5-lexus.26"   // <upstream base>-lexus.<versionCode>
     }
 
     signingConfigs {
@@ -61,6 +61,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true   // version text in Settings/Onboarding reads BuildConfig.VERSION_NAME
     }
 }
 

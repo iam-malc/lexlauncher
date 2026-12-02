@@ -128,7 +128,7 @@ fun AppLibraryScreen(
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = accent,
-                                selectedLabelColor     = Color.Black,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
                                 labelColor             = placeholderC
                             )
                         )
