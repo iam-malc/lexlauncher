@@ -9,19 +9,23 @@ import android.os.Parcel
 import android.util.Log
 
 /**
- * TopWay's own screen off/on: the same closeScreen/openScreen commands its screen-off button
- * uses, sent to com.tw.service.xt's CommandService (exported, no permission). That service
- * passes them to the MCU, which switches the backlight; LexLauncher never talks to the MCU.
- * Sanctioned by the owner 2026-12-02 (option 1).
+ * Commands sent to TopWay's com.tw.service.xt CommandService (exported, no permission).
+ * LexLauncher never talks to the MCU or the BT chip itself. Owner-sanctioned 2026-12-02.
+ * - closeScreen/openScreen: the service switches the backlight via the MCU, like TopWay's button.
+ * - btPlayMusic/btPre/btNext: the service relays them to com.tw.bt (it registers an
+ *   IBTCallBack), which runs the same code as its own on-screen buttons.
  */
-object TwScreen {
+object TwCommand {
     // ponytail: raw transact instead of copying TopWay's AIDL files. Codes are
-    // ITWCommandAidl.Stub.TRANSACTION_closeScreen/openScreen read from the unit's
-    // com.tw.service.xt dex; a firmware update that reorders the AIDL would break this.
-    const val CLOSE = 65
-    const val OPEN  = 66
+    // ITWCommandAidl.Stub.TRANSACTION_* read from the unit's com.tw.service.xt dex;
+    // a firmware update that reorders the AIDL would break this.
+    const val CLOSE_SCREEN  = 65
+    const val OPEN_SCREEN   = 66
+    const val BT_PLAY_PAUSE = 23   // btPlayMusic: probably a toggle, unconfirmed
+    const val BT_PREV       = 24
+    const val BT_NEXT       = 25
     private const val DESCRIPTOR = "com.tw.service.xt.aidl.ITWCommandAidl"
-    private const val TAG = "LexScreen"
+    private const val TAG = "LexTwCmd"
 
     /** Calls [done] on the main thread with whether TopWay accepted the command. */
     fun send(ctx: Context, code: Int, done: (Boolean) -> Unit) {

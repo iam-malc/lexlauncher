@@ -110,7 +110,7 @@ data class AppSettings(
     val dayBrightness: Int = -1,
     val nightBrightness: Int = -1,
     val use24HourClock: Boolean = true,
-    // Power icon on Home: TopWay's own screen-off (util/TwScreen). Replaced Keep Screen On.
+    // Power icon on Home: TopWay's own screen-off (util/TwCommand). Replaced Keep Screen On.
     val showScreenOffButton: Boolean = true,
     // App opened by tapping the compass widget; empty = first installed known GPS app
     val compassAppPackage: String = "",

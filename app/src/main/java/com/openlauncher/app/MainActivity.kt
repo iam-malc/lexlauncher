@@ -253,7 +253,7 @@ class MainActivity : ComponentActivity() {
                                         isData              = isData,
                                         isDayMode           = isDayMode,
                                         onScreenOff         = {
-                                            com.openlauncher.app.util.TwScreen.send(this@MainActivity, com.openlauncher.app.util.TwScreen.CLOSE) { ok ->
+                                            com.openlauncher.app.util.TwCommand.send(this@MainActivity, com.openlauncher.app.util.TwCommand.CLOSE_SCREEN) { ok ->
                                                 if (ok) screenOff = true
                                                 else android.widget.Toast.makeText(this@MainActivity, "Screen off isn't available on this unit", android.widget.Toast.LENGTH_SHORT).show()
                                             }
@@ -358,7 +358,7 @@ class MainActivity : ComponentActivity() {
                     Modifier.fillMaxSize().background(Color.Black).clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null
-                    ) { com.openlauncher.app.util.TwScreen.send(this@MainActivity, com.openlauncher.app.util.TwScreen.OPEN) { screenOff = false } }
+                    ) { com.openlauncher.app.util.TwCommand.send(this@MainActivity, com.openlauncher.app.util.TwCommand.OPEN_SCREEN) { screenOff = false } }
                 )
                 } // System bar insets
             } // CompositionLocalProvider

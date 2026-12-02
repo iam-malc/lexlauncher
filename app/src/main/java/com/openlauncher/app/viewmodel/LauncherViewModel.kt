@@ -447,8 +447,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         return true
     }
 
+    // com.tw.bt ignores media keys/sessions; TopWay's command service relays to its own buttons
+    private fun topwayBtCommand(code: Int): Boolean {
+        if (nowPlaying.value?.controller?.packageName != "com.tw.bt") return false
+        com.openlauncher.app.util.TwCommand.send(getApplication(), code) {}
+        return true
+    }
+
     fun playPause() {
-        if (topwayMusicCommand("pp")) return
+        if (topwayMusicCommand("pp") || topwayBtCommand(com.openlauncher.app.util.TwCommand.BT_PLAY_PAUSE)) return
         nowPlaying.value?.controller?.also { ctrl ->
             val state = ctrl.playbackState?.state
             if (state == android.media.session.PlaybackState.STATE_PLAYING)
@@ -458,8 +465,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun skipNext() { if (!topwayMusicCommand("next")) nowPlaying.value?.controller?.transportControls?.skipToNext() }
-    fun skipPrev() { if (!topwayMusicCommand("prev")) nowPlaying.value?.controller?.transportControls?.skipToPrevious() }
+    fun skipNext() { if (!topwayMusicCommand("next") && !topwayBtCommand(com.openlauncher.app.util.TwCommand.BT_NEXT)) nowPlaying.value?.controller?.transportControls?.skipToNext() }
+    fun skipPrev() { if (!topwayMusicCommand("prev") && !topwayBtCommand(com.openlauncher.app.util.TwCommand.BT_PREV)) nowPlaying.value?.controller?.transportControls?.skipToPrevious() }
 
     // ── Weather ───────────────────────────────────────────────────────────────
     private val _weather = MutableStateFlow<WeatherState?>(null)

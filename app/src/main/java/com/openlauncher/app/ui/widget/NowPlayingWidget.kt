@@ -662,13 +662,9 @@ private fun StandardMinimalPlayer(
                 )
             }
 
-            // com.tw.bt can't be controlled without vendor MCU writes: no buttons, the
-            // whole tile opens the BT app instead.
-            val isBt = nonNullState.controller?.packageName == "com.tw.bt"
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .let { if (isBt && !isEditing) it.clickable { onTapToOpenApp() } else it }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -715,7 +711,7 @@ private fun StandardMinimalPlayer(
                         }
                     }
 
-                    if (!isBt) Row(
+                    Row(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
