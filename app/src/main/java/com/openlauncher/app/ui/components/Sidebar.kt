@@ -217,7 +217,7 @@ fun Sidebar(
                 .background(sidebarBg),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (showStatus) {
+            if (showStatus && (isWifi || isData)) {
                 BarStatus(
                     use24Hour = settings.use24HourClock, isWifi = isWifi, isData = isData,
                     vertical  = true,
@@ -510,7 +510,7 @@ private fun IconPickerDialog(
     }
 }
 
-/** Clock + Wi-Fi/data icons for the bar. Vertical = stacked for the 56 dp side rail. */
+/** Wi-Fi/data icons for the bar, plus the clock on the bottom bar. Vertical = the 56 dp side rail. */
 @Composable
 private fun BarStatus(use24Hour: Boolean, isWifi: Boolean, isData: Boolean, vertical: Boolean, modifier: Modifier = Modifier) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -531,8 +531,7 @@ private fun BarStatus(use24Hour: Boolean, isWifi: Boolean, isData: Boolean, vert
     }
     if (vertical) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(time, color = fg, fontSize = 13.sp, maxLines = 1, softWrap = false)
-            if (ampm.isNotEmpty()) Text(ampm, color = iconCol, fontSize = 8.sp, letterSpacing = 1.sp)
+            // side rail: icons only, no clock (owner's call in the mockup); the bottom bar keeps its clock
             if (isWifi || isData) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { icons() }
         }
     } else {

@@ -246,13 +246,6 @@ fun HomeScreen(
             AnimatedVisibility(visible = isData, enter = fadeIn(), exit = fadeOut()) {
                 Icon(Icons.Default.SignalCellularAlt, "Data", tint = statusIconColor, modifier = Modifier.size(16.dp))
             }
-            // Screen off: TopWay's own backlight-off command; MainActivity's black layer wakes it
-            if (settings.showScreenOffButton) {
-                Spacer(Modifier.width(8.dp))
-                IconButton(onClick = onScreenOff, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Default.PowerSettingsNew, "Turn screen off", tint = controlIconColor, modifier = Modifier.size(15.dp))
-                }
-            }
             if (isLandscape) {
                 Spacer(Modifier.width(8.dp))
                 if (editMode) {
@@ -279,6 +272,16 @@ fun HomeScreen(
                         tint               = if (editMode) accent else controlIconColor,
                         modifier           = Modifier.size(15.dp)
                     )
+                }
+            }
+            // Screen off sits at the outer edge, set apart by a divider so it isn't hit by accident.
+            // TopWay's own backlight-off command; MainActivity's black layer wakes it.
+            if (settings.showScreenOffButton) {
+                Spacer(Modifier.width(14.dp))
+                Box(Modifier.width(1.dp).height(18.dp).background(if (isDayMode) Color(0xFFCCCCCC) else Color(0x1CFFFFFF)))
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = onScreenOff, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Default.PowerSettingsNew, "Turn screen off", tint = controlIconColor, modifier = Modifier.size(15.dp))
                 }
             }
         }
