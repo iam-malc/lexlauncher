@@ -604,12 +604,16 @@ private fun StandardMinimalPlayer(
             // PlaybackState.position is a snapshot taken at lastPositionUpdateTime; apps like
             // com.tw.bt only refresh it on play/pause, so extrapolate. A snapshot older than
             // the current track belongs to the previous one: count from the track start.
+            // com.tw.bt also reports pos >= dur (the old track's end) right at a track change.
             fun currentPos(): Long {
                 val ps = nonNullState.controller?.playbackState ?: return 0L
                 val now = android.os.SystemClock.elapsedRealtime()
+                val since = nonNullState.trackSince
+                val endOfPrevTrack = since > 0 && durationMs > 0 && ps.position >= durationMs &&
+                    ps.lastPositionUpdateTime - since in 0..TRACK_START_WINDOW_MS
                 val p = when {
-                    ps.lastPositionUpdateTime < nonNullState.trackSince ->
-                        if (nonNullState.isPlaying) now - nonNullState.trackSince else 0L
+                    ps.lastPositionUpdateTime < since || endOfPrevTrack ->
+                        if (nonNullState.isPlaying) now - since else 0L
                     nonNullState.isPlaying && ps.lastPositionUpdateTime > 0 ->
                         ps.position + ((now - ps.lastPositionUpdateTime) * (ps.playbackSpeed.takeIf { it > 0f } ?: 1f)).toLong()
                     else -> ps.position
@@ -658,9 +662,13 @@ private fun StandardMinimalPlayer(
                 )
             }
 
+            // com.tw.bt can't be controlled without vendor MCU writes: no buttons, the
+            // whole tile opens the BT app instead.
+            val isBt = nonNullState.controller?.packageName == "com.tw.bt"
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .let { if (isBt && !isEditing) it.clickable { onTapToOpenApp() } else it }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -707,7 +715,7 @@ private fun StandardMinimalPlayer(
                         }
                     }
 
-                    Row(
+                    if (!isBt) Row(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
@@ -740,6 +748,9 @@ private fun StandardMinimalPlayer(
         }
     }
 }
+
+// ponytail: fixed 5 s; widen if car logs show the end-of-track snapshot arriving later
+private const val TRACK_START_WINDOW_MS = 5_000L
 
 private fun formatMs(ms: Long): String {
     val s = ms / 1000

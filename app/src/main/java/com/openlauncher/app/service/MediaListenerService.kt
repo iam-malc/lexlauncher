@@ -45,8 +45,32 @@ class MediaListenerService : NotificationListenerService() {
                 android.os.Handler(android.os.Looper.getMainLooper())
             )
         }
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(this, progressReceiver,
+                android.content.IntentFilter("com.tw.launcher.music_progress_duration"),
+                androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        }.onFailure { android.util.Log.w(TAG, "tw progress receiver failed", it) }
         refreshNowPlaying()
     }
+
+    // Read-only diagnostics: TopWay's launcher progress broadcast. Logged only (on a
+    // duration change or every 10 s) to see whether it fires for BT; not used by the UI.
+    private var lastTwLogMs = 0L
+    private var lastTwDur = Int.MIN_VALUE
+    private val progressReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            val pos = intent?.getIntExtra("msg_music_progress", -1) ?: return
+            val dur = intent.getIntExtra("msg_music_duration", -1)
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (dur == lastTwDur && now - lastTwLogMs < 10_000) return
+            lastTwDur = dur; lastTwLogMs = now
+            // ponytail: sender is only knowable on API 34+; this unit is API 29, so usually "?"
+            val from = if (android.os.Build.VERSION.SDK_INT >= 34) sentFromPackage else null
+            android.util.Log.i(TAG, "tw progress: pos=$pos dur=$dur from=${from ?: "?"} now=$now")
+        }
+    }
+
+    private fun unregisterProgressReceiver() = runCatching { unregisterReceiver(progressReceiver) }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
@@ -54,6 +78,7 @@ class MediaListenerService : NotificationListenerService() {
         instance = null
         isConnected.value = false
         removeSessionsListener()
+        unregisterProgressReceiver()
         clearController()
         _nowPlaying.value = null
     }
@@ -69,6 +94,7 @@ class MediaListenerService : NotificationListenerService() {
     override fun onDestroy() {
         instance = null
         removeSessionsListener()
+        unregisterProgressReceiver()
         clearController()
         // Clear the static flow so the UI doesn't keep showing a dead session
         // (and pinning its album-art bitmap) after the service is killed
@@ -84,22 +110,23 @@ class MediaListenerService : NotificationListenerService() {
 
     // com.tw.bt opens a new session every time its UI reopens and never releases the old
     // ones; the newest (listed first) is live but may have no metadata until the next
-    // track change, while an older one still holds the current title.
-    // ponytail: borrows from the first older same-package session with a title; that can
-    // be stale if the live one never got metadata — log shows it if it happens.
+    // track change. Older sessions stay frozen with whatever title they last had — maybe
+    // yesterday's — so only borrow metadata this process saw on a live, playing session.
+    // ponytail: in-memory only; after a launcher restart a title-less live session shows
+    // as untitled until its next track change.
     private var sessions: List<MediaController> = emptyList()
-    private fun titleSource(c: MediaController): MediaController? =
-        if (hasTitle(c)) c else sessions.firstOrNull { it.packageName == c.packageName && hasTitle(it) }
+    private val liveMeta = mutableMapOf<String, MediaMetadata>()
+    private fun titledMeta(c: MediaController): MediaMetadata? =
+        c.metadata?.takeIf { hasTitle(it) } ?: liveMeta[c.packageName]
 
     // package -> (title, elapsedRealtime it first appeared), tracked for every live
     // session so switching back to a player keeps its real track start
     private val trackStart = mutableMapOf<String, Pair<String, Long>>()
-    private fun titleOf(c: MediaController?): String? = c?.metadata?.let {
+    private fun titleOf(m: MediaMetadata?): String? = m?.let {
         it.getString(MediaMetadata.METADATA_KEY_TITLE) ?: it.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
     }
 
-    private fun hasTitle(c: MediaController): Boolean {
-        val m = c.metadata ?: return false
+    private fun hasTitle(m: MediaMetadata): Boolean {
         return !m.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() ||
             !m.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isNullOrBlank()
     }
@@ -138,7 +165,11 @@ class MediaListenerService : NotificationListenerService() {
         val live = sessions.distinctBy { it.packageName }
         val now = android.os.SystemClock.elapsedRealtime()
         live.forEach { c ->
-            val t = titleOf(titleSource(c)) ?: return@forEach
+            val m = c.metadata
+            if (c.playbackState?.state == PlaybackState.STATE_PLAYING && m != null && hasTitle(m)) liveMeta[c.packageName] = m
+        }
+        live.forEach { c ->
+            val t = titleOf(titledMeta(c)) ?: return@forEach
             val known = trackStart[c.packageName]
             if (known?.first != t) trackStart[c.packageName] = t to (if (known == null) 0L else now)
         }
@@ -147,8 +178,8 @@ class MediaListenerService : NotificationListenerService() {
         // still has a track (paused), else any session with a title. Always-on vendor
         // sessions with no metadata are skipped — they showed up as "Unknown / Unknown".
         val active = live.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: live.firstOrNull { it.sessionToken == activeController?.sessionToken && titleSource(it) != null }
-            ?: live.firstOrNull { titleSource(it) != null }
+            ?: live.firstOrNull { it.sessionToken == activeController?.sessionToken && titledMeta(it) != null }
+            ?: live.firstOrNull { titledMeta(it) != null }
 
         if (active == null) {
             if (_nowPlaying.value != null) android.util.Log.i(TAG, "show: nothing")
@@ -163,8 +194,10 @@ class MediaListenerService : NotificationListenerService() {
 
     private fun updateFromController(controller: MediaController?) {
         if (controller == null) { _nowPlaying.value = null; return }
-        val src = titleSource(controller)
-        val meta = (src ?: controller).metadata
+        // getMetadata() parcels a fresh copy on every call: read it once
+        val own = controller.metadata
+        val borrowed = (own == null || !hasTitle(own)) && liveMeta[controller.packageName] != null
+        val meta = if (borrowed) liveMeta[controller.packageName] else own
         val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
             ?: "Unknown"
@@ -202,7 +235,7 @@ class MediaListenerService : NotificationListenerService() {
         ) return
 
         android.util.Log.i(TAG, "show: ${controller.packageName} playing=$isPlaying '$title' / '$artist'" +
-            (if (src != null && src !== controller) " (title from older session)" else "") +
+            (if (borrowed) " (title seen live earlier)" else "") +
             " dur=$durationMs pos=${ps?.position} upd=${ps?.lastPositionUpdateTime} speed=${ps?.playbackSpeed}" +
             " since=$trackSince now=${android.os.SystemClock.elapsedRealtime()}")
         _nowPlaying.value = NowPlayingState(
