@@ -52,6 +52,7 @@ class SettingsRepository(private val context: Context) {
         val READ_TOPWAY_RADIO     = booleanPreferencesKey("read_topway_radio")
         val HEADER_LOGO_PATH      = stringPreferencesKey("header_logo_path")
         val RECORD_SENSORS        = booleanPreferencesKey("record_sensors")
+        val RECORD_LOGS           = booleanPreferencesKey("record_logs")
         val ONBOARDING_COMPLETED  = booleanPreferencesKey("onboarding_completed")
         val SHOW_VITALS           = booleanPreferencesKey("show_vitals")
         val SHOW_TRIP_TRACKER     = booleanPreferencesKey("show_trip_tracker")
@@ -154,6 +155,7 @@ class SettingsRepository(private val context: Context) {
                 readTopwayRadio  = prefs[Keys.READ_TOPWAY_RADIO] ?: defaults.readTopwayRadio,
                 headerLogoPath   = prefs[Keys.HEADER_LOGO_PATH] ?: defaults.headerLogoPath,
                 recordSensors    = prefs[Keys.RECORD_SENSORS] ?: defaults.recordSensors,
+                recordLogs       = prefs[Keys.RECORD_LOGS] ?: defaults.recordLogs,
                 backAsHomeApps   = prefs[Keys.BACK_AS_HOME_APPS] ?: defaults.backAsHomeApps
             )
     }
@@ -220,6 +222,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.READ_TOPWAY_RADIO]  = s.readTopwayRadio
             prefs[Keys.HEADER_LOGO_PATH]   = s.headerLogoPath
             prefs[Keys.RECORD_SENSORS]     = s.recordSensors
+            prefs[Keys.RECORD_LOGS]        = s.recordLogs
             prefs[Keys.BACK_AS_HOME_APPS]  = s.backAsHomeApps
     }
 

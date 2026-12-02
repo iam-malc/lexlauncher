@@ -841,6 +841,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 if (it) sensorRecorder.start() else sensorRecorder.stop()
             }
         }
+        // Raw repo flow, not `settings`: its AppSettings() placeholder would stop a running
+        // recorder before the saved value loads. Covers process start and the toggle.
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            settingsRepo.settingsFlow.map { it.recordLogs }.distinctUntilChanged().collect {
+                com.openlauncher.app.util.Diagnostics.setLogging(getApplication(), it)
+            }
+        }
         // Weather: refresh 30 min after the last SUCCESS. The old gate counted attempts, so
         // a fetch made before mobile data was up (common after ignition on) failed and
         // nothing was tried again for 30 min. Retries every 2 min while failing, and at

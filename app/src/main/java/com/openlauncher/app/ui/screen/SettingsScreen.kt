@@ -893,6 +893,119 @@ fun SettingsScreen(
             }
         }
 
+        // ── Diagnostics ──────────────────────────────────────────────────────
+        SettingsSection("Diagnostics") {
+            val diag  = com.openlauncher.app.util.Diagnostics
+            val scope = rememberCoroutineScope()
+            val pkg   = context.packageName
+            fun hasStorage() = androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+            // ponytail: polled every 2 s while Settings is shown (covers resume, stick in/out,
+            // log growth); a FileObserver / USB mount broadcast if it ever needs to be instant
+            var keptAlive  by remember { mutableStateOf(false) }
+            var keepError  by remember { mutableStateOf<String?>(null) }
+            var stickSeen  by remember { mutableStateOf(false) }
+            var stickOk    by remember { mutableStateOf(false) }
+            var logBytes   by remember { mutableLongStateOf(0L) }
+            var saving     by remember { mutableStateOf(false) }
+            var storageOk  by remember { mutableStateOf(hasStorage()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        storageOk = hasStorage()
+                        keptAlive = diag.isKeptAlive(pkg)
+                        stickSeen = runCatching { diag.STICK.isDirectory }.getOrDefault(false)
+                        stickOk   = diag.stickWritable()
+                        logBytes  = diag.logsBytes(context)
+                    }
+                    delay(2_000)
+                }
+            }
+
+            fun applyKeep(on: Boolean) = scope.launch {
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    diag.setKeptAlive(pkg, on).also { keptAlive = diag.isKeptAlive(pkg) }
+                }
+                keepError = r.exceptionOrNull()?.let { "Couldn't change the file: ${it.message}" }
+            }
+            var afterGrant by remember { mutableStateOf<(() -> Unit)?>(null) }
+            val storagePermission = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                storageOk = granted
+                if (granted) afterGrant?.invoke() else keepError = "Needs storage permission"
+                afterGrant = null
+            }
+
+            SettingsRow(
+                label    = "Stay running when the car sleeps",
+                sublabel = keepError
+                    ?: if (!storageOk) "Needs storage permission"
+                    else if (keptAlive) "On · listed in ${diag.KEEP_FILE.path}"
+                    else "Off · TopWay closes LexLauncher when the car sleeps",
+                icon     = Icons.Default.Bedtime
+            ) {
+                Switch(
+                    checked         = keptAlive,
+                    onCheckedChange = { on ->
+                        keepError = null
+                        if (hasStorage()) applyKeep(on)
+                        else {
+                            afterGrant = { applyKeep(on) }
+                            storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        }
+                    },
+                    colors          = switchColors(accent)
+                )
+            }
+            SettingsDivider()
+            SettingsRow(
+                label    = "Record logs",
+                sublabel = if (settings.recordLogs) "Saving to unit memory · ${logBytes / 1_000_000} MB" else "Off",
+                icon     = Icons.Default.Description
+            ) {
+                Switch(
+                    checked         = settings.recordLogs,
+                    onCheckedChange = { onUpdate { copy(recordLogs = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
+            SettingsDivider()
+            SettingsButton(
+                label    = "Save to stick",
+                sublabel = when {
+                    saving                  -> "Saving…"
+                    stickOk                 -> "Copies logs and a system snapshot to headunit-collect/"
+                    stickSeen && !storageOk -> "Needs storage permission"
+                    else                    -> "Stick not connected"
+                },
+                icon     = Icons.Default.Usb,
+                accent   = accent,
+                onClick  = {
+                    if (saving) return@SettingsButton
+                    if (stickSeen && !storageOk) {
+                        afterGrant = null
+                        storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        return@SettingsButton
+                    }
+                    if (!stickOk) return@SettingsButton   // disabled: "Stick not connected"
+                    saving = true
+                    scope.launch {
+                        val msg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { diag.saveToStick(context) }.fold(
+                                { "Saved to stick: headunit-collect/$it" },
+                                { if (diag.stickWritable()) "Save failed: ${it.message}" else "Stick not connected" }
+                            )
+                        }
+                        saving = false
+                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            )
+        }
+
         // ── Updates ──────────────────────────────────────────────────────────
         SettingsSection("Updates") {
             SettingsButton(

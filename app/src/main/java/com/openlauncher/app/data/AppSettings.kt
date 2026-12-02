@@ -120,6 +120,8 @@ data class AppSettings(
     val headerLogoPath: String = "",
     // Diagnostics: log all sensor readings at ~10 Hz (tag LexSensors)
     val recordSensors: Boolean = false,
+    // Diagnostics: logcat to <filesDir>/logs (util/Diagnostics)
+    val recordLogs: Boolean = false,
     // Back acts as Home in these apps (BackKeyService), so players aren't closed
     val backAsHomeApps: Set<String> = setOf("com.tw.music", "com.tw.radio", "com.tw.bt")
 )
