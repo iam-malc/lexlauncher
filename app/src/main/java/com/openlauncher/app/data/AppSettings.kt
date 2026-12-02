@@ -51,13 +51,17 @@ data class ShortcutConfig(
     val customIconOverride: DefaultShortcutIcon? = null
 )
 
-const val GRID_COLS = 3
-const val GRID_ROWS = 2
+/** Home grid sizes the user can pick, "<cols>x<rows>". */
+val HOME_GRID_OPTIONS = listOf("2x2", "3x2", "4x2", "3x3", "4x3")
+const val DEFAULT_HOME_GRID = "3x2"
+
+val AppSettings.gridCols: Int get() = homeGrid.substringBefore('x').toInt()
+val AppSettings.gridRows: Int get() = homeGrid.substringAfter('x').toInt()
 
 data class WidgetConfig(
     val id: String,          // "CLOCK" | "WEATHER" | "TELEMETRY" | "NOW_PLAYING"
-    val gridX: Int,          // column 0..(GRID_COLS-1)
-    val gridY: Int,          // row    0..(GRID_ROWS-1)
+    val gridX: Int,          // column 0..(gridCols-1)
+    val gridY: Int,          // row    0..(gridRows-1)
     val spanX: Int = 1,
     val spanY: Int = 1,
     val enabled: Boolean = true
@@ -81,6 +85,8 @@ data class AppSettings(
     val showNowPlaying: Boolean = true,
     val shortcuts: List<ShortcutConfig> = defaultShortcuts(),
     val widgetLayout: List<WidgetConfig> = defaultWidgetLayout(),
+    // One of HOME_GRID_OPTIONS (SettingsRepository drops anything else)
+    val homeGrid: String = DEFAULT_HOME_GRID,
     val carPlayPackage: String = "",
     val androidAutoPackage: String = "",
     val useGradient: Boolean = false,
@@ -160,12 +166,14 @@ fun computeWidgetMove(
     layout: List<WidgetConfig>,
     movingId: String,
     targetX: Int,
-    targetY: Int
+    targetY: Int,
+    cols: Int,
+    rows: Int
 ): List<WidgetConfig>? {
     val moving = layout.find { it.id == movingId } ?: return null
     val placed = moving.copy(
-        gridX = targetX.coerceIn(0, GRID_COLS - moving.spanX),
-        gridY = targetY.coerceIn(0, GRID_ROWS - moving.spanY)
+        gridX = targetX.coerceIn(0, cols - moving.spanX),
+        gridY = targetY.coerceIn(0, rows - moving.spanY)
     )
 
     val others  = layout.filter { it.id != movingId }
@@ -184,10 +192,10 @@ fun computeWidgetMove(
         // Swap first: the displaced widget takes the mover's old spot if it fits there,
         // so dropping A on B swaps them instead of B jumping to the first free cell.
         val swap = (moving.gridX to moving.gridY).takeIf { (x, y) ->
-            x + w.spanX <= GRID_COLS && y + w.spanY <= GRID_ROWS &&
+            x + w.spanX <= cols && y + w.spanY <= rows &&
                 (0 until w.spanX).all { dx -> (0 until w.spanY).all { dy -> (x + dx to y + dy) !in occupied } }
         }
-        val pos = swap ?: firstFreeGridPos(w.spanX, w.spanY, occupied) ?: return null
+        val pos = swap ?: firstFreeGridPos(w.spanX, w.spanY, occupied, cols, rows) ?: return null
         val resolved = w.copy(gridX = pos.first, gridY = pos.second)
         result.add(resolved)
         for (dx in 0 until resolved.spanX) for (dy in 0 until resolved.spanY) occupied.add(resolved.gridX + dx to resolved.gridY + dy)
@@ -204,11 +212,47 @@ private fun widgetsOverlap(a: WidgetConfig, b: WidgetConfig): Boolean =
     a.gridX < b.gridX + b.spanX && a.gridX + a.spanX > b.gridX &&
     a.gridY < b.gridY + b.spanY && a.gridY + a.spanY > b.gridY
 
-private fun firstFreeGridPos(spanX: Int, spanY: Int, occupied: Set<Pair<Int, Int>>): Pair<Int, Int>? {
-    for (row in 0 until GRID_ROWS) for (col in 0 until GRID_COLS) {
-        if (col + spanX > GRID_COLS || row + spanY > GRID_ROWS) continue
+fun firstFreeGridPos(spanX: Int, spanY: Int, occupied: Set<Pair<Int, Int>>, cols: Int, rows: Int): Pair<Int, Int>? {
+    for (row in 0 until rows) for (col in 0 until cols) {
+        if (col + spanX > cols || row + spanY > rows) continue
         if ((0 until spanX).all { dx -> (0 until spanY).all { dy -> (col + dx to row + dy) !in occupied } })
             return col to row
     }
     return null
+}
+
+/**
+ * Re-flows [layout] into a [cols]×[rows] grid. Active widgets (enabled and in [activeIds]),
+ * row-major by old position: clamp span and position to the grid; keep that spot if free,
+ * else first free spot at the clamped size, else first free 1×1, else drop it.
+ * Inactive entries are only clamped. Returns the new layout and the ids that didn't fit.
+ */
+fun reflowLayout(
+    layout: List<WidgetConfig>,
+    activeIds: Set<String>,
+    cols: Int,
+    rows: Int
+): Pair<List<WidgetConfig>, List<String>> {
+    fun clamp(w: WidgetConfig): WidgetConfig {
+        val sx = w.spanX.coerceIn(1, cols)
+        val sy = w.spanY.coerceIn(1, rows)
+        return w.copy(spanX = sx, spanY = sy, gridX = w.gridX.coerceIn(0, cols - sx), gridY = w.gridY.coerceIn(0, rows - sy))
+    }
+    val (active, inactive) = layout.partition { it.enabled && it.id in activeIds }
+    val placed = mutableListOf<WidgetConfig>()
+    val removed = mutableListOf<String>()
+    val occupied = mutableSetOf<Pair<Int, Int>>()
+    for (orig in active.sortedWith(compareBy({ it.gridY }, { it.gridX }))) {
+        val w = clamp(orig)
+        val keep = (0 until w.spanX).all { dx -> (0 until w.spanY).all { dy -> (w.gridX + dx to w.gridY + dy) !in occupied } }
+        val resolved = when {
+            keep -> w
+            else -> firstFreeGridPos(w.spanX, w.spanY, occupied, cols, rows)?.let { w.copy(gridX = it.first, gridY = it.second) }
+                ?: firstFreeGridPos(1, 1, occupied, cols, rows)?.let { w.copy(gridX = it.first, gridY = it.second, spanX = 1, spanY = 1) }
+        }
+        if (resolved == null) { removed += w.id; placed += w; continue }
+        placed += resolved
+        occupied += buildOccupied(listOf(resolved))
+    }
+    return (placed + inactive.map(::clamp)) to removed
 }

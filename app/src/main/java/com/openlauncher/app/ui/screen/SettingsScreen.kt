@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.sp
 import com.openlauncher.app.data.AppFont
 import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.data.DayNightMode
+import com.openlauncher.app.data.HOME_GRID_OPTIONS
+import com.openlauncher.app.data.gridCols
+import com.openlauncher.app.data.gridRows
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.data.GradientDirection
@@ -54,6 +57,7 @@ fun SettingsScreen(
     settings: AppSettings,
     accent: Color,
     onUpdate: (AppSettings.() -> AppSettings) -> Unit,
+    onSetHomeGrid: (String) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -472,6 +476,36 @@ fun SettingsScreen(
                                         DayNightMode.SYSTEM -> "System"
                                     },
                                     fontSize  = 9.sp,
+                                    letterSpacing = 0.5.sp
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = accent,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
+                            )
+                        )
+                    }
+                }
+            }
+
+            SettingsDivider()
+
+            // Home Grid Size — picking a size re-flows widgets (LauncherViewModel.setHomeGrid)
+            SettingsRow(
+                label    = "Home Grid Size",
+                sublabel = "${settings.gridCols} columns × ${settings.gridRows} rows · " +
+                    "${settings.gridCols * settings.gridRows} cells · widgets re-flow to fit",
+                icon     = Icons.Default.GridView
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    HOME_GRID_OPTIONS.forEach { grid ->
+                        FilterChip(
+                            selected = settings.homeGrid == grid,
+                            onClick  = { onSetHomeGrid(grid) },
+                            label    = {
+                                Text(
+                                    text          = grid.replace('x', '×'),
+                                    fontSize      = 9.sp,
                                     letterSpacing = 0.5.sp
                                 )
                             },

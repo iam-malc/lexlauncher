@@ -39,8 +39,8 @@ import kotlin.math.roundToInt
 import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.data.ClockStyle
 import com.openlauncher.app.data.computeWidgetMove
-import com.openlauncher.app.data.GRID_COLS
-import com.openlauncher.app.data.GRID_ROWS
+import com.openlauncher.app.data.gridCols
+import com.openlauncher.app.data.gridRows
 import com.openlauncher.app.data.WidgetConfig
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
@@ -118,8 +118,8 @@ private fun canAddWidget(settings: com.openlauncher.app.data.AppSettings): Boole
             for (dx in 0 until w.spanX) for (dy in 0 until w.spanY) add(w.gridX + dx to w.gridY + dy)
         }
     }
-    val hasFreeCell = (0 until com.openlauncher.app.data.GRID_ROWS).any { r ->
-        (0 until com.openlauncher.app.data.GRID_COLS).any { c -> (c to r) !in occupied }
+    val hasFreeCell = (0 until settings.gridRows).any { r ->
+        (0 until settings.gridCols).any { c -> (c to r) !in occupied }
     }
     // No auto-shrink any more: a full grid means full (the user picks what to shrink/remove)
     return hasFreeCell
@@ -294,8 +294,10 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(gap)
         ) {
-            val cellW = (maxWidth  - gap * (GRID_COLS - 1)) / GRID_COLS
-            val cellH = (maxHeight - gap * (GRID_ROWS - 1)) / GRID_ROWS
+            val cols  = settings.gridCols
+            val rows  = settings.gridRows
+            val cellW = (maxWidth  - gap * (cols - 1)) / cols
+            val cellH = (maxHeight - gap * (rows - 1)) / rows
             val density = LocalDensity.current
             val cellStepXPx = with(density) { (cellW + gap).toPx() }
             val cellStepYPx = with(density) { (cellH + gap).toPx() }
@@ -327,15 +329,15 @@ fun HomeScreen(
             // Compute snap target for the widget being dragged (uses original spanX)
             val draggingOriginal = if (draggingId != null) visible.find { it.id == draggingId } else null
             val targetGridX = draggingOriginal?.let {
-                (it.gridX + (dragOffsetPx.x / cellStepXPx).roundToInt()).coerceIn(0, GRID_COLS - it.spanX)
+                (it.gridX + (dragOffsetPx.x / cellStepXPx).roundToInt()).coerceIn(0, cols - it.spanX)
             }
             val targetGridY = draggingOriginal?.let {
-                (it.gridY + (dragOffsetPx.y / cellStepYPx).roundToInt()).coerceIn(0, GRID_ROWS - it.spanY)
+                (it.gridY + (dragOffsetPx.y / cellStepYPx).roundToInt()).coerceIn(0, rows - it.spanY)
             }
 
             // Compute proposed layout (push preview) while dragging
             val proposedLayout = if (draggingOriginal != null && targetGridX != null && targetGridY != null)
-                computeWidgetMove(visible, draggingOriginal.id, targetGridX, targetGridY)
+                computeWidgetMove(visible, draggingOriginal.id, targetGridX, targetGridY, cols, rows)
             else null
 
             // Drop ghost — rendered before widgets so it appears beneath them
@@ -426,7 +428,7 @@ fun HomeScreen(
                             onLongClick       = { if (!editMode) contextMenuId = w.id }
                         )
                         .then(
-                            if (editMode) Modifier.pointerInput(editMode, w.id, w.gridX, w.gridY) {
+                            if (editMode) Modifier.pointerInput(editMode, w.id, w.gridX, w.gridY, cols, rows) {
                                 var hasSignificantDrag = false
                                 // Touch-slop gate: without it, sub-pixel jitter during a
                                 // long-press counts as a drag and the context menu never opens
@@ -447,9 +449,9 @@ fun HomeScreen(
                                     onDragEnd = {
                                         if (hasSignificantDrag) {
                                             val newX = (w.gridX + (dragOffsetPx.x / cellStepXPx).roundToInt())
-                                                .coerceIn(0, GRID_COLS - origSpanX)
+                                                .coerceIn(0, cols - origSpanX)
                                             val newY = (w.gridY + (dragOffsetPx.y / cellStepYPx).roundToInt())
-                                                .coerceIn(0, GRID_ROWS - w.spanY)
+                                                .coerceIn(0, rows - w.spanY)
                                             onMoveWidget(w.id, newX, newY)
                                         } else {
                                             contextMenuId = w.id
@@ -578,7 +580,7 @@ fun HomeScreen(
             // ── Move mode: tap the cell where the tile's top-left corner should go ──
             movingId?.let { mid ->
                 val mover = visible.find { it.id == mid }
-                for (r in 0 until GRID_ROWS) for (c in 0 until GRID_COLS) {
+                for (r in 0 until rows) for (c in 0 until cols) {
                     val isCurrent = mover != null &&
                         c in mover.gridX until mover.gridX + mover.spanX &&
                         r in mover.gridY until mover.gridY + mover.spanY
@@ -642,6 +644,8 @@ fun HomeScreen(
         if (config != null) {
             WidgetResizeDialog(
                 config    = config,
+                cols      = settings.gridCols,
+                rows      = settings.gridRows,
                 accent    = accent,
                 isDayMode = isDayMode,
                 onDismiss = { resizingId = null },
@@ -825,6 +829,8 @@ private fun ContextRow(
 @Composable
 private fun WidgetResizeDialog(
     config: WidgetConfig,
+    cols: Int,
+    rows: Int,
     accent: Color,
     isDayMode: Boolean,
     onDismiss: () -> Unit,
@@ -833,8 +839,8 @@ private fun WidgetResizeDialog(
     var spanX by remember { mutableStateOf(config.spanX) }
     var spanY by remember { mutableStateOf(config.spanY) }
 
-    val maxSpanX = GRID_COLS - config.gridX
-    val maxSpanY = GRID_ROWS - config.gridY
+    val maxSpanX = cols - config.gridX
+    val maxSpanY = rows - config.gridY
 
     val dialogBg     = if (isDayMode) Color(0xFFFFFFFF) else MaterialTheme.colorScheme.background
     val dialogText   = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
@@ -1015,7 +1021,7 @@ private fun WidgetLibraryDialog(
             if (!canAdd) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text          = "ALL ${GRID_COLS * GRID_ROWS} CELLS OCCUPIED — REMOVE A WIDGET TO ADD MORE",
+                    text          = "ALL ${settings.gridCols * settings.gridRows} CELLS OCCUPIED — REMOVE A WIDGET TO ADD MORE",
                     color         = if (isDayMode) Color(0xFFE03131) else Color(0xFF3A3A3A),
                     fontSize      = 8.sp,
                     letterSpacing = 1.sp,

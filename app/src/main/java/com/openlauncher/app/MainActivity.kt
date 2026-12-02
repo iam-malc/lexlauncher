@@ -320,6 +320,7 @@ class MainActivity : ComponentActivity() {
                                         settings = settings,
                                         accent   = accent,
                                         onUpdate = { block -> vm.updateSettings(block) },
+                                        onSetHomeGrid = { grid -> vm.setHomeGrid(grid) },
                                         onReset  = { vm.resetSettings() }
                                     )
                                 }

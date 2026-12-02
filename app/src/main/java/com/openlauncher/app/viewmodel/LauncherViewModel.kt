@@ -18,14 +18,16 @@ import androidx.lifecycle.viewModelScope
 import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.data.DayNightMode
 import com.openlauncher.app.data.DefaultShortcutIcon
-import com.openlauncher.app.data.GRID_COLS
-import com.openlauncher.app.data.GRID_ROWS
 import com.openlauncher.app.data.SettingsRepository
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.data.SoundPadConfig
 import com.openlauncher.app.data.WeatherApi
 import com.openlauncher.app.data.activeWidgetIds
 import com.openlauncher.app.data.computeWidgetMove
+import com.openlauncher.app.data.firstFreeGridPos
+import com.openlauncher.app.data.gridCols
+import com.openlauncher.app.data.gridRows
+import com.openlauncher.app.data.reflowLayout
 import com.openlauncher.app.data.defaultShortcuts
 import com.openlauncher.app.util.SunriseSunset
 import com.openlauncher.app.model.AppInfo
@@ -204,8 +206,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private fun AppSettings.resizedLayout(id: String, spanX: Int, spanY: Int): List<com.openlauncher.app.data.WidgetConfig>? {
         val resized = widgetLayout.map { w ->
             if (w.id == id) w.copy(
-                spanX = spanX.coerceIn(1, GRID_COLS - w.gridX),
-                spanY = spanY.coerceIn(1, GRID_ROWS - w.gridY)
+                spanX = spanX.coerceIn(1, gridCols - w.gridX),
+                spanY = spanY.coerceIn(1, gridRows - w.gridY)
             ) else w
         }
         // Re-run collision resolution so enlarging a widget pushes neighbors
@@ -214,7 +216,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val active    = resized.filter { it.enabled && it.id in activeIds }
         val inactive  = resized.filter { !it.enabled || it.id !in activeIds }
         val target    = active.find { it.id == id } ?: return resized
-        return computeWidgetMove(active, id, target.gridX, target.gridY)?.plus(inactive)
+        return computeWidgetMove(active, id, target.gridX, target.gridY, gridCols, gridRows)?.plus(inactive)
     }
 
     /** New layout with [id] moved to (gridX, gridY), or null if it doesn't fit there. */
@@ -222,7 +224,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val activeIds = activeWidgetIds()
         val active   = widgetLayout.filter { it.enabled && it.id in activeIds }
         val inactive = widgetLayout.filter { !it.enabled || it.id !in activeIds }
-        return computeWidgetMove(active, id, gridX, gridY)?.plus(inactive)
+        return computeWidgetMove(active, id, gridX, gridY, gridCols, gridRows)?.plus(inactive)
     }
 
     // Layout changes that can't fit used to be dropped silently; say why instead.
@@ -247,33 +249,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun addWidget(id: String) {
         // A full grid no longer auto-shrinks the biggest widget (it silently shrank
         // Now Playing and never grew it back): the user chooses what to shrink or remove.
-        if (settings.value.let { s -> freeCellIn(s.widgetLayout, s.activeWidgetIds()) } == null) {
+        if (settings.value.let { s -> freeCellIn(s.widgetLayout, s.activeWidgetIds(), s.gridCols, s.gridRows) } == null) {
             toast("All cells are full — shrink or remove a widget first")
             return
         }
         updateSettings {
             val activeIds = activeWidgetIds()
             val layout    = widgetLayout
-            val cell_     = freeCellIn(layout, activeIds) ?: return@updateSettings this
+            val cell_     = freeCellIn(layout, activeIds, gridCols, gridRows) ?: return@updateSettings this
 
-            val withShow = when (id) {
-                "CLOCK"       -> copy(showClock = true)
-                "WEATHER"     -> copy(showWeather = true)
-                "NOW_PLAYING" -> copy(showNowPlaying = true)
-                "TELEMETRY"   -> copy(showTelemetry = true)
-                "ALTIMETER"   -> copy(showAltimeter = true)
-                "SPEEDOMETER" -> copy(showSpeedometer = true)
-                "VITALS"      -> copy(showVitals = true)
-                "TRIP_TRACKER" -> copy(showTripTracker = true)
-                "SOUNDBOARD"  -> copy(showSoundboard = true)
-                else          -> this
-            }
+            val withShow = withWidgetShown(id, true)
             val idx       = layout.indexOfFirst { it.id == id }
             val newLayout = if (idx >= 0) layout.toMutableList().also { list ->
                 val w = list[idx]
                 // Try to keep the widget's previous span; if no free area fits it,
                 // fall back to 1×1 at the free cell so it can't overlap neighbors
-                val area = if (w.spanX > 1 || w.spanY > 1) freeAreaIn(layout, activeIds, w.spanX, w.spanY) else null
+                val area = if (w.spanX > 1 || w.spanY > 1) freeAreaIn(layout, activeIds, w.spanX, w.spanY, gridCols, gridRows) else null
                 list[idx] = if (area != null)
                     w.copy(enabled = true, gridX = area.first, gridY = area.second)
                 else
@@ -285,19 +276,35 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun removeWidget(id: String) {
-        updateSettings {
-            when (id) {
-                "CLOCK"       -> copy(showClock = false)
-                "WEATHER"     -> copy(showWeather = false)
-                "NOW_PLAYING" -> copy(showNowPlaying = false)
-                "TELEMETRY"   -> copy(showTelemetry = false)
-                "ALTIMETER"   -> copy(showAltimeter = false)
-                "SPEEDOMETER" -> copy(showSpeedometer = false)
-                "VITALS"      -> copy(showVitals = false)
-                "TRIP_TRACKER" -> copy(showTripTracker = false)
-                "SOUNDBOARD"  -> copy(showSoundboard = false)
-                else          -> this
+    fun removeWidget(id: String) = updateSettings { withWidgetShown(id, false) }
+
+    private fun AppSettings.withWidgetShown(id: String, on: Boolean): AppSettings = when (id) {
+        "CLOCK"       -> copy(showClock = on)
+        "WEATHER"     -> copy(showWeather = on)
+        "NOW_PLAYING" -> copy(showNowPlaying = on)
+        "TELEMETRY"   -> copy(showTelemetry = on)
+        "ALTIMETER"   -> copy(showAltimeter = on)
+        "SPEEDOMETER" -> copy(showSpeedometer = on)
+        "VITALS"      -> copy(showVitals = on)
+        "TRIP_TRACKER" -> copy(showTripTracker = on)
+        "SOUNDBOARD"  -> copy(showSoundboard = on)
+        else          -> this
+    }
+
+    /** Switch the Home grid ("<cols>x<rows>") and re-flow widgets into it in the same write. */
+    fun setHomeGrid(grid: String) {
+        if (grid == settings.value.homeGrid) return
+        viewModelScope.launch {
+            var removed = emptyList<String>()
+            settingsRepo.updateSettings { s ->
+                val next = s.copy(homeGrid = grid)
+                val (layout, gone) = reflowLayout(s.widgetLayout, s.activeWidgetIds(), next.gridCols, next.gridRows)
+                removed = gone
+                gone.fold(next.copy(widgetLayout = layout)) { acc, id -> acc.withWidgetShown(id, false) }
+            }
+            if (removed.isNotEmpty()) {
+                val names = removed.joinToString(", ") { it.replace('_', ' ') }
+                toast("Removed $names — no room in ${grid.replace('x', '×')}")
             }
         }
     }
@@ -315,26 +322,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun freeCellIn(
         layout: List<com.openlauncher.app.data.WidgetConfig>,
-        activeIds: Set<String>
-    ): Pair<Int, Int>? = freeAreaIn(layout, activeIds, 1, 1)
+        activeIds: Set<String>,
+        cols: Int,
+        rows: Int
+    ): Pair<Int, Int>? = freeAreaIn(layout, activeIds, 1, 1, cols, rows)
 
     private fun freeAreaIn(
         layout: List<com.openlauncher.app.data.WidgetConfig>,
         activeIds: Set<String>,
         spanX: Int,
-        spanY: Int
+        spanY: Int,
+        cols: Int,
+        rows: Int
     ): Pair<Int, Int>? {
         val occupied = buildSet<Pair<Int, Int>> {
             layout.filter { it.enabled && it.id in activeIds }.forEach { w ->
                 for (dx in 0 until w.spanX) for (dy in 0 until w.spanY) add(w.gridX + dx to w.gridY + dy)
             }
         }
-        for (row in 0 until GRID_ROWS) for (col in 0 until GRID_COLS) {
-            if (col + spanX > GRID_COLS || row + spanY > GRID_ROWS) continue
-            if ((0 until spanX).all { dx -> (0 until spanY).all { dy -> (col + dx to row + dy) !in occupied } })
-                return col to row
-        }
-        return null
+        return firstFreeGridPos(spanX, spanY, occupied, cols, rows)
     }
 
     fun cancelCarPlayPicker() {
