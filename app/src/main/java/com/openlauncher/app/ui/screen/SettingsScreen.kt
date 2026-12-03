@@ -371,6 +371,20 @@ fun SettingsScreen(
                     colors          = switchColors(accent)
                 )
             }
+
+            SettingsDivider()
+
+            SettingsRow(
+                label    = "Read Bluetooth Progress from TopWay",
+                sublabel = "Song time and length straight from the Bluetooth module · read-only",
+                icon     = Icons.Default.Bluetooth
+            ) {
+                Switch(
+                    checked         = settings.readTopwayBt,
+                    onCheckedChange = { onUpdate { copy(readTopwayBt = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
         }
 
         // ── Sidebar Shortcuts ─────────────────────────────────────────────────

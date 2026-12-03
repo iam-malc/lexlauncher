@@ -578,29 +578,50 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _twRadio.value = null
         android.util.Log.i("LexRadio", "setting ${if (on) "on" else "off"}")
         if (!on) return
-        // A crash inside the firmware's native code can't be caught. The marker holds the
-        // PID that was subscribing and covers only the subscribe call itself (~1 s), the
-        // one risky moment; finding one from an EARLIER process on startup means that
-        // process died mid-subscribe — switch off instead of crash-looping.
-        // (Keyed on PID: a marker from this same process is never a crash. Kept short:
-        // a 30 s window was tripped by ordinary kills — swipe-away, TopWay's ignition-off
-        // killPackages — which Android 10 can't tell apart from a crash.)
-        val guard = getApplication<Application>().getSharedPreferences("topway_radio", Context.MODE_PRIVATE)
-        val pid = android.os.Process.myPid()
-        val markerPid = guard.getInt("opening_pid", 0)
-        if (markerPid != 0 && markerPid != pid) {
-            android.util.Log.w("LexRadio", "guard tripped: pid $markerPid died while subscribing")
-            guard.edit().putInt("opening_pid", 0).commit()
+        val r = com.openlauncher.app.util.TopwayRadio { _twRadio.value = it }
+        val ok = guardedSubscribe("opening_pid", "LexRadio") {
             updateSettings { copy(readTopwayRadio = false) }
             com.openlauncher.app.util.TopwayRadio.status.value =
                 "Switched off: subscribing closed the launcher last time."
-            return
+        } ?: return
+        if (withContext(Dispatchers.IO) { ok(r::open) }) twRadio = r
+    }
+
+    // Bluetooth position/length from the BT module (util/TopwayBt), read-only
+    private suspend fun setTopwayBt(on: Boolean) {
+        withContext(Dispatchers.IO) { com.openlauncher.app.util.TopwayBt.close() }
+        android.util.Log.i("LexBt", "setting ${if (on) "on" else "off"}")
+        if (!on) return
+        val ok = guardedSubscribe("opening_pid_bt", "LexBt") {
+            updateSettings { copy(readTopwayBt = false) }
+        } ?: return
+        withContext(Dispatchers.IO) { ok(com.openlauncher.app.util.TopwayBt::open) }
+    }
+
+    /**
+     * A crash inside the firmware's native code can't be caught. The marker holds the PID
+     * that was subscribing and covers only the subscribe call itself (~1 s), the one risky
+     * moment; finding one from an EARLIER process on startup means that process died
+     * mid-subscribe, so [onTrip] switches the setting off instead of crash-looping.
+     * (Keyed on PID: a marker from this same process is never a crash. Kept short: a 30 s
+     * window was tripped by ordinary kills — swipe-away, TopWay's ignition-off
+     * killPackages — which Android 10 can't tell apart from a crash.)
+     * Returns null when tripped, else a wrapper that runs the subscribe under the marker.
+     */
+    private fun guardedSubscribe(key: String, tag: String, onTrip: () -> Unit): ((() -> Boolean) -> Boolean)? {
+        val guard = getApplication<Application>().getSharedPreferences("topway_radio", Context.MODE_PRIVATE)
+        val pid = android.os.Process.myPid()
+        val markerPid = guard.getInt(key, 0)
+        if (markerPid != 0 && markerPid != pid) {
+            android.util.Log.w(tag, "guard tripped: pid $markerPid died while subscribing")
+            guard.edit().putInt(key, 0).commit()
+            onTrip()
+            return null
         }
-        guard.edit().putInt("opening_pid", pid).commit()
-        val r = com.openlauncher.app.util.TopwayRadio { _twRadio.value = it }
-        val ok = withContext(Dispatchers.IO) { r.open() }
-        guard.edit().putInt("opening_pid", 0).commit()
-        if (ok) twRadio = r
+        return { subscribe ->
+            guard.edit().putInt(key, pid).commit()
+            subscribe().also { guard.edit().putInt(key, 0).commit() }
+        }
     }
 
     private fun packageInstalled(pkg: String) = runCatching {
@@ -858,6 +879,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (hasSzchoicewayMcu) startHardwareRadioObserver()
         viewModelScope.launch {
             settings.map { it.readTopwayRadio }.distinctUntilChanged().collect { setTopwayRadio(it) }
+        }
+        // Raw repo flow (like recordLogs): the AppSettings() placeholder must not open it
+        viewModelScope.launch {
+            settingsRepo.settingsFlow.map { it.readTopwayBt }.distinctUntilChanged().collect { setTopwayBt(it) }
         }
         viewModelScope.launch {
             com.openlauncher.app.service.BackKeyService.foreground.collect { pkg ->

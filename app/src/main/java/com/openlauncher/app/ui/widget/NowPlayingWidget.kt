@@ -609,7 +609,24 @@ private fun StandardMinimalPlayer(
             // further in than the time since the track appeared is the old track's too.
             // ponytail: a seek forward on the phone fails the same check and shows time since
             // the track started until the next track; fine for a car, revisit if seeking matters.
+            // Bluetooth: the BT module's own position/length (util/TopwayBt) when it's recent —
+            // what TopWay's BT screen shows. Paused, the module goes quiet, so the last report
+            // stands; playing, a report older than 5 s means it stopped and the estimate below takes over.
+            fun btLive(): com.openlauncher.app.util.TopwayBt.Progress? {
+                if (nonNullState.controller?.packageName != "com.tw.bt") return null
+                val p = com.openlauncher.app.util.TopwayBt.progress.value ?: return null
+                val age = android.os.SystemClock.elapsedRealtime() - p.at
+                // and never a report from before this track appeared (a skip while paused)
+                return p.takeIf {
+                    it.at >= nonNullState.trackSince && (if (nonNullState.isPlaying) age < 5_000 else age < 30 * 60_000)
+                }
+            }
+            fun currentDur(): Long = btLive()?.durMs ?: durationMs
             fun currentPos(): Long {
+                btLive()?.let { b ->
+                    val p = b.posMs + if (nonNullState.isPlaying) android.os.SystemClock.elapsedRealtime() - b.at else 0L
+                    return p.coerceIn(0L, b.durMs)
+                }
                 val ps = nonNullState.controller?.playbackState ?: return 0L
                 val now = android.os.SystemClock.elapsedRealtime()
                 val since = nonNullState.trackSince
@@ -625,9 +642,10 @@ private fun StandardMinimalPlayer(
                 return if (durationMs > 0) p.coerceIn(0L, durationMs) else p.coerceAtLeast(0L)
             }
             var positionMs by remember { mutableLongStateOf(currentPos()) }
+            var shownDurMs by remember { mutableLongStateOf(currentDur()) }
 
             LaunchedEffect(nonNullState.isPlaying, nonNullState.title, nonNullState.controller?.sessionToken, nonNullState.trackSince) {
-                do { positionMs = currentPos(); delay(500) } while (nonNullState.isPlaying)
+                do { positionMs = currentPos(); shownDurMs = currentDur(); delay(500) } while (nonNullState.isPlaying)
             }
 
             // Draw Album Art as background with smooth blur overlay if present
@@ -699,9 +717,9 @@ private fun StandardMinimalPlayer(
 
                 // Progress + controls (bottom)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (durationMs > 0) {
+                    if (shownDurMs > 0) {
                         LinearProgressIndicator(
-                            progress = { (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) },
+                            progress = { (positionMs.toFloat() / shownDurMs).coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().height(2.dp),
                             color = currentProgressColor,
                             trackColor = currentProgressTrack
@@ -711,7 +729,7 @@ private fun StandardMinimalPlayer(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(formatMs(positionMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = 9.sp)
-                            Text(formatMs(durationMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = 9.sp)
+                            Text(formatMs(shownDurMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = 9.sp)
                         }
                     }
 

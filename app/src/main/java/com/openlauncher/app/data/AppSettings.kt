@@ -122,6 +122,8 @@ data class AppSettings(
     val compassAppPackage: String = "",
     // Experimental: read band/frequency/station from TopWay firmware (TWUtil), read-only
     val readTopwayRadio: Boolean = false,
+    // Bluetooth music position/length from the BT module (util/TopwayBt), read-only
+    val readTopwayBt: Boolean = true,
     // Header logo before the vehicle name: a copy in the launcher's own storage; "" = none
     val headerLogoPath: String = "",
     // Diagnostics: logcat to <filesDir>/logs (util/Diagnostics)
