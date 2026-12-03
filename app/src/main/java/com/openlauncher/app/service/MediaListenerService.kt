@@ -122,11 +122,14 @@ class MediaListenerService : NotificationListenerService() {
     private fun titledMeta(c: MediaController): MediaMetadata? =
         c.metadata?.takeIf { hasTitle(it) } ?: liveMeta[c.packageName]
 
-    // package -> (title, elapsedRealtime it first appeared), tracked for every live
-    // session so switching back to a player keeps its real track start
+    // package -> ("title|duration", elapsedRealtime it first appeared), tracked for every live
+    // session so switching back to a player keeps its real track start. Duration is part of
+    // the key: com.tw.bt can push the next track's length before its title (seen 2026-12-03
+    // 07:42:28-29, 'Pholisa' 339999 -> 408239), and that moment is the real track change.
     private val trackStart = mutableMapOf<String, Pair<String, Long>>()
-    private fun titleOf(m: MediaMetadata?): String? = m?.let {
-        it.getString(MediaMetadata.METADATA_KEY_TITLE) ?: it.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+    private fun trackKey(m: MediaMetadata?): String? = m?.let {
+        val t = it.getString(MediaMetadata.METADATA_KEY_TITLE) ?: it.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: return null
+        "$t|${it.getLong(MediaMetadata.METADATA_KEY_DURATION)}"
     }
 
     private fun hasTitle(m: MediaMetadata): Boolean {
@@ -169,10 +172,12 @@ class MediaListenerService : NotificationListenerService() {
         val now = android.os.SystemClock.elapsedRealtime()
         live.forEach { c ->
             val m = c.metadata
-            if (c.playbackState?.state == PlaybackState.STATE_PLAYING && m != null && hasTitle(m)) liveMeta[c.packageName] = m
+            // any titled metadata on the newest session, paused too: a copy kept only while
+            // playing went stale on pause, and borrowing it flipped the length back and forth
+            if (m != null && hasTitle(m)) liveMeta[c.packageName] = m
         }
         live.forEach { c ->
-            val t = titleOf(titledMeta(c)) ?: return@forEach
+            val t = trackKey(titledMeta(c)) ?: return@forEach
             val known = trackStart[c.packageName]
             if (known?.first != t) trackStart[c.packageName] = t to (if (known == null) 0L else now)
         }
@@ -223,7 +228,7 @@ class MediaListenerService : NotificationListenerService() {
         val ps = controller.playbackState
         val isPlaying = ps?.state == PlaybackState.STATE_PLAYING
         val durationMs = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-        val trackSince = trackStart[controller.packageName]?.takeIf { it.first == title }?.second ?: 0L
+        val trackSince = trackStart[controller.packageName]?.takeIf { it.first == trackKey(meta) }?.second ?: 0L
 
         // Diagnostics: every raw change of the shown session, including position-only pushes,
         // which the redundant-emission check below swallows.

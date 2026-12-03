@@ -604,15 +604,19 @@ private fun StandardMinimalPlayer(
             // PlaybackState.position is a snapshot taken at lastPositionUpdateTime; apps like
             // com.tw.bt only refresh it on play/pause, so extrapolate. A snapshot older than
             // the current track belongs to the previous one: count from the track start.
-            // com.tw.bt also reports pos >= dur (the old track's end) right at a track change.
+            // com.tw.bt also keeps counting the old track's position after a track change
+            // (2026-12-03 09:26:03: new title, then pos=301920 2 ms later), so a snapshot that is
+            // further in than the time since the track appeared is the old track's too.
+            // ponytail: a seek forward on the phone fails the same check and shows time since
+            // the track started until the next track; fine for a car, revisit if seeking matters.
             fun currentPos(): Long {
                 val ps = nonNullState.controller?.playbackState ?: return 0L
                 val now = android.os.SystemClock.elapsedRealtime()
                 val since = nonNullState.trackSince
-                val endOfPrevTrack = since > 0 && durationMs > 0 && ps.position >= durationMs &&
-                    ps.lastPositionUpdateTime - since in 0..TRACK_START_WINDOW_MS
+                val prevTrack = since > 0 &&
+                    (ps.lastPositionUpdateTime < since || ps.position > ps.lastPositionUpdateTime - since + TRACK_START_SLACK_MS)
                 val p = when {
-                    ps.lastPositionUpdateTime < since || endOfPrevTrack ->
+                    prevTrack ->
                         if (nonNullState.isPlaying) now - since else 0L
                     nonNullState.isPlaying && ps.lastPositionUpdateTime > 0 ->
                         ps.position + ((now - ps.lastPositionUpdateTime) * (ps.playbackSpeed.takeIf { it > 0f } ?: 1f)).toLong()
@@ -746,7 +750,8 @@ private fun StandardMinimalPlayer(
 }
 
 // ponytail: fixed 5 s; widen if car logs show the end-of-track snapshot arriving later
-private const val TRACK_START_WINDOW_MS = 5_000L
+// how much later than the real start a track's title may show up in the session
+private const val TRACK_START_SLACK_MS = 10_000L
 
 private fun formatMs(ms: Long): String {
     val s = ms / 1000
