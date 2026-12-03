@@ -689,14 +689,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         return HardwareRadioState(band = band, freq = rawFreq ?: "—", stationName = station, canTune = false)
     }
 
+    // TopWay's radio has no MediaSession, and com.tw.bt keeps reporting PLAYING while the
+    // radio has the speakers (2026-12-03 09:28:14: radio in front, BT position still
+    // counting). Opening the radio app is what switches the car's source, so: radio from
+    // when it comes to the front until a player app does, or another session starts playing.
+    // ponytail: front-app heuristic (needs the Back Button accessibility service on); a
+    // source switch that opens no app is missed. Starts false after a launcher restart.
+    private val radioSource = MutableStateFlow(false)
+    private fun setRadioSource(on: Boolean, why: String) {
+        if (radioSource.value == on) return
+        radioSource.value = on
+        android.util.Log.i("LexRadio", "source: ${if (on) "radio" else "player"} ($why)")
+    }
+    private val RADIO_ON = HardwareRadioState(band = "RADIO", freq = "—", stationName = "On", canSeek = false)
+
     // MCU backend wins when present; then the TopWay listener; otherwise mirror the
     // radio app's session. The TopWay station steps aside while another player is
-    // playing, so the panel follows whatever is playing.
-    // ponytail: "playing" comes from MediaSessions only; if TopWay Music reports
-    // playing while the radio is on, the log will show it and this needs a radio-active signal.
+    // playing, unless the radio is the source; with no station known, a plain "radio on".
     val hardwareRadio: StateFlow<HardwareRadioState?> =
-        combine(_mcuRadio, _twRadio, nowPlaying, settings) { mcu, tw, np, _ ->
-            mcu ?: tw?.takeUnless { np?.isPlaying == true } ?: np?.let { parseSessionRadio(it) }
+        combine(_mcuRadio, _twRadio, nowPlaying, settings, radioSource) { mcu, tw, np, _, radio ->
+            mcu ?: tw?.takeUnless { np?.isPlaying == true && !radio }
+                ?: (if (radio) RADIO_ON else null)
+                ?: np?.let { parseSessionRadio(it) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun radioSessionController() = nowPlaying.value?.controller?.takeIf { c ->
@@ -844,6 +858,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (hasSzchoicewayMcu) startHardwareRadioObserver()
         viewModelScope.launch {
             settings.map { it.readTopwayRadio }.distinctUntilChanged().collect { setTopwayRadio(it) }
+        }
+        viewModelScope.launch {
+            com.openlauncher.app.service.BackKeyService.foreground.collect { pkg ->
+                when {
+                    pkg.isEmpty() -> {}
+                    isRadioSessionPackage(pkg) -> setRadioSource(true, pkg)
+                    pkg in settings.value.backAsHomeApps -> setRadioSource(false, pkg)
+                }
+            }
+        }
+        viewModelScope.launch {
+            var lastPlaying: String? = null
+            nowPlaying.collect { np ->
+                val pkg = np?.controller?.packageName?.takeIf { np.isPlaying }
+                if (pkg != null && pkg != lastPlaying && !isRadioSessionPackage(pkg)) setRadioSource(false, "$pkg started playing")
+                lastPlaying = pkg
+            }
         }
         // Raw repo flow, not `settings`: its AppSettings() placeholder would stop a running
         // recorder before the saved value loads. Covers process start and the toggle.

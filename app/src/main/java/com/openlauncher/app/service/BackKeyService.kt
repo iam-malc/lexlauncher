@@ -54,7 +54,7 @@ class BackKeyService : AccessibilityService() {
                 // popups and systemui fire this event too. A dialog inside a picked app therefore
                 // still counts as that app, so Back there goes Home rather than closing the dialog.
                 val isActivity = runCatching { packageManager.getActivityInfo(ComponentName(pkg, cls), 0) }.isSuccess
-                if (isActivity && pkg != fg) { fg = pkg; Log.i(TAG, "fg: $pkg/$cls") }
+                if (isActivity && pkg != fg) { fg = pkg; foreground.value = pkg; Log.i(TAG, "fg: $pkg/$cls") }
                 update()
             }
         }
@@ -138,6 +138,8 @@ class BackKeyService : AccessibilityService() {
     companion object {
         private const val TAG = "LexKeys"
         private const val SYSUI = "com.android.systemui"
+        /** Package of the activity in front (empty until the service sees one). */
+        val foreground = kotlinx.coroutines.flow.MutableStateFlow("")
         fun isEnabled(ctx: Context): Boolean =
             Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
                 ?.contains("${ctx.packageName}/${BackKeyService::class.java.name}") == true
