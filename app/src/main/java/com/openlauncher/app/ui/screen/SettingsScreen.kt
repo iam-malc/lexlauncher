@@ -372,19 +372,6 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsDivider()
-
-            SettingsRow(
-                label    = "Read Bluetooth Progress from TopWay",
-                sublabel = "Song time and length straight from the Bluetooth module · read-only",
-                icon     = Icons.Default.Bluetooth
-            ) {
-                Switch(
-                    checked         = settings.readTopwayBt,
-                    onCheckedChange = { onUpdate { copy(readTopwayBt = it) } },
-                    colors          = switchColors(accent)
-                )
-            }
         }
 
         // ── Sidebar Shortcuts ─────────────────────────────────────────────────
@@ -1003,6 +990,22 @@ fun SettingsScreen(
                 Switch(
                     checked         = settings.recordLogs,
                     onCheckedChange = { onUpdate { copy(recordLogs = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
+            SettingsDivider()
+
+            // Temporary: shown while it's being tested. Once confirmed, remove this row; the
+            // setting stays on (default true).
+            SettingsRow(
+                label    = "Read Bluetooth Progress from TopWay",
+                sublabel = "Song time and length straight from the Bluetooth module · read-only",
+                icon     = Icons.Default.Bluetooth
+            ) {
+                Switch(
+                    checked         = settings.readTopwayBt,
+                    onCheckedChange = { onUpdate { copy(readTopwayBt = it) } },
                     colors          = switchColors(accent)
                 )
             }
