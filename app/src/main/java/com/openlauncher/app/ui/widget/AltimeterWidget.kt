@@ -110,7 +110,7 @@ fun AltimeterWidget(
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 10.dp),
+                .padding(top = 22.dp),   // below the tile title, which sits in the top ~20 dp
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(

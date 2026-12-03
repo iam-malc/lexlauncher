@@ -54,15 +54,18 @@ class MediaListenerService : NotificationListenerService() {
     }
 
     // Read-only diagnostics: TopWay's launcher progress broadcast. Logged only (on a
-    // duration change or every 10 s) to see whether it fires for BT; not used by the UI.
+    // duration change, a jump back, or every 10 s) to see whether it fires for BT; not used by the UI.
     private var lastTwLogMs = 0L
     private var lastTwDur = Int.MIN_VALUE
+    private var lastTwPos = Int.MIN_VALUE
     private val progressReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
             val pos = intent?.getIntExtra("msg_music_progress", -1) ?: return
             val dur = intent.getIntExtra("msg_music_duration", -1)
             val now = android.os.SystemClock.elapsedRealtime()
-            if (dur == lastTwDur && now - lastTwLogMs < 10_000) return
+            val jumpedBack = pos < lastTwPos
+            lastTwPos = pos
+            if (dur == lastTwDur && !jumpedBack && now - lastTwLogMs < 10_000) return
             lastTwDur = dur; lastTwLogMs = now
             // ponytail: sender is only knowable on API 34+; this unit is API 29, so usually "?"
             val from = if (android.os.Build.VERSION.SDK_INT >= 34) sentFromPackage else null
@@ -222,6 +225,14 @@ class MediaListenerService : NotificationListenerService() {
         val durationMs = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val trackSince = trackStart[controller.packageName]?.takeIf { it.first == title }?.second ?: 0L
 
+        // Diagnostics: every raw change of the shown session, including position-only pushes,
+        // which the redundant-emission check below swallows.
+        val raw = "${controller.packageName} state=${ps?.state} '$title' dur=$durationMs pos=${ps?.position} upd=${ps?.lastPositionUpdateTime}"
+        if (raw != lastRaw) {
+            lastRaw = raw
+            android.util.Log.i(TAG, "raw: $raw since=$trackSince now=${android.os.SystemClock.elapsedRealtime()}")
+        }
+
         // Skip redundant emissions: metadata bitmaps parcel into fresh instances on
         // every read, so a plain data-class compare would never match and every
         // notification would force a recomposition + art redraw.
@@ -251,6 +262,7 @@ class MediaListenerService : NotificationListenerService() {
     }
 
     private var lastSummary: String? = null
+    private var lastRaw: String? = null
 
     companion object {
         private const val TAG = "LexMedia"
