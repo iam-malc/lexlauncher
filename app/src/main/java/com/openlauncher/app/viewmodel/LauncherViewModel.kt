@@ -39,6 +39,7 @@ import com.openlauncher.app.util.LocationCompassManager
 import com.openlauncher.app.util.LocationData
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -584,7 +585,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             com.openlauncher.app.util.TopwayRadio.status.value =
                 "Switched off: subscribing closed the launcher last time."
         } ?: return
-        if (withContext(Dispatchers.IO) { ok(r::open) }) twRadio = r
+        if (subscribeLock.withLock { withContext(Dispatchers.IO) { ok(r::open) } }) twRadio = r
     }
 
     // Bluetooth position/length from the BT module (util/TopwayBt), read-only
@@ -595,7 +596,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val ok = guardedSubscribe("opening_pid_bt", "LexBt") {
             updateSettings { copy(readTopwayBt = false) }
         } ?: return
-        withContext(Dispatchers.IO) { ok(com.openlauncher.app.util.TopwayBt::open) }
+        subscribeLock.withLock { withContext(Dispatchers.IO) { ok(com.openlauncher.app.util.TopwayBt::open) } }
     }
 
     /**
@@ -608,6 +609,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * killPackages — which Android 10 can't tell apart from a crash.)
      * Returns null when tripped, else a wrapper that runs the subscribe under the marker.
      */
+    // One subscribe at a time, so a crash leaves exactly one marker and switches off only
+    // the reader that caused it.
+    private val subscribeLock = kotlinx.coroutines.sync.Mutex()
+
     private fun guardedSubscribe(key: String, tag: String, onTrip: () -> Unit): ((() -> Boolean) -> Boolean)? {
         val guard = getApplication<Application>().getSharedPreferences("topway_radio", Context.MODE_PRIVATE)
         val pid = android.os.Process.myPid()
