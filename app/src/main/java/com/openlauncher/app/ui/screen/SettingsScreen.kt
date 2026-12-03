@@ -936,7 +936,7 @@ fun SettingsScreen(
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         storageOk = hasStorage()
                         keptAlive = diag.isKeptAlive(pkg)
-                        stickSeen = runCatching { diag.STICK.isDirectory }.getOrDefault(false)
+                        stickSeen = diag.stickDir() != null
                         stickOk   = diag.stickWritable()
                         logBytes  = diag.logsBytes(context)
                     }

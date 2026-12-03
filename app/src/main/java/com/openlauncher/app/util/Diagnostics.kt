@@ -16,7 +16,12 @@ object Diagnostics {
 
     /** TWService skips the packages listed here (one per line) when the car sleeps. */
     val KEEP_FILE = File("/sdcard/.Tcfg/sleepKillPackage.cfg")
-    val STICK = File("/storage/usbdisk0")
+    // ponytail: TopWay mounts USB sticks at /storage/usbdiskN (this unit: usbdisk1); probe by
+    // name rather than listing /storage. Add StorageManager volumes if a stick ever lands elsewhere.
+    private val STICKS = (0..9).map { File("/storage/usbdisk$it") }
+
+    /** The first USB stick mount that exists (any, writable or not); null when none is plugged in. */
+    fun stickDir(): File? = runCatching { STICKS.firstOrNull { it.isDirectory } }.getOrNull()
 
     // ── Stay running when the car sleeps ────────────────────────────────────
 
@@ -75,12 +80,14 @@ object Diagnostics {
 
     // ── Save to stick ───────────────────────────────────────────────────────
 
-    fun stickWritable(): Boolean = runCatching { STICK.isDirectory && STICK.canWrite() }.getOrDefault(false)
+    fun writableStick(): File? = runCatching { STICKS.firstOrNull { it.isDirectory && it.canWrite() } }.getOrNull()
+    fun stickWritable(): Boolean = writableStick() != null
 
     /** Copies the logs and a system snapshot to the stick. Returns the folder's stamp. */
     fun saveToStick(context: Context): String {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val out = File(STICK, "headunit-collect/$stamp")
+        val stick = checkNotNull(writableStick()) { "Stick not connected" }
+        val out = File(stick, "headunit-collect/$stamp")
         check(out.mkdirs()) { "Stick not connected" }
 
         val commands = listOf(
