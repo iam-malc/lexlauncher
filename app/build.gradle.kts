@@ -25,8 +25,8 @@ android {
         applicationId  = "com.openlauncher.app"
         minSdk         = 21
         targetSdk      = 36
-        versionCode    = 38
-        versionName    = "0.0.5-lexus.38"   // <upstream base>-lexus.<versionCode>
+        versionCode    = 39
+        versionName    = "0.0.5-lexus.39"   // <upstream base>-lexus.<versionCode>
     }
 
     signingConfigs {
@@ -93,6 +93,7 @@ dependencies {
 
     // Image loading
     implementation("io.coil-kt:coil-compose:2.7.0")
+    testImplementation("junit:junit:4.13.2")
 
     // Permissions
     implementation("com.google.accompanist:accompanist-permissions:0.37.3")

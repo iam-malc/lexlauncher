@@ -609,22 +609,8 @@ private fun StandardMinimalPlayer(
             // further in than the time since the track appeared is the old track's too.
             // ponytail: a seek forward on the phone fails the same check and shows time since
             // the track started until the next track; fine for a car, revisit if seeking matters.
-            // Bluetooth: the BT module's own position/length (util/TopwayBt) — what TopWay's BT
-            // screen shows — counted on from the last report while playing (play state is the
-            // module's too, see LauncherViewModel.nowPlaying). Reports come in bursts, so a quiet
-            // module is normal; once one arrived for this track the session's position (often
-            // the old track's, or hours long) is never used: switching back to it made the bar jump.
-            // Never a report from before this track appeared (a skip while paused).
-            fun btLive(): com.openlauncher.app.util.TopwayBt.Progress? {
-                if (nonNullState.controller?.packageName != "com.tw.bt") return null
-                return com.openlauncher.app.util.TopwayBt.progress.value?.takeIf { it.at >= nonNullState.trackSince }
-            }
-            fun currentDur(): Long = btLive()?.durMs ?: durationMs
+            fun currentDur(): Long = durationMs
             fun currentPos(): Long {
-                btLive()?.let { b ->
-                    val p = b.posMs + if (nonNullState.isPlaying) android.os.SystemClock.elapsedRealtime() - b.from else 0L
-                    return p.coerceIn(0L, b.durMs)
-                }
                 val ps = nonNullState.controller?.playbackState ?: return 0L
                 val now = android.os.SystemClock.elapsedRealtime()
                 val since = nonNullState.trackSince
@@ -674,11 +660,11 @@ private fun StandardMinimalPlayer(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
-                // 25% dimming layer overlay
+                // 45% dimming so white text stays readable on bright covers (owner pick, 2026-12-04 mockup)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.25f))
+                        .background(Color.Black.copy(alpha = 0.45f))
                 )
             }
 

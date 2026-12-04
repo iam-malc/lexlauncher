@@ -440,12 +440,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     // ── Now Playing ───────────────────────────────────────────────────────────
-    // com.tw.bt's session says "playing" even when the phone is paused; the BT module's own
-    // play state (TopwayBt, message 0x15) wins whenever it has reported one.
-    val nowPlaying: StateFlow<NowPlayingState?> = combine(
-        MediaListenerService.nowPlaying, com.openlauncher.app.util.TopwayBt.playing
-    ) { np, bt ->
-        if (np != null && bt != null && np.controller?.packageName == "com.tw.bt") np.copy(isPlaying = bt) else np
+    // Cover art looked up online (util/AlbumArt) for a song whose player sent none, e.g.
+    // com.tw.bt, which only passes title/artist/album/length. Keyed so it never sticks to the next song.
+    private val lookedUpArt = MutableStateFlow<Pair<String, android.graphics.Bitmap>?>(null)
+    private fun artKey(np: NowPlayingState?): String? =
+        np?.takeIf { it.albumArt == null && it.artUri == null && it.artist.isNotBlank() && it.title != "Unknown" }
+            ?.let { "${it.artist}\n${it.title}" }
+
+    val nowPlaying: StateFlow<NowPlayingState?> = combine(MediaListenerService.nowPlaying, lookedUpArt) { np, art ->
+        if (np != null && art != null && artKey(np) == art.first) np.copy(albumArt = art.second) else np
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // TopWay Music's media session ignores transport controls (it only sets a callback
@@ -593,16 +596,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (subscribeLock.withLock { withContext(Dispatchers.IO) { ok(r::open) } }) twRadio = r
     }
 
-    // Bluetooth position/length from the BT module (util/TopwayBt), read-only
-    private suspend fun setTopwayBt(on: Boolean) {
-        withContext(Dispatchers.IO) { com.openlauncher.app.util.TopwayBt.close() }
-        android.util.Log.i("LexBt", "setting ${if (on) "on" else "off"}")
-        if (!on) return
-        val ok = guardedSubscribe("opening_pid_bt", "LexBt") {
-            updateSettings { copy(readTopwayBt = false) }
-        } ?: return
-        subscribeLock.withLock { withContext(Dispatchers.IO) { ok(com.openlauncher.app.util.TopwayBt::open) } }
-    }
 
     /**
      * A crash inside the firmware's native code can't be caught. The marker holds the PID
@@ -890,9 +883,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             settings.map { it.readTopwayRadio }.distinctUntilChanged().collect { setTopwayRadio(it) }
         }
-        // Raw repo flow (like recordLogs): the AppSettings() placeholder must not open it
+        // Raw repo flow: the AppSettings() placeholder (on) must not start a lookup the owner switched off
         viewModelScope.launch {
-            settingsRepo.settingsFlow.map { it.readTopwayBt }.distinctUntilChanged().collect { setTopwayBt(it) }
+            combine(MediaListenerService.nowPlaying.map { artKey(it) }, settingsRepo.settingsFlow.map { it.lookupAlbumArt }) { k, on -> k.takeIf { on } }
+                .distinctUntilChanged()
+                .collectLatest { k ->
+                    if (k == null || lookedUpArt.value?.first == k) return@collectLatest
+                    val (artist, title) = k.split("\n", limit = 2)
+                    withContext(Dispatchers.IO) { com.openlauncher.app.util.AlbumArt.find(getApplication(), artist, title) }
+                        ?.let { lookedUpArt.value = k to it }
+                }
         }
         viewModelScope.launch {
             com.openlauncher.app.service.BackKeyService.foreground.collect { pkg ->

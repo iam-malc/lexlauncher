@@ -372,6 +372,20 @@ fun SettingsScreen(
                 )
             }
 
+            SettingsDivider()
+
+            SettingsRow(
+                label    = "Look Up Album Art Online",
+                sublabel = "For songs that arrive without art, e.g. Bluetooth · sends artist and title to Apple's iTunes search",
+                icon     = Icons.Default.Album
+            ) {
+                Switch(
+                    checked         = settings.lookupAlbumArt,
+                    onCheckedChange = { onUpdate { copy(lookupAlbumArt = it) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
         }
 
         // ── Sidebar Shortcuts ─────────────────────────────────────────────────
@@ -996,20 +1010,6 @@ fun SettingsScreen(
 
             SettingsDivider()
 
-            // Temporary: shown while it's being tested. Once confirmed, remove this row; the
-            // setting stays on (default true).
-            SettingsRow(
-                label    = "Read Bluetooth Progress from TopWay",
-                sublabel = "Song time and length straight from the Bluetooth module · read-only",
-                icon     = Icons.Default.Bluetooth
-            ) {
-                Switch(
-                    checked         = settings.readTopwayBt,
-                    onCheckedChange = { onUpdate { copy(readTopwayBt = it) } },
-                    colors          = switchColors(accent)
-                )
-            }
-            SettingsDivider()
             SettingsButton(
                 label    = "Save to stick",
                 sublabel = when {

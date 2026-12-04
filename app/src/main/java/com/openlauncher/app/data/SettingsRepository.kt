@@ -51,7 +51,7 @@ class SettingsRepository(private val context: Context) {
         val PIP_APP_PACKAGE       = stringPreferencesKey("pip_app_package")
         val RADIO_PACKAGE         = stringPreferencesKey("radio_package")
         val READ_TOPWAY_RADIO     = booleanPreferencesKey("read_topway_radio")
-        val READ_TOPWAY_BT        = booleanPreferencesKey("read_topway_bt")
+        val LOOKUP_ALBUM_ART      = booleanPreferencesKey("lookup_album_art")
         val HEADER_LOGO_PATH      = stringPreferencesKey("header_logo_path")
         val RECORD_LOGS           = booleanPreferencesKey("record_logs")
         val ONBOARDING_COMPLETED  = booleanPreferencesKey("onboarding_completed")
@@ -156,7 +156,7 @@ class SettingsRepository(private val context: Context) {
                 showScreenOffButton = prefs[Keys.SHOW_SCREEN_OFF_BUTTON] ?: defaults.showScreenOffButton,
                 compassAppPackage = prefs[Keys.COMPASS_APP_PACKAGE] ?: defaults.compassAppPackage,
                 readTopwayRadio  = prefs[Keys.READ_TOPWAY_RADIO] ?: defaults.readTopwayRadio,
-                readTopwayBt     = prefs[Keys.READ_TOPWAY_BT] ?: defaults.readTopwayBt,
+                lookupAlbumArt   = prefs[Keys.LOOKUP_ALBUM_ART] ?: defaults.lookupAlbumArt,
                 headerLogoPath   = prefs[Keys.HEADER_LOGO_PATH] ?: defaults.headerLogoPath,
                 recordLogs       = prefs[Keys.RECORD_LOGS] ?: defaults.recordLogs,
                 backAsHomeApps   = prefs[Keys.BACK_AS_HOME_APPS] ?: defaults.backAsHomeApps
@@ -224,7 +224,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SHOW_SCREEN_OFF_BUTTON] = s.showScreenOffButton
             prefs[Keys.COMPASS_APP_PACKAGE] = s.compassAppPackage
             prefs[Keys.READ_TOPWAY_RADIO]  = s.readTopwayRadio
-            prefs[Keys.READ_TOPWAY_BT]     = s.readTopwayBt
+            prefs[Keys.LOOKUP_ALBUM_ART]   = s.lookupAlbumArt
             prefs[Keys.HEADER_LOGO_PATH]   = s.headerLogoPath
             prefs[Keys.RECORD_LOGS]        = s.recordLogs
             prefs[Keys.BACK_AS_HOME_APPS]  = s.backAsHomeApps
