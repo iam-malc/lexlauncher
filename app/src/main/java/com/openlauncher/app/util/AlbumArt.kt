@@ -25,6 +25,7 @@ object AlbumArt {
     // ponytail: misses are remembered per process only; a launcher restart asks again
     private val misses = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
+    /** Cover for the song, or null if there is none; throws IOException when offline. */
     fun find(context: Context, artist: String, title: String): Bitmap? = try {
         val key = "${norm(artist)}|${baseTitle(title)}"
         val dir = File(context.cacheDir, "art").apply { mkdirs() }
@@ -42,6 +43,10 @@ object AlbumArt {
                 Log.i(TAG, "${if (it != null) "found" else "none"}: '$artist' - '$title'")
             }
         }
+    } catch (e: java.io.IOException) {
+        // no signal / no DNS: not a miss, the caller tries again later
+        Log.w(TAG, "lookup failed: '$artist' - '$title': $e")
+        throw e
     } catch (e: Exception) {
         Log.w(TAG, "lookup failed: '$artist' - '$title': $e")
         null

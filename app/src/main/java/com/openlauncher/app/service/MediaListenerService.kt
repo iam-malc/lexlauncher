@@ -122,14 +122,16 @@ class MediaListenerService : NotificationListenerService() {
     private fun titledMeta(c: MediaController): MediaMetadata? =
         c.metadata?.takeIf { hasTitle(it) } ?: liveMeta[c.packageName]
 
-    // package -> ("title|duration", elapsedRealtime it first appeared), tracked for every live
-    // session so switching back to a player keeps its real track start. Duration is part of
-    // the key: com.tw.bt can push the next track's length before its title (seen 2026-12-03
-    // 07:42:28-29, 'Pholisa' 339999 -> 408239), and that moment is the real track change.
+    // package -> (title, elapsedRealtime it first appeared), tracked for every live session so
+    // switching back to a player keeps its real track start. Title only: com.tw.bt re-sends a
+    // corrected or jittered length for the same song (2026-12-04 13:46:44 '39 Intro' 204457 ->
+    // 366413; 13:56:12 after ACC_ON 176253 -> 176293), and keying on length restarted the
+    // tile's clock mid-song. ponytail: when the next song's length lands ~1 s before its title
+    // (2026-12-03 07:42:28-29), the start is ~1 s late; a repeated song keeps the old start.
     private val trackStart = mutableMapOf<String, Pair<String, Long>>()
     private fun trackKey(m: MediaMetadata?): String? = m?.let {
         val t = it.getString(MediaMetadata.METADATA_KEY_TITLE) ?: it.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: return null
-        "$t|${it.getLong(MediaMetadata.METADATA_KEY_DURATION)}"
+        t
     }
 
     private fun hasTitle(m: MediaMetadata): Boolean {

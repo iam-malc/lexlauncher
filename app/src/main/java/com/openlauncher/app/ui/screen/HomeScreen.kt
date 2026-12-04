@@ -517,6 +517,8 @@ fun HomeScreen(
                             isDayMode = isDayMode,
                             // Outside edit mode: tap opens the compass app; long-press keeps the menu
                             onTap       = if (editMode || movingId != null) null else onTapCompass,
+                            isMetric  = settings.unitSystem == com.openlauncher.app.data.UnitSystem.METRIC,
+                            isEditing = editMode,
                             modifier  = Modifier.fillMaxSize()
                         )
                         "ALTIMETER" -> AltimeterWidget(

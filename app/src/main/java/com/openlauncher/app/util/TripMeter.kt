@@ -9,6 +9,18 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
+ * Seconds the car stood switched off between two samples, else 0. With ACC off the unit
+ * sleeps and the car sends nothing (2026-12-04: the launcher kept its pid through ACC off and
+ * the 13:56 ACC on), so a parked stop under [TripMeter.NEW_JOURNEY_AFTER_MS] is counted from the wall clock.
+ * Only if the car was standing when it went quiet. ponytail: after a launcher restart the
+ * last speed is unknown (0), so a mid-drive restart's gap also counts as stopped.
+ */
+internal fun parkedS(lastWall: Long, wall: Long, lastKmh: Double): Double {
+    val gap = wall - lastWall
+    return if (lastWall != 0L && lastKmh == 0.0 && gap > 5_000 && gap <= TripMeter.NEW_JOURNEY_AFTER_MS) gap / 1000.0 else 0.0
+}
+
+/**
  * Read-only trip meter from the car's own speed, running whether or not the launcher is on
  * screen (the old tile counted GPS only while it was showing). Same subscription as TopWay's
  * car app: TWUtil(0) → open([0x501], 0) → start, then a Handler; only those calls and their
@@ -78,6 +90,13 @@ object TripMeter {
         }
     }
 
+    /** Car vs GPS speed test (LauncherViewModel.runSpeedCheck), shown on the Compass tile. */
+    data class SpeedCheck(val n: Int = 0, val ratioSum: Double = 0.0) {
+        /** Car minus GPS, in % of GPS; null until a sample counts. */
+        val diffPct: Double? get() = if (n > 0) (ratioSum / n - 1) * 100 else null
+    }
+    val speedCheck = MutableStateFlow(SpeedCheck())
+
     val journey = MutableStateFlow(Trip())
     val total = MutableStateFlow(Trip())
     /** Car speed in km/h; null until the first report. */
@@ -93,6 +112,7 @@ object TripMeter {
     private var lastTickMs = 0L
     private var lastSaveMs = 0L
     private var lastDataWall = 0L
+    private var tickKmh = 0.0
 
     private val handler = object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(m: Message) {
@@ -115,15 +135,22 @@ object TripMeter {
     }
 
     private fun tick(now: Long, wall: Long) {
+        val parked = parkedS(lastDataWall, wall, tickKmh)
         if (lastDataWall == 0L || wall - lastDataWall > NEW_JOURNEY_AFTER_MS) {
             Log.i(TAG, "new journey (last car data ${if (lastDataWall == 0L) "never" else "${(wall - lastDataWall) / 60_000} min ago"})")
             journey.value = Trip(since = wall)
             if (total.value.since == 0L) total.value = Trip(since = wall)
         }
-        // a gap over 5 s is the car off or the launcher not running: nothing is counted for it
-        val dt = if (lastTickMs == 0L) 0.0 else ((now - lastTickMs) / 1000.0).coerceIn(0.0, 5.0)
+        // a gap over 5 s while moving is the launcher not running: nothing is counted for it
+        val dt = if (lastTickMs == 0L || parked > 0) 0.0 else ((now - lastTickMs) / 1000.0).coerceIn(0.0, 5.0)
         lastTickMs = now
         lastDataWall = wall
+        tickKmh = kmh
+        if (parked > 0) {
+            Log.i(TAG, "parked %.0f s, counted as stopped".format(parked))
+            journey.value = journey.value.add(0.0, parked)
+            total.value = total.value.add(0.0, parked)
+        }
         if (dt > 0) {
             journey.value = journey.value.add(kmh, dt)
             total.value = total.value.add(kmh, dt)

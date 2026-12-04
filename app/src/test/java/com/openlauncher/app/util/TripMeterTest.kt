@@ -13,6 +13,16 @@ class TripMeterTest {
         assertEquals(54.0, t.avgKmh, 1e-9)          // 300 m in 20 s moving
     }
 
+    @Test fun parkedTimeCountsOnlyWhenStandingAndSameJourney() {
+        val off = 1_000_000L
+        assertEquals(420.0, parkedS(off, off + 420_000, 0.0), 1e-9)   // 7 min parked
+        assertEquals(0.0, parkedS(off, off + 3_000, 0.0), 1e-9)       // normal tick
+        assertEquals(0.0, parkedS(off, off + 420_000, 50.0), 1e-9)    // went quiet while moving
+        assertEquals(0.0, parkedS(off, off + TripMeter.NEW_JOURNEY_AFTER_MS + 1, 0.0), 1e-9) // new journey
+        assertEquals(0.0, parkedS(0L, off, 0.0), 1e-9)                // first ever data
+        assertEquals(0.0, parkedS(off, off - 60_000, 0.0), 1e-9)      // clock went back
+    }
+
     @Test fun sprintTimesZeroToHundred() {
         val s = TripMeter.Sprint()
         assertNull(s.onSpeed(0.0, 10_000))          // standing

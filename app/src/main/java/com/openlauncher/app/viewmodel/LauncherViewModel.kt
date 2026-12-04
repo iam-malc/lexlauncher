@@ -597,13 +597,38 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
 
-    // Car speed for the Trip tile (util/TripMeter), read-only. Same guard as the radio reader.
+    /**
+     * Test: car speed vs GPS speed, for the Compass tile's second page. Every second with a
+     * fresh GPS fix (< 2 s old) and some movement, both go to the log (tag LexSpeed) for Save
+     * to stick. The running figure only counts steady speeds of 30 km/h and up (car speed
+     * changed ≤ 1 km/h since the last second): GPS lags ~1 s when speeding up or slowing down,
+     * and the car reports whole km/h, which is ±3 % at lower speeds.
+     * ponytail: GPS stops while the launcher is off screen (MainActivity.onStop), so this only
+     * collects with Home showing; this session only (the log keeps the rest).
+     */
+    private suspend fun runSpeedCheck() {
+        var prevCar: Double? = null
+        while (true) {
+            delay(1_000)
+            val car = com.openlauncher.app.util.TripMeter.speedKmh.value
+            val fix = location.value
+            val fresh = fix != null && fix.gps && android.os.SystemClock.elapsedRealtime() - fix.atMs < 2_000
+            if (car == null || !fresh) { prevCar = null; continue }
+            val gps = fix!!.speedMps * 3.6
+            if (car > 0 || gps > 2) android.util.Log.i("LexSpeed", "car=%.0f gps=%.1f acc=%.0f".format(car, gps, fix.accuracy))
+            val steady = prevCar?.let { kotlin.math.abs(car - it) <= 1.0 } ?: false
+            if (steady && car >= 30 && gps >= 30) com.openlauncher.app.util.TripMeter.speedCheck.update { it.copy(n = it.n + 1, ratioSum = it.ratioSum + car / gps) }
+            prevCar = car
+        }
+    }
+
+    // Car speed for the Trip and Compass tiles (util/TripMeter), read-only. Same guard as the radio reader.
     private suspend fun setTripMeter(on: Boolean) {
         withContext(Dispatchers.IO) { com.openlauncher.app.util.TripMeter.close() }
         android.util.Log.i("LexTrip", "setting ${if (on) "on" else "off"}")
         if (!on) return
         val ok = guardedSubscribe("opening_pid_trip", "LexTrip") {
-            updateSettings { copy(showTripTracker = false) }
+            updateSettings { copy(showTripTracker = false, showTelemetry = false) }
         } ?: return
         subscribeLock.withLock {
             withContext(Dispatchers.IO) { ok { com.openlauncher.app.util.TripMeter.open(getApplication()) } }
@@ -896,11 +921,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             settings.map { it.readTopwayRadio }.distinctUntilChanged().collect { setTopwayRadio(it) }
         }
-        // Trip meter (util/TripMeter) runs while the Trip tile is on, in the background.
+        // Car speed (util/TripMeter) runs while the Trip or Compass tile is on, in the background.
         // Raw repo flow (like recordLogs): the AppSettings() placeholder must not open it
         viewModelScope.launch {
-            settingsRepo.settingsFlow.map { it.showTripTracker }.distinctUntilChanged().collect { setTripMeter(it) }
+            settingsRepo.settingsFlow.map { it.showTripTracker || it.showTelemetry }.distinctUntilChanged().collect { setTripMeter(it) }
         }
+        viewModelScope.launch { runSpeedCheck() }
         // Raw repo flow: the AppSettings() placeholder (on) must not start a lookup the owner switched off
         viewModelScope.launch {
             combine(MediaListenerService.nowPlaying.map { artKey(it) }, settingsRepo.settingsFlow.map { it.lookupAlbumArt }) { k, on -> k.takeIf { on } }
@@ -908,8 +934,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 .collectLatest { k ->
                     if (k == null || lookedUpArt.value?.first == k) return@collectLatest
                     val (artist, title) = k.split("\n", limit = 2)
-                    withContext(Dispatchers.IO) { com.openlauncher.app.util.AlbumArt.find(getApplication(), artist, title) }
-                        ?.let { lookedUpArt.value = k to it }
+                    // Network errors (2026-12-04 drive: no DNS on and off) retry every 30 s while
+                    // the song plays; collectLatest drops the retries when it changes.
+                    repeat(10) {
+                        val art = try {
+                            withContext(Dispatchers.IO) { com.openlauncher.app.util.AlbumArt.find(getApplication(), artist, title) }
+                        } catch (e: java.io.IOException) { delay(30_000); return@repeat }
+                        art?.let { lookedUpArt.value = k to it }
+                        return@collectLatest
+                    }
                 }
         }
         viewModelScope.launch {

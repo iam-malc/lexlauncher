@@ -4,7 +4,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +39,8 @@ fun TelemetryWidget(
     isDayMode: Boolean = false,
     // null = not tappable (edit mode, where the grid handles taps)
     onTap: (() -> Unit)? = null,
+    isMetric: Boolean = true,
+    isEditing: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
@@ -49,8 +58,14 @@ fun TelemetryWidget(
         rotation.animateTo(rotation.value + delta, tween(durationMillis = 600, easing = LinearOutSlowInEasing))
     }
 
+    // Page 1 compass, page 2 a test: the car's speed next to GPS speed (LauncherViewModel.runSpeedCheck)
+    val pager = rememberPagerState(pageCount = { 2 })
+    Column(modifier = modifier.padding(bottom = 6.dp)) {
+    HorizontalPager(state = pager, userScrollEnabled = !isEditing, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
+    if (page == 1) SpeedCheckPage(location, isMetric, contentColor, subColor) else
     Column(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxSize()
             // Long-press (widget menu) is caught by the grid before this tap handler sees it
             .then(if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier)
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -203,6 +218,49 @@ fun TelemetryWidget(
                     textAlign = TextAlign.End
                 )
             }
+        }
+    }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        repeat(2) { i ->
+            Box(
+                Modifier.padding(horizontal = 2.5.dp).size(5.dp).clip(CircleShape)
+                    .background(if (i == pager.currentPage) contentColor.copy(alpha = 0.8f) else contentColor.copy(alpha = 0.2f))
+            )
+        }
+    }
+    }
+}
+
+@Composable
+private fun SpeedCheckPage(location: LocationData?, isMetric: Boolean, contentColor: Color, subColor: Color) {
+    val car by com.openlauncher.app.util.TripMeter.speedKmh.collectAsState()
+    val check by com.openlauncher.app.util.TripMeter.speedCheck.collectAsState()
+    val gpsKmh = location?.takeIf { it.gps }?.let { it.speedMps * 3.6 }
+    val unit = if (isMetric) "KM/H" else "MPH"
+    fun shown(kmh: Double?) = kmh?.let { "%.0f".format(if (isMetric) it else it / 1.60934) } ?: "—"
+    @Composable fun reading(label: String, value: String) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = 7.sp)
+            Text(value, color = contentColor, fontSize = 28.sp)
+            Text(unit, color = subColor, fontSize = 7.sp, letterSpacing = 1.sp)
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.SpaceEvenly,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("SPEED CHECK", style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = 7.sp)
+        reading("CAR", shown(car))
+        reading("GPS", shown(gpsKmh))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("CAR VS GPS", style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = 7.sp)
+            Text(check.diffPct?.let { "%+.1f%%".format(it) } ?: "—", color = contentColor, fontSize = 14.sp)
+            Text(
+                if (check.n > 0) "${check.n} S AT STEADY SPEED" else "NEEDS STEADY 30+ KM/H",
+                color = subColor, fontSize = 6.sp, letterSpacing = 0.5.sp, textAlign = TextAlign.Center
+            )
         }
     }
 }

@@ -20,7 +20,11 @@ data class LocationData(
     val longitude: Double,
     val altitude: Double,
     val accuracy: Float,
-    val speedMps: Float = 0f
+    val speedMps: Float = 0f,
+    // GPS (not cell/Wi-Fi) fix, and when it was taken (elapsedRealtime ms): the Compass
+    // tile's speed check only compares fresh GPS speed with the car's
+    val gps: Boolean = false,
+    val atMs: Long = 0L
 )
 
 class LocationCompassManager(context: Context) {
@@ -88,7 +92,9 @@ class LocationCompassManager(context: Context) {
                 longitude = loc.longitude,
                 altitude  = loc.altitude,
                 accuracy  = loc.accuracy,
-                speedMps  = if (loc.hasSpeed()) loc.speed else 0f
+                speedMps  = if (loc.hasSpeed()) loc.speed else 0f,
+                gps       = loc.provider == LocationManager.GPS_PROVIDER,
+                atMs      = loc.elapsedRealtimeNanos / 1_000_000
             )
 
             // Heading comes from GPS fixes only: network (cell/Wi-Fi) fixes can be tens of
