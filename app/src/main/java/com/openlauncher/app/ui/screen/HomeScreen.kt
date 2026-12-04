@@ -541,10 +541,10 @@ fun HomeScreen(
                             modifier  = Modifier.fillMaxSize()
                         )
                         "TRIP_TRACKER" -> TripTrackerWidget(
-                            location  = location,
                             isMetric  = settings.unitSystem == com.openlauncher.app.data.UnitSystem.METRIC,
                             accent    = accent,
                             isDayMode = isDayMode,
+                            isEditing = editMode,
                             modifier  = Modifier.fillMaxSize()
                         )
                         "SOUNDBOARD" -> SoundboardWidget(

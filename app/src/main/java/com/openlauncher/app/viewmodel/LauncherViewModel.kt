@@ -597,6 +597,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
 
+    // Car speed for the Trip tile (util/TripMeter), read-only. Same guard as the radio reader.
+    private suspend fun setTripMeter(on: Boolean) {
+        withContext(Dispatchers.IO) { com.openlauncher.app.util.TripMeter.close() }
+        android.util.Log.i("LexTrip", "setting ${if (on) "on" else "off"}")
+        if (!on) return
+        val ok = guardedSubscribe("opening_pid_trip", "LexTrip") {
+            updateSettings { copy(showTripTracker = false) }
+        } ?: return
+        subscribeLock.withLock {
+            withContext(Dispatchers.IO) { ok { com.openlauncher.app.util.TripMeter.open(getApplication()) } }
+        }
+    }
+
     /**
      * A crash inside the firmware's native code can't be caught. The marker holds the PID
      * that was subscribing and covers only the subscribe call itself (~1 s), the one risky
@@ -882,6 +895,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (hasSzchoicewayMcu) startHardwareRadioObserver()
         viewModelScope.launch {
             settings.map { it.readTopwayRadio }.distinctUntilChanged().collect { setTopwayRadio(it) }
+        }
+        // Trip meter (util/TripMeter) runs while the Trip tile is on, in the background.
+        // Raw repo flow (like recordLogs): the AppSettings() placeholder must not open it
+        viewModelScope.launch {
+            settingsRepo.settingsFlow.map { it.showTripTracker }.distinctUntilChanged().collect { setTripMeter(it) }
         }
         // Raw repo flow: the AppSettings() placeholder (on) must not start a lookup the owner switched off
         viewModelScope.launch {
