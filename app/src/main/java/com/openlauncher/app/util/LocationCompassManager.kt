@@ -171,7 +171,7 @@ class LocationCompassManager(context: Context) {
         lastLocationForBearing = null
     }
 
-    private companion object {
+    companion object {
         // ~5 km/h: below this GPS course is noise (car stopped or crawling)
         const val MIN_HEADING_SPEED_MPS = 1.4f
     }

@@ -60,9 +60,15 @@ fun TelemetryWidget(
 
     // Page 1 compass, page 2 a test: the car's speed next to GPS speed (LauncherViewModel.runSpeedCheck)
     val pager = rememberPagerState(pageCount = { 2 })
-    Column(modifier = modifier.padding(bottom = 6.dp)) {
-    HorizontalPager(state = pager, userScrollEnabled = !isEditing, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
+    Box(modifier = modifier) {
+    HorizontalPager(state = pager, userScrollEnabled = !isEditing, modifier = Modifier.fillMaxSize()) { page ->
     if (page == 1) SpeedCheckPage(location, isMetric, contentColor, subColor) else
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // A short tile (1x1, 2x1: ~190 dp tall on the 4x3 grid) squeezed the ring to ~60 dp, so
+    // it gets a big arrow and the 16-point direction instead
+    if (maxHeight < COMPACT_BELOW) CompactCompass(
+        location, bearing, rotation.value, onTap, contentColor, subColor, ringColor, arrowColor, isDayMode
+    ) else
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -221,7 +227,8 @@ fun TelemetryWidget(
         }
     }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+    }
+    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
         repeat(2) { i ->
             Box(
                 Modifier.padding(horizontal = 2.5.dp).size(5.dp).clip(CircleShape)
@@ -229,6 +236,79 @@ fun TelemetryWidget(
             )
         }
     }
+    }
+}
+
+private val COMPACT_BELOW = 260.dp
+
+private val POINTS = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
+private val POINT_NAMES = listOf(
+    "NORTH", "NORTH-NORTHEAST", "NORTHEAST", "EAST-NORTHEAST", "EAST", "EAST-SOUTHEAST", "SOUTHEAST", "SOUTH-SOUTHEAST",
+    "SOUTH", "SOUTH-SOUTHWEST", "SOUTHWEST", "WEST-SOUTHWEST", "WEST", "WEST-NORTHWEST", "NORTHWEST", "NORTH-NORTHWEST"
+)
+
+/** 16-point compass index (0 = N, 15 = NNW), 22.5° each. */
+internal fun compassPoint(bearing: Float): Int = (Math.round(((bearing % 360f) + 360f) % 360f / 22.5f) % 16)
+
+/**
+ * Short tile, heading up (as the big compass): the arrow is the car and stays up, the north
+ * pointer top-right turns. Mocked up 2026-12-04 ("Compass 1x1 Tile", option A). The tile's
+ * COMPASS label sits top-left (HomeScreen). Heading only comes from GPS while moving (the unit
+ * has no working magnetometer: OsmAnd 2026-12-03 "Sensor magnetic field could not be enabled"),
+ * so a held heading is dimmed.
+ */
+@Composable
+private fun CompactCompass(
+    location: LocationData?, bearing: Float, rotation: Float, onTap: (() -> Unit)?,
+    contentColor: Color, subColor: Color, ringColor: Color, arrowColor: Color, isDayMode: Boolean
+) {
+    val live = location != null && location.gps && location.speedMps >= com.openlauncher.app.util.LocationCompassManager.MIN_HEADING_SPEED_MPS
+    val dim = if (live) 1f else 0.4f
+    val north = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
+    val point = compassPoint(bearing)
+    Box(
+        Modifier.fillMaxSize()
+            .then(if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier)
+    ) {
+        // North pointer: red half points north, so it turns opposite to the heading
+        Canvas(
+            Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 10.dp).size(36.dp)
+                .graphicsLayer { rotationZ = -rotation; alpha = dim }
+        ) {
+            val c = size.width / 2f
+            val tip = size.width * 0.41f
+            val half = size.width * 0.11f
+            drawCircle(ringColor, radius = c - 1.dp.toPx(), style = Stroke(1.dp.toPx()))
+            drawPath(Path().apply { moveTo(c, c - tip); lineTo(c + half, c); lineTo(c - half, c); close() }, north)
+            drawPath(Path().apply { moveTo(c - half, c); lineTo(c + half, c); lineTo(c, c + tip); close() }, subColor)
+        }
+        Row(
+            Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 31.dp, bottom = 28.dp)
+                .graphicsLayer { alpha = dim },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
+        ) {
+            // The car: same shape as the big compass's centre arrow, always up
+            Canvas(Modifier.size(80.dp)) {
+                val s = size.width / 100f
+                drawPath(Path().apply {
+                    moveTo(50 * s, 6 * s); lineTo(86 * s, 90 * s); lineTo(50 * s, 72 * s); lineTo(14 * s, 90 * s); close()
+                }, arrowColor)
+            }
+            Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(POINTS[point], color = contentColor, fontSize = 42.sp, lineHeight = 42.sp, letterSpacing = (-1).sp, maxLines = 1)
+                Text("${Math.round(bearing) % 360}°", color = subColor, fontSize = 13.sp, maxLines = 1)
+                Text(POINT_NAMES[point], color = subColor, fontSize = 7.sp, letterSpacing = 1.sp, maxLines = 1)
+            }
+        }
+        // Coordinates either side of the page dots (drawn by TelemetryWidget). 4 decimals ≈ 11 m.
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 5.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(if (location != null) formatLat(location.latitude) else "—", color = subColor, fontSize = 9.sp)
+            Text(if (location != null) formatLon(location.longitude) else "—", color = subColor, fontSize = 9.sp)
+        }
     }
 }
 
@@ -247,7 +327,7 @@ private fun SpeedCheckPage(location: LocationData?, isMetric: Boolean, contentCo
         }
     }
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.SpaceEvenly,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
