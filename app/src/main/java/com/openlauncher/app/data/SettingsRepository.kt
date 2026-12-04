@@ -54,6 +54,7 @@ class SettingsRepository(private val context: Context) {
         val LOOKUP_ALBUM_ART      = booleanPreferencesKey("lookup_album_art")
         val HEADER_LOGO_PATH      = stringPreferencesKey("header_logo_path")
         val RECORD_LOGS           = booleanPreferencesKey("record_logs")
+        val SYSTEM_LOGS           = booleanPreferencesKey("system_logs")
         val ONBOARDING_COMPLETED  = booleanPreferencesKey("onboarding_completed")
         val SHOW_VITALS           = booleanPreferencesKey("show_vitals")
         val SHOW_TRIP_TRACKER     = booleanPreferencesKey("show_trip_tracker")
@@ -159,6 +160,7 @@ class SettingsRepository(private val context: Context) {
                 lookupAlbumArt   = prefs[Keys.LOOKUP_ALBUM_ART] ?: defaults.lookupAlbumArt,
                 headerLogoPath   = prefs[Keys.HEADER_LOGO_PATH] ?: defaults.headerLogoPath,
                 recordLogs       = prefs[Keys.RECORD_LOGS] ?: defaults.recordLogs,
+                systemLogs       = prefs[Keys.SYSTEM_LOGS] ?: defaults.systemLogs,
                 backAsHomeApps   = prefs[Keys.BACK_AS_HOME_APPS] ?: defaults.backAsHomeApps
             )
     }
@@ -227,6 +229,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.LOOKUP_ALBUM_ART]   = s.lookupAlbumArt
             prefs[Keys.HEADER_LOGO_PATH]   = s.headerLogoPath
             prefs[Keys.RECORD_LOGS]        = s.recordLogs
+            prefs[Keys.SYSTEM_LOGS]        = s.systemLogs
             prefs[Keys.BACK_AS_HOME_APPS]  = s.backAsHomeApps
     }
 

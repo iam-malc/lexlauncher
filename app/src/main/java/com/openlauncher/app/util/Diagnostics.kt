@@ -6,6 +6,13 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Settings → Diagnostics: TopWay's sleep keep-list, a logcat recorder in internal memory,
@@ -138,6 +145,77 @@ object Diagnostics {
         )
         return stamp
     }
+
+    // ── One-tap save (top bar + Settings) and system logs via Termux ──────────
+
+    enum class SaveState { IDLE, SAVING, SAVED, FAILED }
+    val saveState = MutableStateFlow(SaveState.IDLE)
+    /** Where the last save went, or why it failed (shown on tap). */
+    @Volatile var saveMessage = ""
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Launcher logs to the stick; with [systemLogs], Termux then runs collect.sh (stops its
+     * recording, which is already on the stick, and dumps the system) and starts recording
+     * again. Done when its marker appears, so SAVED means safe to unplug. Back to IDLE 10 s on.
+     */
+    fun save(context: Context, systemLogs: Boolean) {
+        if (saveState.value == SaveState.SAVING) return
+        saveState.value = SaveState.SAVING
+        scope.launch {
+            val r = runCatching {
+                val stamp = saveToStick(context)
+                if (systemLogs) {
+                    val d = checkNotNull(writableStick()) { "Stick not connected" }.path
+                    val done = File("$d/headunit-collect/.termux-done-$stamp")
+                    val log = "$d/headunit-collect/$stamp/termux.txt"
+                    termux(context, "sh $d/collect.sh > $log 2>&1; touch ${done.path}; sh $d/log-start.sh >> $log 2>&1").getOrThrow()
+                    // collect.sh takes ~20 s (10 s of sensor samples)
+                    withTimeoutOrNull(180_000) { while (!done.exists()) delay(1_000) }
+                        ?: error("Termux didn't finish. Run termux-link-setup.sh in Termux once")
+                    done.delete()
+                }
+                stamp
+            }
+            saveMessage = r.fold(
+                { "Saved to stick: headunit-collect/$it" },
+                { if (stickWritable()) "Save failed: ${it.message}" else "Stick not connected" }
+            )
+            android.util.Log.i("LexDiag", saveMessage)
+            saveState.value = if (r.isSuccess) SaveState.SAVED else SaveState.FAILED
+            delay(10_000)
+            saveState.compareAndSet(SaveState.SAVED, SaveState.IDLE)
+            saveState.compareAndSet(SaveState.FAILED, SaveState.IDLE)
+        }
+    }
+
+    const val TERMUX_PERMISSION = "com.termux.permission.RUN_COMMAND"
+
+    /**
+     * Runs [shell] in Termux's background (RunCommandService, Termux 0.95+). Needs our
+     * RUN_COMMAND permission (the user allows it) and allow-external-apps = true in Termux
+     * (termux-link-setup.sh); without the latter Termux refuses and we only see no result.
+     * startForegroundService: plain startService throws while Termux is idle (Android 8+).
+     */
+    fun termux(context: Context, shell: String): Result<Unit> = runCatching {
+        val i = android.content.Intent("com.termux.RUN_COMMAND")
+            .setClassName("com.termux", "com.termux.app.RunCommandService")
+            .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/sh")
+            .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-c", shell))
+            .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+        val started = if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+        checkNotNull(started) { "Termux isn't installed" }
+    }
+
+    /** Starts (log-start.sh, does nothing if already recording) or stops Termux's recorder. */
+    fun setSystemLogs(context: Context, on: Boolean): Result<Unit> {
+        val d = writableStick()?.path ?: return Result.failure(IllegalStateException("Stick not connected"))
+        return termux(context, "sh $d/log-start.sh${if (on) "" else " stop"}")
+    }
+
+    /** log-start.sh keeps its loop's pid here while it records (collect.sh and stop remove it). */
+    fun systemLogsRecording(): Boolean =
+        runCatching { File(writableStick(), "headunit-collect/stream/logcat.pid").exists() }.getOrDefault(false)
 
     private fun writeOrError(f: File, content: () -> String) {
         runCatching { f.writeText(content() + "\n") }.onFailure { e -> runCatching { f.writeText("failed: $e\n") } }

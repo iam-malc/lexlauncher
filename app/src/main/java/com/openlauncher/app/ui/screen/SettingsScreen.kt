@@ -944,7 +944,9 @@ fun SettingsScreen(
             var stickSeen  by remember { mutableStateOf(false) }
             var stickOk    by remember { mutableStateOf(false) }
             var logBytes   by remember { mutableLongStateOf(0L) }
-            var saving     by remember { mutableStateOf(false) }
+            val save       by diag.saveState.collectAsState()
+            var sysRec     by remember { mutableStateOf(false) }
+            var termuxErr  by remember { mutableStateOf<String?>(null) }
             var storageOk  by remember { mutableStateOf(hasStorage()) }
             LaunchedEffect(Unit) {
                 while (true) {
@@ -954,6 +956,7 @@ fun SettingsScreen(
                         stickSeen = diag.stickDir() != null
                         stickOk   = diag.stickWritable()
                         logBytes  = diag.logsBytes(context)
+                        sysRec    = diag.systemLogsRecording()
                     }
                     delay(2_000)
                 }
@@ -964,6 +967,13 @@ fun SettingsScreen(
                     diag.setKeptAlive(pkg, on).also { keptAlive = diag.isKeptAlive(pkg) }
                 }
                 keepError = r.exceptionOrNull()?.let { "Couldn't change the file: ${it.message}" }
+            }
+            // Android asks the user once whether LexLauncher may run commands in Termux
+            val termuxPermission = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) onUpdate { copy(systemLogs = true) }
+                else termuxErr = "Not allowed (or Termux isn't installed)"
             }
             var afterGrant by remember { mutableStateOf<(() -> Unit)?>(null) }
             val storagePermission = rememberLauncherForActivityResult(
@@ -1009,12 +1019,40 @@ fun SettingsScreen(
             }
 
             SettingsDivider()
+            SettingsRow(
+                label    = "System logs (via Termux)",
+                sublabel = termuxErr ?: when {
+                    !settings.systemLogs -> "Off · turn on when a test asks for it"
+                    !stickOk             -> "On · plug in the stick to record"
+                    sysRec               -> "On · Termux records every app's log to the stick"
+                    else                 -> "On · not recording yet. If this stays, run termux-link-setup.sh in Termux once"
+                },
+                icon     = Icons.Default.Terminal
+            ) {
+                Switch(
+                    checked         = settings.systemLogs,
+                    onCheckedChange = { on ->
+                        termuxErr = null
+                        val allowed = androidx.core.content.ContextCompat.checkSelfPermission(context, diag.TERMUX_PERMISSION) ==
+                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (!on || allowed) onUpdate { copy(systemLogs = on) }
+                        else termuxPermission.launch(diag.TERMUX_PERMISSION)
+                    },
+                    colors          = switchColors(accent)
+                )
+            }
 
+            SettingsDivider()
+
+            val saving = save == com.openlauncher.app.util.Diagnostics.SaveState.SAVING
             SettingsButton(
                 label    = "Save to stick",
                 sublabel = when {
-                    saving                  -> "Saving…"
-                    stickOk                 -> "Copies logs and a system snapshot to headunit-collect/"
+                    saving                  -> if (settings.systemLogs) "Saving… (Termux too, up to a minute)" else "Saving…"
+                    save == com.openlauncher.app.util.Diagnostics.SaveState.SAVED ||
+                        save == com.openlauncher.app.util.Diagnostics.SaveState.FAILED -> diag.saveMessage
+                    stickOk                 -> if (settings.systemLogs) "Launcher + system logs · same as the top-bar button"
+                                               else "Launcher logs · same as the top-bar button"
                     stickSeen && !storageOk -> "Needs storage permission"
                     else                    -> "Stick not connected"
                 },
@@ -1028,17 +1066,7 @@ fun SettingsScreen(
                         return@SettingsButton
                     }
                     if (!stickOk) return@SettingsButton   // disabled: "Stick not connected"
-                    saving = true
-                    scope.launch {
-                        val msg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching { diag.saveToStick(context) }.fold(
-                                { "Saved to stick: headunit-collect/$it" },
-                                { if (diag.stickWritable()) "Save failed: ${it.message}" else "Stick not connected" }
-                            )
-                        }
-                        saving = false
-                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
-                    }
+                    diag.save(context, settings.systemLogs)
                 }
             )
         }

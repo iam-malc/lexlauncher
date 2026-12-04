@@ -246,6 +246,7 @@ fun HomeScreen(
             AnimatedVisibility(visible = isData, enter = fadeIn(), exit = fadeOut()) {
                 Icon(Icons.Default.SignalCellularAlt, "Data", tint = statusIconColor, modifier = Modifier.size(16.dp))
             }
+            SaveLogsButton(settings.systemLogs, isDayMode, accent, controlIconColor)
             if (isLandscape) {
                 Spacer(Modifier.width(8.dp))
                 if (editMode) {
@@ -1089,5 +1090,67 @@ private fun WidgetLibraryCard(
             letterSpacing = 1.sp,
             textAlign     = TextAlign.Center
         )
+    }
+}
+
+/**
+ * Top bar: one tap saves logs to the stick (util/Diagnostics.save, same as Settings → Save to
+ * stick). Shown only while a writable stick is in, or while a save is still showing its result.
+ * Mocked up 2026-12-04 ("Save Logs Button"): SAVING… with a spinner, SAFE TO REMOVE with a
+ * tick, SAVE FAILED in red (tap shows why); back to the tray icon 10 s later.
+ */
+@Composable
+private fun SaveLogsButton(systemLogs: Boolean, isDayMode: Boolean, accent: Color, iconColor: Color) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val diag = com.openlauncher.app.util.Diagnostics
+    val state by diag.saveState.collectAsState()
+    // ponytail: polled every 3 s; a USB mount broadcast if it ever needs to be instant
+    var stickIn by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            stickIn = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { diag.stickWritable() }
+            kotlinx.coroutines.delay(3_000)
+        }
+    }
+    if (!stickIn && state == com.openlauncher.app.util.Diagnostics.SaveState.IDLE) return
+
+    val strong = if (isDayMode) Color(0xFF111111) else Color(0xFFECECEC)
+    val muted  = if (isDayMode) Color(0xFF555555) else Color(0xFF8A8A8A)
+    val red    = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
+    val (label, tint) = when (state) {
+        com.openlauncher.app.util.Diagnostics.SaveState.SAVING -> "SAVING…" to muted
+        com.openlauncher.app.util.Diagnostics.SaveState.SAVED  -> "SAFE TO REMOVE" to strong
+        com.openlauncher.app.util.Diagnostics.SaveState.FAILED -> "SAVE FAILED" to red
+        else -> "" to iconColor
+    }
+    Spacer(Modifier.width(6.dp))
+    if (label.isNotEmpty()) {
+        Text(label, color = tint, fontSize = 8.sp, letterSpacing = 1.5.sp, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+    }
+    IconButton(
+        onClick = {
+            when (state) {
+                com.openlauncher.app.util.Diagnostics.SaveState.IDLE -> diag.save(context, systemLogs)
+                com.openlauncher.app.util.Diagnostics.SaveState.FAILED ->
+                    android.widget.Toast.makeText(context, diag.saveMessage, android.widget.Toast.LENGTH_LONG).show()
+                else -> Unit
+            }
+        },
+        modifier = Modifier.size(28.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (state == com.openlauncher.app.util.Diagnostics.SaveState.SAVING) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(26.dp), color = accent, strokeWidth = 1.5.dp
+                )
+            }
+            Icon(
+                if (state == com.openlauncher.app.util.Diagnostics.SaveState.SAVED) Icons.Default.Check else Icons.Default.SaveAlt,
+                contentDescription = "Save logs to stick",
+                tint = tint,
+                modifier = Modifier.size(15.dp)
+            )
+        }
     }
 }

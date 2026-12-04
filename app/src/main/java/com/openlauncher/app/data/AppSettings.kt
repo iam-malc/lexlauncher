@@ -128,6 +128,8 @@ data class AppSettings(
     val headerLogoPath: String = "",
     // Diagnostics: logcat to <filesDir>/logs (util/Diagnostics)
     val recordLogs: Boolean = false,
+    // Diagnostics: Termux records every app's log to the stick (log-start.sh via RUN_COMMAND)
+    val systemLogs: Boolean = false,
     // Back acts as Home in these apps (BackKeyService), so players aren't closed
     val backAsHomeApps: Set<String> = setOf("com.tw.music", "com.tw.radio", "com.tw.bt")
 )

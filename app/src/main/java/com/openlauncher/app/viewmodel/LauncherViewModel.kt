@@ -969,6 +969,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 com.openlauncher.app.util.Diagnostics.setLogging(getApplication(), it)
             }
         }
+        // Termux's system log recorder: (re)started with the launcher while the switch is on
+        // (log-start.sh does nothing if it already records); stopped only on a switch-off.
+        // ponytail: not restarted if Termux dies mid-drive or the stick goes in later; the
+        // next launcher start or Save picks it up.
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            var first = true
+            settingsRepo.settingsFlow.map { it.systemLogs }.distinctUntilChanged().collect { on ->
+                if (on || !first) com.openlauncher.app.util.Diagnostics.setSystemLogs(getApplication(), on)
+                    .onFailure { android.util.Log.w("LexDiag", "system logs ${if (on) "start" else "stop"} failed: $it") }
+                first = false
+            }
+        }
         // Weather: refresh 30 min after the last SUCCESS. The old gate counted attempts, so
         // a fetch made before mobile data was up (common after ignition on) failed and
         // nothing was tried again for 30 min. Retries every 2 min while failing, and at
