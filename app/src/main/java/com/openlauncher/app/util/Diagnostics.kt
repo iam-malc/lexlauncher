@@ -56,23 +56,33 @@ object Diagnostics {
     /**
      * Kills any recorder we started earlier (also one left over from a previous process),
      * then starts a new one if [on]. logcat rotates by itself: 10 files × 10 MB.
+     * logcat quits with "read: unexpected EOF!" now and then (2026-12-03 11:17, logs lost until
+     * the next day), so a shell loop restarts it, from the restart time so nothing is repeated.
      */
     fun setLogging(context: Context, on: Boolean) {
         runCatching {
             val dir = logsDir(context).apply { mkdirs() }
-            val pidFile = File(dir, "logcat.pid")
-            pidFile.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull()?.let { pid ->
-                // only if that pid is still our logcat, never a reused pid
-                val cmd = runCatching { File("/proc/$pid/cmdline").readText() }.getOrDefault("")
-                if (cmd.contains("logcat")) android.os.Process.killProcess(pid)
+            val pidFile = File(dir, "logcat.pid")       // the loop
+            val childFile = File(dir, "logcat.child")   // the logcat it's running
+            for (f in listOf(pidFile, childFile)) {
+                f.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull()?.let { pid ->
+                    // only if that pid is still ours, never a reused pid
+                    val cmd = runCatching { File("/proc/$pid/cmdline").readText() }.getOrDefault("")
+                    if (cmd.contains("logcat")) android.os.Process.killProcess(pid)
+                }
+                f.delete()
             }
-            pidFile.delete()
             if (on) {
+                val log = File(dir, "logcat.txt").path
+                val err = File(dir, "logcat.err").path
+                val d = '$'
                 ProcessBuilder(
                     "/system/bin/sh", "-c",
-                    "echo \$\$ > '${pidFile.path}'; exec logcat -v threadtime -f '${File(dir, "logcat.txt").path}' " +
-                        "-r 10240 -n 9 GNSSMGT:S audio_hw_primary:S PowerController.RecogA:S " +
-                        ">/dev/null 2>'${File(dir, "logcat.err").path}'"
+                    "echo ${d}${d} > '${pidFile.path}'; t=''; while :; do " +
+                        "logcat -v threadtime -f '$log' -r 10240 -n 9 ${d}{t:+-T \"${d}t\"} " +
+                        "GNSSMGT:S audio_hw_primary:S PowerController.RecogA:S >/dev/null 2>>'$err' & " +
+                        "echo ${d}! > '${childFile.path}'; wait ${d}!; " +
+                        "t=${d}(date '+%m-%d %H:%M:%S.000'); echo \"restarted ${d}t\" >> '$err'; sleep 2; done"
                 ).start()
             }
         }

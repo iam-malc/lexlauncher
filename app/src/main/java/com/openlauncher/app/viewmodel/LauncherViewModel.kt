@@ -440,8 +440,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     // ── Now Playing ───────────────────────────────────────────────────────────
-    val nowPlaying: StateFlow<NowPlayingState?> = MediaListenerService.nowPlaying
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    // com.tw.bt's session says "playing" even when the phone is paused; the BT module's own
+    // play state (TopwayBt, message 0x15) wins whenever it has reported one.
+    val nowPlaying: StateFlow<NowPlayingState?> = combine(
+        MediaListenerService.nowPlaying, com.openlauncher.app.util.TopwayBt.playing
+    ) { np, bt ->
+        if (np != null && bt != null && np.controller?.packageName == "com.tw.bt") np.copy(isPlaying = bt) else np
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // TopWay Music's media session ignores transport controls (it only sets a callback
     // when a vendor property is on, which it isn't on the IS250 unit). Its MusicService

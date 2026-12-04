@@ -609,22 +609,20 @@ private fun StandardMinimalPlayer(
             // further in than the time since the track appeared is the old track's too.
             // ponytail: a seek forward on the phone fails the same check and shows time since
             // the track started until the next track; fine for a car, revisit if seeking matters.
-            // Bluetooth: the BT module's own position/length (util/TopwayBt) when it's recent —
-            // what TopWay's BT screen shows. Paused, the module goes quiet, so the last report
-            // stands; playing, a report older than 5 s means it stopped and the estimate below takes over.
+            // Bluetooth: the BT module's own position/length (util/TopwayBt) — what TopWay's BT
+            // screen shows — counted on from the last report while playing (play state is the
+            // module's too, see LauncherViewModel.nowPlaying). Reports come in bursts, so a quiet
+            // module is normal; once one arrived for this track the session's position (often
+            // the old track's, or hours long) is never used: switching back to it made the bar jump.
+            // Never a report from before this track appeared (a skip while paused).
             fun btLive(): com.openlauncher.app.util.TopwayBt.Progress? {
                 if (nonNullState.controller?.packageName != "com.tw.bt") return null
-                val p = com.openlauncher.app.util.TopwayBt.progress.value ?: return null
-                val age = android.os.SystemClock.elapsedRealtime() - p.at
-                // and never a report from before this track appeared (a skip while paused)
-                return p.takeIf {
-                    it.at >= nonNullState.trackSince && (if (nonNullState.isPlaying) age < 5_000 else age < 30 * 60_000)
-                }
+                return com.openlauncher.app.util.TopwayBt.progress.value?.takeIf { it.at >= nonNullState.trackSince }
             }
             fun currentDur(): Long = btLive()?.durMs ?: durationMs
             fun currentPos(): Long {
                 btLive()?.let { b ->
-                    val p = b.posMs + if (nonNullState.isPlaying) android.os.SystemClock.elapsedRealtime() - b.at else 0L
+                    val p = b.posMs + if (nonNullState.isPlaying) android.os.SystemClock.elapsedRealtime() - b.from else 0L
                     return p.coerceIn(0L, b.durMs)
                 }
                 val ps = nonNullState.controller?.playbackState ?: return 0L
