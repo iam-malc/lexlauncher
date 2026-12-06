@@ -231,6 +231,9 @@ class MainActivity : ComponentActivity() {
                                 )
                         }
 
+                        // AnimatedContent disposes the page you leave; this keeps each page's
+                        // saveable state (scroll positions) so switching back lands where you were.
+                        val pageState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
                         val mainPane: @Composable (Modifier) -> Unit = { paneModifier ->
                             // ── Main content pane ─────────────────────────────
                             AnimatedContent(
@@ -242,6 +245,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = paneModifier,
                                 label    = "pane_transition"
                             ) { destination ->
+                              pageState.SaveableStateProvider(destination) {
                                 when (destination) {
                                     NavDestination.HOME -> HomeScreen(
                                         settings            = settings,
@@ -324,6 +328,7 @@ class MainActivity : ComponentActivity() {
                                         onReset  = { vm.resetSettings() }
                                     )
                                 }
+                              }
                             }
                         }
 

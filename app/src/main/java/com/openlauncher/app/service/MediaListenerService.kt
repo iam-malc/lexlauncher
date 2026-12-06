@@ -184,12 +184,20 @@ class MediaListenerService : NotificationListenerService() {
             if (known?.first != t) trackStart[c.packageName] = t to (if (known == null) 0L else now)
         }
 
-        // Whatever is playing wins. Otherwise keep showing the last session while it
-        // still has a track (paused), else any session with a title. Always-on vendor
-        // sessions with no metadata are skipped — they showed up as "Unknown / Unknown".
-        val active = live.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: live.firstOrNull { it.sessionToken == activeController?.sessionToken && titledMeta(it) != null }
-            ?: live.firstOrNull { titledMeta(it) != null }
+        // Note when each player's position or title actually moves: com.tw.bt can sit at
+        // PLAYING for hours on a finished song with a frozen position (2026-12-04 14:03-17:20).
+        live.forEach { c ->
+            val pos = c.playbackState?.position
+            val key = trackKey(titledMeta(c)) to pos
+            val prev = lastSeen.put(c.packageName, key)
+            if (prev != null && prev != key && c.playbackState?.state == PlaybackState.STATE_PLAYING)
+                movedAt[c.packageName] = now
+        }
+        // Always-on vendor sessions with no metadata are skipped — they showed up as "Unknown / Unknown".
+        val i = pickActive(live.map {
+            Cand(it.playbackState?.state == PlaybackState.STATE_PLAYING, titledMeta(it) != null, movedAt[it.packageName] ?: 0L)
+        }, now)
+        val active = i?.let { live[it] }
 
         if (active == null) {
             if (_nowPlaying.value != null) android.util.Log.i(TAG, "show: nothing")
@@ -268,6 +276,9 @@ class MediaListenerService : NotificationListenerService() {
         )
     }
 
+    private val lastSeen = mutableMapOf<String, Pair<String?, Long?>>()
+    private val movedAt = mutableMapOf<String, Long>()
+
     private var lastSummary: String? = null
     private var lastRaw: String? = null
 
@@ -310,3 +321,23 @@ class MediaListenerService : NotificationListenerService() {
         }
     }
 }
+
+internal data class Cand(val playing: Boolean, val titled: Boolean, val movedAt: Long)
+
+/**
+ * Which session the tile shows, by index into [live] (Android's order), or null.
+ * Android 10 moves a session to the front when it starts playing, so the first titled one
+ * is the player used last, even when paused: a paused Music app stays ahead of a com.tw.bt
+ * session stuck at PLAYING. A playing session further back only wins while its position
+ * or title is really moving (Bluetooth playing on while the front app is paused).
+ * ponytail: "moving" = a change in the last 2 min; com.tw.bt went 66 s between position
+ * pushes on 2026-12-04, so a longer silence briefly shows the paused front app instead.
+ */
+internal fun pickActive(live: List<Cand>, now: Long): Int? {
+    val front = live.indexOfFirst { it.titled }.takeIf { it >= 0 } ?: return null
+    if (live[front].playing) return front
+    val moving = live.indexOfFirst { it.playing && it.titled && it.movedAt > 0 && now - it.movedAt < MOVING_MS }
+    return if (moving >= 0) moving else front
+}
+
+internal const val MOVING_MS = 120_000L

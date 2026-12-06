@@ -1105,7 +1105,7 @@ fun SettingsScreen(
 
         Text(
             text          = "v${com.openlauncher.app.BuildConfig.VERSION_NAME}  ·  Made by David Lam  ·  2026",
-            color         = if (isDayMode) Color(0xFFAAAAAA) else Color(0xFF2A2A2A),
+            color         = if (isDayMode) Color(0xFFAAAAAA) else Color(0xFF666666),   // #2A2A2A was unreadable on black
             fontSize      = 10.sp,
             letterSpacing = 1.sp,
             modifier      = Modifier
