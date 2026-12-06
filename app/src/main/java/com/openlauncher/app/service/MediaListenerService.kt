@@ -168,10 +168,23 @@ class MediaListenerService : NotificationListenerService() {
             }
         }
 
-        // Only the newest session per app is live (Android lists the most recently active
-        // first); com.tw.bt's leaked older sessions stay frozen at PLAYING with old titles.
-        val live = sessions.distinctBy { it.packageName }
+        // Note when each session's position or title actually moves (own metadata only, not
+        // borrowed): com.tw.bt leaks old sessions that sit at PLAYING for hours on a finished
+        // song with a frozen position (2026-12-04 14:03-17:20).
         val now = android.os.SystemClock.elapsedRealtime()
+        sessions.forEach { c ->
+            val m = c.metadata
+            val key = m?.getString(MediaMetadata.METADATA_KEY_TITLE) to c.playbackState?.position
+            val prev = lastSeen.put(c.sessionToken, key)
+            if (prev != null && prev != key && c.playbackState?.state == PlaybackState.STATE_PLAYING)
+                movedAt[c.sessionToken] = now
+        }
+        lastSeen.keys.retainAll(tokens); movedAt.keys.retainAll(tokens)
+        // One session per app: the one that moved last, else the first listed. Not simply the
+        // first listed: a leaked com.tw.bt session can re-assert PLAYING and jump to the front
+        // (2026-12-06 17:12:11, shown 10 min over the real, paused song).
+        val live = perApp(sessions.map { it.packageName }, sessions.map { movedAt[it.sessionToken] ?: 0L })
+            .map { sessions[it] }
         live.forEach { c ->
             val m = c.metadata
             // any titled metadata on the newest session, paused too: a copy kept only while
@@ -184,18 +197,9 @@ class MediaListenerService : NotificationListenerService() {
             if (known?.first != t) trackStart[c.packageName] = t to (if (known == null) 0L else now)
         }
 
-        // Note when each player's position or title actually moves: com.tw.bt can sit at
-        // PLAYING for hours on a finished song with a frozen position (2026-12-04 14:03-17:20).
-        live.forEach { c ->
-            val pos = c.playbackState?.position
-            val key = trackKey(titledMeta(c)) to pos
-            val prev = lastSeen.put(c.packageName, key)
-            if (prev != null && prev != key && c.playbackState?.state == PlaybackState.STATE_PLAYING)
-                movedAt[c.packageName] = now
-        }
         // Always-on vendor sessions with no metadata are skipped — they showed up as "Unknown / Unknown".
         val i = pickActive(live.map {
-            Cand(it.playbackState?.state == PlaybackState.STATE_PLAYING, titledMeta(it) != null, movedAt[it.packageName] ?: 0L)
+            Cand(it.playbackState?.state == PlaybackState.STATE_PLAYING, titledMeta(it) != null, movedAt[it.sessionToken] ?: 0L)
         }, now)
         val active = i?.let { live[it] }
 
@@ -276,8 +280,8 @@ class MediaListenerService : NotificationListenerService() {
         )
     }
 
-    private val lastSeen = mutableMapOf<String, Pair<String?, Long?>>()
-    private val movedAt = mutableMapOf<String, Long>()
+    private val lastSeen = mutableMapOf<MediaSession.Token, Pair<String?, Long?>>()
+    private val movedAt = mutableMapOf<MediaSession.Token, Long>()
 
     private var lastSummary: String? = null
     private var lastRaw: String? = null
@@ -341,3 +345,12 @@ internal fun pickActive(live: List<Cand>, now: Long): Int? {
 }
 
 internal const val MOVING_MS = 120_000L
+
+/**
+ * Indices into Android's session list, one per app, in list order: per app the session
+ * that moved last ([moved] > 0), else the app's first listed one.
+ */
+internal fun perApp(pkgs: List<String>, moved: List<Long>): List<Int> =
+    pkgs.indices.groupBy { pkgs[it] }.values
+        .map { idx -> idx.maxByOrNull { moved[it] }?.takeIf { moved[it] > 0 } ?: idx.first() }
+        .sorted()

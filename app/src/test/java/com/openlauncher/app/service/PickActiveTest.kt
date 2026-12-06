@@ -26,4 +26,21 @@ class PickActiveTest {
         assertEquals(1, pickActive(listOf(Cand(true, false, now), Cand(false, true, 0L)), now))
         assertNull(pickActive(listOf(Cand(true, false, now)), now))
     }
+
+    // 2026-12-06 17:12:11: leaked bt session (never moved) jumps to the front over the
+    // real one, which moved and is now paused; music behind
+    @Test fun perAppPrefersTheSessionThatMoved() {
+        val pkgs = listOf("bt", "bt", "music")
+        assertEquals(listOf(1, 2), perApp(pkgs, listOf(0L, now - 15_000, 0L)))
+        // nothing moved yet: first listed per app
+        assertEquals(listOf(0, 2), perApp(pkgs, listOf(0L, 0L, 0L)))
+    }
+
+    @Test fun realPausedBtShownOverLeakedPlaying() {
+        val live = perApp(listOf("bt", "bt", "music"), listOf(0L, now - 15_000, 0L))
+        // live = [real bt (paused, titled, moved), music (paused, titled)]
+        assertEquals(0, pickActive(listOf(Cand(false, true, now - 15_000), Cand(false, true, 0L)), now))
+        assertEquals(1, live[0])
+    }
 }
+
