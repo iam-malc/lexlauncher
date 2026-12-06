@@ -60,8 +60,11 @@ fun Sidebar(
     isHorizontal: Boolean = false,
     isWifi: Boolean = false,
     isData: Boolean = false,
+    barWeather: com.openlauncher.app.model.WeatherState? = null,
+    onTapWeather: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val metric = settings.unitSystem.name == "METRIC"
     // Off the home screen (whose header and clock widget already show them) the bar
     // carries the clock and connection icons: opposite the nav buttons when at the
     // bottom, at the top of the rail when at the side
@@ -183,8 +186,9 @@ fun Sidebar(
                 shortcutsContent()
             }
 
-            if (showStatus) BarStatus(
+            if (showStatus || barWeather != null) BarStatus(
                 use24Hour = settings.use24HourClock, isWifi = isWifi, isData = isData,
+                clock = showStatus, weather = barWeather, metric = metric, onTapWeather = onTapWeather,
                 vertical  = false,
                 modifier  = Modifier
                     .align(if (settings.bottomBarShortcutsRight) Alignment.CenterStart else Alignment.CenterEnd)
@@ -217,9 +221,10 @@ fun Sidebar(
                 .background(sidebarBg),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (showStatus) {
+            if (showStatus || barWeather != null) {
                 BarStatus(
                     use24Hour = settings.use24HourClock, isWifi = isWifi, isData = isData,
+                    clock = showStatus, weather = barWeather, metric = metric, onTapWeather = onTapWeather,
                     vertical  = true,
                     modifier  = Modifier.padding(top = 10.dp, bottom = 8.dp)
                 )
@@ -510,9 +515,16 @@ private fun IconPickerDialog(
     }
 }
 
-/** Clock + Wi-Fi/data icons for the bar. Vertical = stacked for the 56 dp side rail. */
+/**
+ * Clock + Wi-Fi/data icons for the bar, and the weather when its tile is off the grid
+ * ([clock] false on Home: weather alone). Vertical = stacked for the 56 dp side rail.
+ */
 @Composable
-private fun BarStatus(use24Hour: Boolean, isWifi: Boolean, isData: Boolean, vertical: Boolean, modifier: Modifier = Modifier) {
+private fun BarStatus(
+    use24Hour: Boolean, isWifi: Boolean, isData: Boolean, vertical: Boolean, modifier: Modifier = Modifier,
+    clock: Boolean = true, weather: com.openlauncher.app.model.WeatherState? = null, metric: Boolean = true,
+    onTapWeather: () -> Unit = {}
+) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -529,16 +541,36 @@ private fun BarStatus(use24Hour: Boolean, isWifi: Boolean, isData: Boolean, vert
         if (isWifi) Icon(Icons.Default.Wifi, "Wi-Fi", tint = iconCol, modifier = Modifier.size(14.dp))
         if (isData) Icon(Icons.Default.SignalCellularAlt, "Mobile data", tint = iconCol, modifier = Modifier.size(14.dp))
     }
+    // Tap opens the weather app, as the tile did
+    val weatherChip: @Composable (Boolean) -> Unit = { small ->
+        weather?.let { w ->
+            Row(
+                Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onTapWeather).padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(w.conditionIcon, fontSize = if (small) 13.sp else 17.sp)
+                Text(w.temperatureDisplay(metric), color = fg, fontSize = if (small) 13.sp else 16.sp, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+            }
+        }
+    }
     if (vertical) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(time, color = fg, fontSize = 13.sp, maxLines = 1, softWrap = false)
-            if (ampm.isNotEmpty()) Text(ampm, color = iconCol, fontSize = 8.sp, letterSpacing = 1.sp)
-            if (isWifi || isData) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { icons() }
+            if (clock) {
+                Text(time, color = fg, fontSize = 13.sp, maxLines = 1, softWrap = false)
+                if (ampm.isNotEmpty()) Text(ampm, color = iconCol, fontSize = 8.sp, letterSpacing = 1.sp)
+                if (isWifi || isData) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { icons() }
+            }
+            weatherChip(true)
         }
     } else {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { icons() }
-            Text(if (ampm.isEmpty()) time else "$time $ampm", color = fg, fontSize = 16.sp, letterSpacing = 1.sp, maxLines = 1)
+            weatherChip(clock)
+            if (clock) {
+                if (weather != null) Box(Modifier.width(1.dp).height(16.dp).background(iconCol.copy(alpha = 0.3f)))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { icons() }
+                Text(if (ampm.isEmpty()) time else "$time $ampm", color = fg, fontSize = 16.sp, letterSpacing = 1.sp, maxLines = 1)
+            }
         }
     }
 }

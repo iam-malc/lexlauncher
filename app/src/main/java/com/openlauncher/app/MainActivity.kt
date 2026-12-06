@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
             val systemIsDark = isSystemInDarkTheme()
             val isDayMode = if (settings.dayNightMode == DayNightMode.SYSTEM) !systemIsDark else isDayModeVM
             val pickerSlot      by vm.shortcutPickerSlot.collectAsStateWithLifecycle()
+            val backups         by vm.backups.collectAsStateWithLifecycle()
 
             // Launcher-only brightness: applies to this window, not the system setting
             val brightness = if (isDayMode) settings.dayBrightness else settings.nightBrightness
@@ -208,6 +209,9 @@ class MainActivity : ComponentActivity() {
                                     isHorizontal  = isBottomBar,
                                     isWifi        = isWifi,
                                     isData        = isData,
+                                    // Weather tile off the grid: the bar shows it (mockup 2026-12-06)
+                                    barWeather    = weather.takeIf { !settings.showWeather },
+                                    onTapWeather  = { vm.openWeatherApp() },
                                     installedIconFor = { pkg ->
                                         apps.find { it.packageName == pkg }?.icon
                                     },
@@ -234,6 +238,17 @@ class MainActivity : ComponentActivity() {
                         // AnimatedContent disposes the page you leave; this keeps each page's
                         // saveable state (scroll positions) so switching back lands where you were.
                         val pageState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+                        // A page left for over PAGE_STATE_KEEP_MS opens at the top again (owner,
+                        // 2026-12-06). Runs during composition, before the page is composed again.
+                        val leftAt = remember { mutableMapOf<NavDestination, Long>() }
+                        val shownRef = remember { arrayOf(nav) }   // not state: no extra recomposition
+                        val shown = shownRef[0]
+                        if (shown != nav) {
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            leftAt[shown] = now
+                            leftAt[nav]?.let { if (now - it > PAGE_STATE_KEEP_MS) pageState.removeState(nav) }
+                            shownRef[0] = nav
+                        }
                         val mainPane: @Composable (Modifier) -> Unit = { paneModifier ->
                             // ── Main content pane ─────────────────────────────
                             AnimatedContent(
@@ -325,7 +340,10 @@ class MainActivity : ComponentActivity() {
                                         accent   = accent,
                                         onUpdate = { block -> vm.updateSettings(block) },
                                         onSetHomeGrid = { grid -> vm.setHomeGrid(grid) },
-                                        onReset  = { vm.resetSettings() }
+                                        onReset  = { vm.resetSettings() },
+                                        backups  = backups,
+                                        onBackup = { vm.backupSettings() },
+                                        onRestore = { b -> vm.restoreSettings(b) }
                                     )
                                 }
                               }
@@ -388,3 +406,6 @@ class MainActivity : ComponentActivity() {
         com.openlauncher.app.service.MediaListenerService.ensureConnected(this, lifecycleScope)
     }
 }
+
+// ponytail: fixed 5 min; make it a setting if it's ever too short or long
+private const val PAGE_STATE_KEEP_MS = 5 * 60 * 1000L

@@ -204,6 +204,16 @@ fun HomeScreen(
     Column(modifier = modifier.fillMaxSize()) {
 
         // ── Header ──────────────────────────────────────────────────────────
+        Box(Modifier.fillMaxWidth().height(48.dp)) {
+        // Compass tile off the grid: the heading sits centred in the header
+        if (!settings.showTelemetry) com.openlauncher.app.ui.widget.HeaderHeading(
+            location = location,
+            bearing  = (bearing + settings.compassOffset + 360f) % 360f,
+            fg       = if (isDayMode) Color(0xFF111111) else Color(0xFFE6E6E6),
+            dim      = statusIconColor,
+            onTap    = onTapCompass,
+            modifier = Modifier.align(Alignment.Center)
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -286,6 +296,7 @@ fun HomeScreen(
                 }
             }
         }
+        } // header Box
 
         HorizontalDivider(color = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF141414))
 

@@ -123,7 +123,8 @@ private data class LcdColors(val fg: Color, val ghost: Color, val label: Color, 
 private fun TripPage(title: String, t: TripMeter.Trip, note: String, isMetric: Boolean, c: LcdColors) {
     val dist = if (isMetric) t.meters / 1000 else t.meters / 1609.34
     val avg = if (isMetric) t.avgKmh else t.avgKmh / 1.60934
-    val distText = if (dist >= 1000) "%.0f".format(dist) else "%05.1f".format(dist)
+    val distText = distText(dist)
+    val stopped = "STOPPED ${dur(t.idlingS + t.parkedS)}"
     val stats = listOf(
         "DRIVING" to dur(t.movingS), "AVG SPEED" to "%.0f %s".format(avg, if (isMetric) "KM/H" else "MPH"),
         "IDLING" to dur(t.idlingS), "PARKED" to dur(t.parkedS)
@@ -138,19 +139,23 @@ private fun TripPage(title: String, t: TripMeter.Trip, note: String, isMetric: B
                 Column(Modifier.weight(0.5f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                     Label(title, c)
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Digits(distText, "888.8", 24.sp, c)
+                        Digits(distText, distText.replace(Regex("[0-9]"), "8"), 24.sp, c)
                         UnitLabel(if (isMetric) "KM" else "MI", c)
                     }
                     Label(note, c, size = 5.5.sp)
                 }
-                Column(Modifier.weight(0.5f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
-                    stats.chunked(2).forEach { pair ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            pair.forEach { (label, value) ->
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Stat(label, value, c) }
+                Column(Modifier.weight(0.5f).fillMaxHeight(), horizontalAlignment = Alignment.End) {
+                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) {
+                        stats.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                pair.forEach { (label, value) ->
+                                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Stat(label, value, c) }
+                                }
                             }
                         }
                     }
+                    // Idling + parked, lined up with the "SINCE" note (owner, 2026-12-06)
+                    Label(stopped, c, size = 5.5.sp)
                 }
             }
         }
@@ -235,15 +240,15 @@ private fun Stat(label: String, value: String, c: LcdColors) {
     }
 }
 
-/** "40 S", "38 MIN", "1 H 05": short enough for two columns on a small tile. */
+/** "09:03", "38:12"; hours only once there are any: "1:05:59" (owner, 2026-12-06). */
 internal fun dur(seconds: Double): String {
     val s = seconds.toLong()
-    return when {
-        s < 60 -> "$s S"
-        s < 3600 -> "${s / 60} MIN"
-        else -> "%d H %02d".format(s / 3600, (s % 3600) / 60)
-    }
+    return if (s < 3600) "%02d:%02d".format(s / 60, s % 60)
+    else "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
 }
+
+/** "5.2", "23.4", "123.4", "1234": no leading zeros (owner, 2026-12-06). */
+internal fun distText(d: Double): String = if (d >= 1000) "%.0f".format(d) else "%.1f".format(d)
 
 /** "07:42" for a time today (journey), "4 DEC" otherwise; "—" before the first car data. */
 private fun since(wall: Long, today: Boolean): String {

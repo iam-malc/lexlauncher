@@ -58,8 +58,40 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { settingsRepo.updateSettings { it.block() } }
     }
 
+    // ── Settings backups (Settings › Backup) ──────────────────────────────────
+    private val _backups = MutableStateFlow<List<com.openlauncher.app.data.SettingsBackup>>(emptyList())
+    val backups: StateFlow<List<com.openlauncher.app.data.SettingsBackup>> = _backups
+    init { viewModelScope.launch { _backups.value = settingsRepo.backups() } }
+
+    fun backupSettings() {
+        viewModelScope.launch {
+            runCatching { settingsRepo.backup(auto = false) }
+                .onSuccess { toast("Settings backed up") }
+                .onFailure { android.util.Log.w("LexBackup", "backup failed: $it"); toast("Backup failed") }
+            _backups.value = settingsRepo.backups()
+        }
+    }
+
+    /** Backs up first; if that fails nothing is reset (the backup is the point). */
     fun resetSettings() {
-        viewModelScope.launch { settingsRepo.resetToDefaults() }
+        viewModelScope.launch {
+            val saved = runCatching { settingsRepo.backup(auto = true) }.getOrElse {
+                android.util.Log.w("LexBackup", "backup before reset failed: $it")
+                toast("Backup failed, settings not reset")
+                return@launch
+            }
+            settingsRepo.resetToDefaults()
+            _backups.value = settingsRepo.backups()
+            toast(if (saved != null) "Settings reset · backup saved" else "Settings reset")
+        }
+    }
+
+    fun restoreSettings(b: com.openlauncher.app.data.SettingsBackup) {
+        viewModelScope.launch {
+            runCatching { settingsRepo.restore(b) }
+                .onSuccess { toast("Settings restored") }
+                .onFailure { android.util.Log.w("LexBackup", "restore ${b.file.name} failed: $it"); toast("Couldn't read that backup") }
+        }
     }
 
     // ── Navigation ────────────────────────────────────────────────────────────

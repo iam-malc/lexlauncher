@@ -59,10 +59,19 @@ fun SettingsScreen(
     onUpdate: (AppSettings.() -> AppSettings) -> Unit,
     onSetHomeGrid: (String) -> Unit,
     onReset: () -> Unit,
+    backups: List<com.openlauncher.app.data.SettingsBackup> = emptyList(),
+    onBackup: () -> Unit = {},
+    onRestore: (com.openlauncher.app.data.SettingsBackup) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var showResetDialog       by remember { mutableStateOf(false) }
+    // 0 closed, 1 "Reset all settings?", 2 "Are you sure?" (buttons swapped: a double tap lands on Cancel)
+    var resetStep             by remember { mutableIntStateOf(0) }
+    var restorePick           by remember { mutableStateOf<com.openlauncher.app.data.SettingsBackup?>(null) }
+    val backupWhen: (com.openlauncher.app.data.SettingsBackup) -> String = { b ->
+        java.text.SimpleDateFormat(if (settings.use24HourClock) "d MMM HH:mm" else "d MMM h:mm a", java.util.Locale.getDefault())
+            .format(java.util.Date(b.atMs)) + if (b.auto) ", before reset" else ""
+    }
     var showAccentPicker      by remember { mutableStateOf(false) }
     var showBgPicker          by remember { mutableStateOf(false) }
     var showGradientEndPicker by remember { mutableStateOf(false) }
@@ -1087,9 +1096,26 @@ fun SettingsScreen(
 
         // ── Maintenance ──────────────────────────────────────────────────────
         SettingsSection("Maintenance") {
+            SettingsButton(
+                label    = "Back up settings",
+                sublabel = backups.firstOrNull()?.let { "Last: ${backupWhen(it)}" } ?: "No backups yet",
+                icon     = Icons.Default.Save,
+                accent   = accent,
+                onClick  = onBackup
+            )
+            if (backups.isNotEmpty()) {
+                SettingsDivider()
+                SettingsButton(
+                    label    = "Restore settings",
+                    sublabel = "From ${backupWhen(backups.first())}" + if (backups.size > 1) " · ${backups.size} backups" else "",
+                    icon     = Icons.Default.Restore,
+                    accent   = accent,
+                    onClick  = { restorePick = backups.first() }
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Button(
-                onClick  = { showResetDialog = true },
+                onClick  = { resetStep = 1 },
                 shape    = RoundedCornerShape(4.dp),
                 colors   = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A0000)),
                 modifier = Modifier.fillMaxWidth().height(44.dp)
@@ -1118,13 +1144,62 @@ fun SettingsScreen(
     } // end Box
 
     // ── Dialogs ──────────────────────────────────────────────────────────────
-    if (showResetDialog) {
-        ConfirmDialog(
-            title        = "Reset Settings",
-            message      = "Are you sure you want to reset all settings to default? This cannot be undone.",
-            confirmLabel = "Reset",
-            onConfirm    = { onReset(); showResetDialog = false },
-            onDismiss    = { showResetDialog = false }
+    // Reset, mocked up 2026-12-06 ("Settings Reset and Restore"): two prompts, backup first
+    if (resetStep != 0) {
+        val red  = Color(0xFFFF5252)
+        val grey = Color(0xFFAAAAAA)
+        AlertDialog(
+            onDismissRequest = { resetStep = 0 },
+            title = { Text(if (resetStep == 1) "Reset all settings?" else "Are you sure?") },
+            text  = {
+                Text(
+                    if (resetStep == 1) "Home grid, tiles, shortcuts and display settings go back to how they were at install. Your current settings are backed up first, so you can restore them."
+                    else "Settings are backed up, then reset. Restore them any time from Settings › Maintenance.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                if (resetStep == 1) Row {
+                    TextButton(onClick = { resetStep = 0; onBackup() }) { Text("Back up only", color = Color(0xFFE6E6E6)) }
+                    TextButton(onClick = { resetStep = 2 }) { Text("Reset…", color = red) }
+                } else TextButton(onClick = { resetStep = 0 }) { Text("Cancel", color = Color.White) }
+            },
+            dismissButton = {
+                if (resetStep == 1) TextButton(onClick = { resetStep = 0 }) { Text("Cancel", color = grey) }
+                else TextButton(onClick = { resetStep = 0; onReset() }) { Text("Yes, reset", color = red) }
+            },
+            containerColor    = Color(0xFF1A1A1A),
+            titleContentColor = Color.White,
+            textContentColor  = Color(0xFFCCCCCC)
+        )
+    }
+
+    restorePick?.let { picked ->
+        AlertDialog(
+            onDismissRequest = { restorePick = null },
+            title = { Text("Restore settings?") },
+            text  = {
+                Column {
+                    Text("Your settings go back to the backup you pick. What you've changed since then is replaced.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(8.dp))
+                    backups.forEach { b ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { restorePick = b }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = b == picked, onClick = { restorePick = b },
+                                colors = RadioButtonDefaults.colors(selectedColor = accent, unselectedColor = Color(0xFF777777)))
+                            Text(backupWhen(b), color = Color(0xFFCCCCCC), fontSize = 13.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { restorePick = null; onRestore(picked) }) { Text("Restore", color = accent) } },
+            dismissButton = { TextButton(onClick = { restorePick = null }) { Text("Cancel", color = Color(0xFFAAAAAA)) } },
+            containerColor    = Color(0xFF1A1A1A),
+            titleContentColor = Color.White,
+            textContentColor  = Color(0xFFCCCCCC)
         )
     }
 

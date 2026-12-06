@@ -8,6 +8,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -236,4 +237,83 @@ class SettingsRepository(private val context: Context) {
     suspend fun resetToDefaults() {
         context.dataStore.edit { it.clear() }
     }
+
+    // ── Backups (owner, 2026-12-06: kids can press Reset) ──────────────────────
+    // One JSON file per backup in the launcher's own storage; the newest KEEP_BACKUPS stay.
+    private val backupDir get() = java.io.File(context.filesDir, "settings-backups")
+
+    suspend fun backups(): List<SettingsBackup> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        backupDir.listFiles().orEmpty().mapNotNull { f ->
+            BACKUP_NAME.matchEntire(f.name)?.let { SettingsBackup(f, it.groupValues[1].toLong(), it.groupValues[2] == "auto") }
+        }.sortedByDescending { it.atMs }
+    }
+
+    /**
+     * Saves the current settings. An [auto] backup (before a reset) is skipped, returning null,
+     * when the settings are already the defaults: a second reset would otherwise push the
+     * good backup out with a copy of the defaults.
+     */
+    suspend fun backup(auto: Boolean): SettingsBackup? {
+        val prefs = context.dataStore.data.first()
+        if (auto && readSettings(prefs) == AppSettings()) return null
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            backupDir.mkdirs()
+            val now = System.currentTimeMillis()
+            val f = java.io.File(backupDir, "backup-$now-${if (auto) "auto" else "manual"}.json")
+            val tmp = java.io.File(backupDir, "${f.name}.tmp")
+            tmp.writeText(encodePrefs(prefs))
+            if (!tmp.renameTo(f)) throw IOException("rename failed: ${f.name}")
+            backups().drop(KEEP_BACKUPS).forEach { it.file.delete() }
+            SettingsBackup(f, now, auto)
+        }
+    }
+
+    /** Replaces every setting with the backup's. A file that won't parse throws before anything is cleared. */
+    suspend fun restore(b: SettingsBackup) {
+        val pairs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { decodePrefs(b.file.readText()) }
+        context.dataStore.edit { p -> p.clear(); pairs.forEach { p += it } }
+    }
 }
+
+data class SettingsBackup(val file: java.io.File, val atMs: Long, val auto: Boolean)
+
+private const val KEEP_BACKUPS = 3
+private val BACKUP_NAME = Regex("""backup-(\d+)-(auto|manual)\.json""")
+
+/** The DataStore map as JSON: [{"k":name,"t":type,"v":value}]. Gson's tree API: no reflection, longs stay exact. */
+internal fun encodePrefs(p: Preferences): String {
+    val arr = com.google.gson.JsonArray()
+    p.asMap().forEach { (key, v) ->
+        val o = com.google.gson.JsonObject()
+        o.addProperty("k", key.name)
+        when (v) {
+            is Boolean -> { o.addProperty("t", "b"); o.addProperty("v", v) }
+            is Int     -> { o.addProperty("t", "i"); o.addProperty("v", v) }
+            is Long    -> { o.addProperty("t", "l"); o.addProperty("v", v) }
+            is Float   -> { o.addProperty("t", "f"); o.addProperty("v", v) }
+            is Double  -> { o.addProperty("t", "d"); o.addProperty("v", v) }
+            is String  -> { o.addProperty("t", "s"); o.addProperty("v", v) }
+            is Set<*>  -> { o.addProperty("t", "ss"); o.add("v", com.google.gson.JsonArray().apply { v.forEach { add(it as String) } }) }
+            else       -> throw IllegalArgumentException("${key.name}: unsupported ${v::class.java}")
+        }
+        arr.add(o)
+    }
+    return arr.toString()
+}
+
+internal fun decodePrefs(json: String): List<Preferences.Pair<*>> =
+    com.google.gson.JsonParser.parseString(json).asJsonArray.map { e ->
+        val o = e.asJsonObject
+        val k = o["k"].asString
+        val v = o["v"]
+        when (val t = o["t"].asString) {
+            "b"  -> booleanPreferencesKey(k) to v.asBoolean
+            "i"  -> intPreferencesKey(k) to v.asInt
+            "l"  -> longPreferencesKey(k) to v.asLong
+            "f"  -> floatPreferencesKey(k) to v.asFloat
+            "d"  -> doublePreferencesKey(k) to v.asDouble
+            "s"  -> stringPreferencesKey(k) to v.asString
+            "ss" -> stringSetPreferencesKey(k) to v.asJsonArray.map { it.asString }.toSet()
+            else -> throw IllegalArgumentException("$k: unknown type $t")
+        }
+    }

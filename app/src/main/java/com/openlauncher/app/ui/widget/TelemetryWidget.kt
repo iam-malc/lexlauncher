@@ -11,6 +11,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -347,3 +349,36 @@ private fun SpeedCheckPage(location: LocationData?, isMetric: Boolean, contentCo
 
 private fun formatLat(lat: Double) = "%.4f° %s".format(abs(lat), if (lat >= 0) "N" else "S")
 private fun formatLon(lon: Double) = "%.4f° %s".format(abs(lon), if (lon >= 0) "E" else "W")
+
+/**
+ * The heading in the home header, shown while the Compass tile is off the grid (mocked up
+ * 2026-12-06, "Compass and Weather Off the Grid"). Moving: live direction and degrees.
+ * Slow or stopped: the last live direction, dimmed. No live heading yet: nothing.
+ */
+@Composable
+fun HeaderHeading(location: LocationData?, bearing: Float, fg: Color, dim: Color, onTap: () -> Unit, modifier: Modifier = Modifier) {
+    val live = location != null && location.gps && location.speedMps >= com.openlauncher.app.util.LocationCompassManager.MIN_HEADING_SPEED_MPS
+    var last by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+    androidx.compose.runtime.SideEffect { if (live) last = bearing }
+    val shown = if (live) bearing else last
+    val rotation = remember { Animatable(shown ?: 0f) }
+    LaunchedEffect(shown) {
+        if (shown == null) return@LaunchedEffect
+        val delta = ((shown - rotation.value) % 360f + 540f) % 360f - 180f
+        rotation.animateTo(rotation.value + delta, tween(durationMillis = 600, easing = LinearOutSlowInEasing))
+    }
+    if (shown == null) return
+    val c = if (live) fg else dim
+    Row(
+        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClick = onTap).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.Default.Navigation, "Heading", tint = c,
+            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = rotation.value }
+        )
+        Text(POINTS[compassPoint(shown)], color = c, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 2.sp, maxLines = 1)
+        if (live) Text("%03d°".format(Math.round(shown) % 360), color = dim, fontSize = 12.sp, maxLines = 1)
+    }
+}
