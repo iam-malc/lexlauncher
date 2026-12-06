@@ -9,7 +9,7 @@ class TripMeterTest {
         val t = TripMeter.Trip().add(36.0, 10.0).add(0.0, 5.0).add(72.0, 10.0)
         assertEquals(300.0, t.meters, 1e-9)        // 10 m/s × 10 s + 20 m/s × 10 s
         assertEquals(20.0, t.movingS, 1e-9)
-        assertEquals(5.0, t.stoppedS, 1e-9)
+        assertEquals(5.0, t.idlingS, 1e-9)            // standing defaults to idling
         assertEquals(54.0, t.avgKmh, 1e-9)          // 300 m in 20 s moving
     }
 
@@ -40,5 +40,41 @@ class TripMeterTest {
         assertEquals(TripMeter.Sprint.State.READY, s.state)
         assertNull(s.onSpeed(30.0, 6_000))          // a new run starts from here
         assertEquals(TripMeter.Sprint.State.RUNNING, s.state)
+    }
+
+    // CAR-8: overnight warm-up not counted; lights = idling; door opened = parked;
+    // restart after a short car-off = parked until moving
+    @Test fun standingSplitsIdlingAndParked() {
+        val st = Standing()
+        var t = TripMeter.Trip()
+        fun step(kmh: Double, dt: Double) {
+            val m = if (kmh > 0) { st.moved(); Standing.Mode.IDLE } else st.stand(dt)
+            t = t.add(kmh, dt, m)
+        }
+        st.newJourney()
+        step(0.0, 120.0)                       // warm-up after the overnight break
+        assertEquals(0.0, t.idlingS + t.parkedS, 1e-9)
+        step(36.0, 60.0)
+        step(0.0, 90.0)                        // traffic light
+        assertEquals(90.0, t.idlingS, 1e-9)
+        step(36.0, 60.0)
+        step(0.0, 30.0)                        // pull over…
+        val moved = st.doorOpened()            // …and someone gets out
+        t = t.idleToParked(moved)
+        step(0.0, 45.0)
+        assertEquals(30.0, moved, 1e-9)
+        assertEquals(90.0, t.idlingS, 1e-9)
+        assertEquals(75.0, t.parkedS, 1e-9)
+        assertEquals(-1.0, st.doorOpened(), 1e-9)   // already parked: nothing more to move
+        step(36.0, 60.0)
+        t = t.add(0.0, 600.0, Standing.Mode.PARKED); st.carWasOff()   // shops, car off 10 min
+        step(0.0, 40.0)                        // restart, idle before pulling out
+        assertEquals(715.0, t.parkedS, 1e-9)
+        assertEquals(90.0, t.idlingS, 1e-9)
+        assertEquals(180.0, t.movingS, 1e-9)
+        assertEquals(-1.0, st.doorOpened(), 1e-9)
+        step(36.0, 1.0)
+        step(0.0, 10.0)
+        assertEquals(100.0, t.idlingS, 1e-9)   // after moving, standing is idling again
     }
 }

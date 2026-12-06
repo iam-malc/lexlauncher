@@ -756,21 +756,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     // counting). Opening the radio app is what switches the car's source, so: radio from
     // when it comes to the front until a player app does, or another session starts playing.
     // ponytail: front-app heuristic (needs the Back Button accessibility service on); a
-    // source switch that opens no app is missed. Starts false after a launcher restart.
-    private val radioSource = MutableStateFlow(false)
+    // source switch that opens no app is missed. Saved, because TopWay kills the launcher at
+    // every ignition off and the car comes back on the same source.
+    private val sourcePrefs get() = getApplication<Application>().getSharedPreferences("topway_radio", Context.MODE_PRIVATE)
+    private val radioSource = MutableStateFlow(sourcePrefs.getBoolean("radio_source", false))
     private fun setRadioSource(on: Boolean, why: String) {
         if (radioSource.value == on) return
         radioSource.value = on
+        sourcePrefs.edit().putBoolean("radio_source", on).apply()
         android.util.Log.i("LexRadio", "source: ${if (on) "radio" else "player"} ($why)")
     }
     private val RADIO_ON = HardwareRadioState(band = "RADIO", freq = "—", stationName = "On", canSeek = false)
 
     // MCU backend wins when present; then the TopWay listener; otherwise mirror the
-    // radio app's session. The TopWay station steps aside while another player is
-    // playing, unless the radio is the source; with no station known, a plain "radio on".
+    // radio app's session. The TopWay station shows only while the radio is the source: its
+    // station is always loaded in the background, so "unless something else is playing"
+    // took the tile the moment a song was paused (owner, 2026-12-06). With no station known,
+    // a plain "radio on".
     val hardwareRadio: StateFlow<HardwareRadioState?> =
         combine(_mcuRadio, _twRadio, nowPlaying, settings, radioSource) { mcu, tw, np, _, radio ->
-            mcu ?: tw?.takeUnless { np?.isPlaying == true && !radio }
+            mcu ?: tw?.takeIf { radio }
                 ?: (if (radio) RADIO_ON else null)
                 ?: np?.let { parseSessionRadio(it) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

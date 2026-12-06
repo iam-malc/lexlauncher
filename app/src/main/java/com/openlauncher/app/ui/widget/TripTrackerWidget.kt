@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openlauncher.app.ui.components.ShrinkToFit
 import com.openlauncher.app.util.TripMeter
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -27,7 +28,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Trip tile: swipe between This journey (starts again after the car has been off for 2 h),
+ * Trip tile: swipe between This journey (starts again after the car has been off for 2 h;
+ * driving / idling / parked, CAR-8),
  * Total (adds up until reset) and a 0–100 timer. All from the car's speed via util/TripMeter,
  * which runs in the background, so nothing here needs starting.
  */
@@ -73,7 +75,7 @@ fun TripTrackerWidget(
             modifier = Modifier.fillMaxWidth().weight(1f)
         ) { page ->
             when (page) {
-                0 -> TripPage("THIS JOURNEY", journey, "SINCE ${since(journey.since, today = true)} · NEW AFTER 2 H OFF", isMetric, c)
+                0 -> TripPage("THIS JOURNEY", journey, "SINCE ${since(journey.since, today = true)}", isMetric, c)
                 1 -> TripPage("TOTAL", total, "SINCE ${since(total.since, today = false)}", isMetric, c)
                 else -> SprintPage(speed, sprint, lastSprint, bestSprint, isMetric, c)
             }
@@ -121,23 +123,36 @@ private data class LcdColors(val fg: Color, val ghost: Color, val label: Color, 
 private fun TripPage(title: String, t: TripMeter.Trip, note: String, isMetric: Boolean, c: LcdColors) {
     val dist = if (isMetric) t.meters / 1000 else t.meters / 1609.34
     val avg = if (isMetric) t.avgKmh else t.avgKmh / 1.60934
+    val distText = if (dist >= 1000) "%.0f".format(dist) else "%05.1f".format(dist)
+    val stats = listOf(
+        "DRIVING" to dur(t.movingS), "AVG SPEED" to "%.0f %s".format(avg, if (isMetric) "KM/H" else "MPH"),
+        "IDLING" to dur(t.idlingS), "PARKED" to dur(t.parkedS)
+    )
+    // What this page needs at text scale 1, in sp (monospace ≈ 0.6 em per character): the
+    // distance column and the 2×2 stats each get half the width, 8 between them.
+    val leftW = maxOf(distText.length * 0.6f * 24 + 2 * 0.6f * 9 + 2, title.length * 0.6f * 6.5f, note.length * 0.6f * 5.5f)
+    val statW = maxOf(stats.maxOf { it.second.length } * 0.6f * 10, 9 * 0.6f * 5.5f)
     LcdPanel(c) {
-        Column(Modifier.weight(0.5f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-            Label(title, c)
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Digits(if (dist >= 1000) "%.0f".format(dist) else "%05.1f".format(dist), "888.8", 24.sp, c)
-                UnitLabel(if (isMetric) "KM" else "MI", c)
+        ShrinkToFit(needW = 2 * maxOf(leftW, 2 * statW + 6) + 8, needH = 50f) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(0.5f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                    Label(title, c)
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Digits(distText, "888.8", 24.sp, c)
+                        UnitLabel(if (isMetric) "KM" else "MI", c)
+                    }
+                    Label(note, c, size = 5.5.sp)
+                }
+                Column(Modifier.weight(0.5f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
+                    stats.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            pair.forEach { (label, value) ->
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Stat(label, value, c) }
+                            }
+                        }
+                    }
+                }
             }
-            Label(note, c, size = 5.5.sp)
-        }
-        Column(
-            Modifier.weight(0.5f).fillMaxHeight(),
-            verticalArrangement = Arrangement.SpaceEvenly,
-            horizontalAlignment = Alignment.End
-        ) {
-            Stat("DRIVING", hms(t.movingS), c)
-            Stat("STOPPED", hms(t.stoppedS), c)
-            Stat("AVG SPEED", "%.0f %s".format(avg, if (isMetric) "KM/H" else "MPH"), c)
         }
     }
 }
@@ -220,9 +235,14 @@ private fun Stat(label: String, value: String, c: LcdColors) {
     }
 }
 
-private fun hms(seconds: Double): String {
+/** "40 S", "38 MIN", "1 H 05": short enough for two columns on a small tile. */
+internal fun dur(seconds: Double): String {
     val s = seconds.toLong()
-    return "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
+    return when {
+        s < 60 -> "$s S"
+        s < 3600 -> "${s / 60} MIN"
+        else -> "%d H %02d".format(s / 3600, (s % 3600) / 60)
+    }
 }
 
 /** "07:42" for a time today (journey), "4 DEC" otherwise; "—" before the first car data. */
