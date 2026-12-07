@@ -1030,8 +1030,8 @@ fun SettingsScreen(
                 label    = "System logs (via Termux)",
                 sublabel = termuxErr ?: when {
                     !settings.systemLogs -> "Off · turn on when a test asks for it"
-                    !stickOk             -> "On · plug in the stick to record"
-                    sysRec               -> "On · Termux records every app's log to the stick"
+                    !stickOk && !storageOk -> "On · needs storage permission or the stick"
+                    sysRec               -> "On · Termux records every app's log to the stick, or the unit's Download"
                     else                 -> "On · not recording yet. If this stays, run termux-link-setup.sh in Termux once"
                 },
                 icon     = Icons.Default.Terminal
@@ -1055,7 +1055,7 @@ fun SettingsScreen(
             SettingsButton(
                 label    = if (stickOk) "Save to stick" else "Save logs",
                 sublabel = when {
-                    saving                  -> if (settings.systemLogs && stickOk) "Saving… (Termux too, up to a minute)" else "Saving…"
+                    saving                  -> if (settings.systemLogs) "Saving… (Termux too, up to a minute)" else "Saving…"
                     save == com.openlauncher.app.util.Diagnostics.SaveState.SAVED ||
                         save == com.openlauncher.app.util.Diagnostics.SaveState.FAILED -> diag.saveMessage
                     stickOk                 -> if (settings.systemLogs) "Launcher + system logs · same as the top-bar button"

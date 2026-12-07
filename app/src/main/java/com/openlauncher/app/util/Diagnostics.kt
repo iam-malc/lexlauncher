@@ -183,12 +183,12 @@ object Diagnostics {
             val r = runCatching {
                 root = checkNotNull(saveTarget()) { "No stick, and no storage permission for Download" }
                 val stamp = saveLogs(context, root!!)
-                // ponytail: system logs need collect.sh, which lives on the stick; unit saves skip them
-                if (systemLogs && root != UNIT_DIR) {
-                    val d = checkNotNull(writableStick()) { "Stick not connected" }.path
+                // collect.sh sits next to headunit-collect: on the stick, or in Download for unit saves
+                if (systemLogs && File(root!!, "collect.sh").exists()) {
+                    val d = root!!.path
                     val done = File("$d/headunit-collect/.termux-done-$stamp")
                     val log = "$d/headunit-collect/$stamp/termux.txt"
-                    termux(context, "sh $d/collect.sh > $log 2>&1; touch ${done.path}; sh $d/log-start.sh >> $log 2>&1").getOrThrow()
+                    termux(context, "STAMP=$stamp sh $d/collect.sh > $log 2>&1; touch ${done.path}; sh $d/log-start.sh >> $log 2>&1").getOrThrow()
                     // collect.sh takes ~20 s (10 s of sensor samples)
                     withTimeoutOrNull(180_000) { while (!done.exists()) delay(1_000) }
                         ?: error("Termux didn't finish. Run termux-link-setup.sh in Termux once")
@@ -229,13 +229,25 @@ object Diagnostics {
 
     /** Starts (log-start.sh, does nothing if already recording) or stops Termux's recorder. */
     fun setSystemLogs(context: Context, on: Boolean): Result<Unit> {
-        val d = writableStick()?.path ?: return Result.failure(IllegalStateException("Stick not connected"))
+        val d = saveTarget()?.path ?: return Result.failure(IllegalStateException("No stick and no storage permission"))
         return termux(context, "sh $d/log-start.sh${if (on) "" else " stop"}")
     }
 
     /** log-start.sh keeps its loop's pid here while it records (collect.sh and stop remove it). */
     fun systemLogsRecording(): Boolean =
-        runCatching { File(writableStick(), "headunit-collect/stream/logcat.pid").exists() }.getOrDefault(false)
+        runCatching { File(saveTarget(), "headunit-collect/stream/logcat.pid").exists() }.getOrDefault(false)
+
+    /** Starts Termux's sshd if it isn't running. Quiet unless the user allowed us to run Termux commands. */
+    @Volatile private var sshWarned = false
+    fun ensureSsh(context: Context) {
+        val allowed = androidx.core.content.ContextCompat.checkSelfPermission(context, TERMUX_PERMISSION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!allowed) return
+        termux(context, "pgrep -x sshd >/dev/null || sshd").onFailure {
+            if (!sshWarned) android.util.Log.w("LexDiag", "ssh check failed: $it")
+            sshWarned = true
+        }
+    }
 
     private fun writeOrError(f: File, content: () -> String) {
         runCatching { f.writeText(content() + "\n") }.onFailure { e -> runCatching { f.writeText("failed: $e\n") } }
