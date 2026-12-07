@@ -100,12 +100,19 @@ object Diagnostics {
     fun writableStick(): File? = runCatching { STICKS.firstOrNull { it.isDirectory && it.canWrite() } }.getOrNull()
     fun stickWritable(): Boolean = writableStick() != null
 
-    /** Copies the logs and a system snapshot to the stick. Returns the folder's stamp. */
-    fun saveToStick(context: Context): String {
+    /** No stick: saves go to the unit's Download folder, where Termux can pull them over Wi-Fi. */
+    @Suppress("DEPRECATION")
+    val UNIT_DIR = File(android.os.Environment.getExternalStorageDirectory(), "Download")
+    private const val KEEP_UNIT_SAVES = 3
+
+    /** Where a save goes now: the stick if one is writable, else the unit; null if neither. */
+    fun saveTarget(): File? = writableStick() ?: UNIT_DIR.takeIf { runCatching { it.canWrite() }.getOrDefault(false) }
+
+    /** Copies the logs, settings backups and a system snapshot to [saveTarget]. Returns the folder's stamp. */
+    fun saveLogs(context: Context, root: File): String {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val stick = checkNotNull(writableStick()) { "Stick not connected" }
-        val out = File(stick, "headunit-collect/$stamp")
-        check(out.mkdirs()) { "Stick not connected" }
+        val out = File(root, "headunit-collect/$stamp")
+        check(out.mkdirs()) { if (root == UNIT_DIR) "Can't write to Download" else "Stick not connected" }
 
         val commands = listOf(
             "activities"           to "dumpsys activity activities",
@@ -136,6 +143,8 @@ object Diagnostics {
         }
         val logs = logsDir(context)
         if (logs.exists()) runCatching { logs.copyRecursively(File(out, "logs"), overwrite = true) }
+        val backups = File(context.filesDir, "settings-backups")
+        if (backups.exists()) runCatching { backups.copyRecursively(File(out, "settings-backups"), overwrite = true) }
 
         // Written last and not caught: if the stick went away, the caller reports the failure
         File(out, "summary.txt").writeText(
@@ -143,6 +152,11 @@ object Diagnostics {
                 "app: ${com.openlauncher.app.BuildConfig.VERSION_NAME} (${com.openlauncher.app.BuildConfig.VERSION_CODE})\n" +
                 "build: ${android.os.Build.DISPLAY}\n"
         )
+        // the unit has room, but 10 × 10 MB of logs per save adds up: keep the newest few
+        if (root == UNIT_DIR) runCatching {
+            File(root, "headunit-collect").listFiles { f -> f.isDirectory && f.name[0].isDigit() }.orEmpty()
+                .sortedByDescending { it.name }.drop(KEEP_UNIT_SAVES).forEach { it.deleteRecursively() }
+        }
         return stamp
     }
 
@@ -152,6 +166,8 @@ object Diagnostics {
     val saveState = MutableStateFlow(SaveState.IDLE)
     /** Where the last save went, or why it failed (shown on tap). */
     @Volatile var saveMessage = ""
+    /** The last save went to the stick (top bar says SAFE TO REMOVE) rather than the unit (SAVED). */
+    @Volatile var savedToStick = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
@@ -163,9 +179,12 @@ object Diagnostics {
         if (saveState.value == SaveState.SAVING) return
         saveState.value = SaveState.SAVING
         scope.launch {
+            var root: File? = null
             val r = runCatching {
-                val stamp = saveToStick(context)
-                if (systemLogs) {
+                root = checkNotNull(saveTarget()) { "No stick, and no storage permission for Download" }
+                val stamp = saveLogs(context, root!!)
+                // ponytail: system logs need collect.sh, which lives on the stick; unit saves skip them
+                if (systemLogs && root != UNIT_DIR) {
                     val d = checkNotNull(writableStick()) { "Stick not connected" }.path
                     val done = File("$d/headunit-collect/.termux-done-$stamp")
                     val log = "$d/headunit-collect/$stamp/termux.txt"
@@ -177,9 +196,10 @@ object Diagnostics {
                 }
                 stamp
             }
+            savedToStick = root != null && root != UNIT_DIR
             saveMessage = r.fold(
-                { "Saved to stick: headunit-collect/$it" },
-                { if (stickWritable()) "Save failed: ${it.message}" else "Stick not connected" }
+                { if (savedToStick) "Saved to stick: headunit-collect/$it" else "Saved to unit: Download/headunit-collect/$it" },
+                { "Save failed: ${it.message}" }
             )
             android.util.Log.i("LexDiag", saveMessage)
             saveState.value = if (r.isSuccess) SaveState.SAVED else SaveState.FAILED

@@ -239,13 +239,22 @@ class SettingsRepository(private val context: Context) {
     }
 
     // ── Backups (owner, 2026-12-06: kids can press Reset) ──────────────────────
-    // One JSON file per backup in the launcher's own storage; the newest KEEP_BACKUPS stay.
+    // One JSON file per backup in the launcher's own storage, plus a copy in Download/lexlauncher-backups
+    // (needs the storage permission) so Termux can pull it over Wi-Fi and it survives an uninstall.
+    // The newest KEEP_BACKUPS stay in each.
     private val backupDir get() = java.io.File(context.filesDir, "settings-backups")
+    @Suppress("DEPRECATION")
+    private val sharedBackupDir get() =
+        java.io.File(android.os.Environment.getExternalStorageDirectory(), "Download/lexlauncher-backups")
 
+    /** Both folders, one entry per file name (the launcher's own copy first). */
     suspend fun backups(): List<SettingsBackup> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        backupDir.listFiles().orEmpty().mapNotNull { f ->
-            BACKUP_NAME.matchEntire(f.name)?.let { SettingsBackup(f, it.groupValues[1].toLong(), it.groupValues[2] == "auto") }
-        }.sortedByDescending { it.atMs }
+        listOf(backupDir, sharedBackupDir)
+            .flatMap { d -> runCatching { d.listFiles().orEmpty().toList() }.getOrDefault(emptyList()) }
+            .distinctBy { it.name }
+            .mapNotNull { f ->
+                BACKUP_NAME.matchEntire(f.name)?.let { SettingsBackup(f, it.groupValues[1].toLong(), it.groupValues[2] == "auto") }
+            }.sortedByDescending { it.atMs }
     }
 
     /**
@@ -263,7 +272,13 @@ class SettingsRepository(private val context: Context) {
             val tmp = java.io.File(backupDir, "${f.name}.tmp")
             tmp.writeText(encodePrefs(prefs))
             if (!tmp.renameTo(f)) throw IOException("rename failed: ${f.name}")
-            backups().drop(KEEP_BACKUPS).forEach { it.file.delete() }
+            // ponytail: best effort; without the storage permission the backup stays on the unit only
+            runCatching { f.copyTo(java.io.File(sharedBackupDir.apply { mkdirs() }, f.name), overwrite = true) }
+                .onFailure { android.util.Log.w("LexBackup", "no shared copy: $it") }
+            backups().drop(KEEP_BACKUPS).forEach { old ->
+                java.io.File(backupDir, old.file.name).delete()
+                runCatching { java.io.File(sharedBackupDir, old.file.name).delete() }
+            }
             SettingsBackup(f, now, auto)
         }
     }

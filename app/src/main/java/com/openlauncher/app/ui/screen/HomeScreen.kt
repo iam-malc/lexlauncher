@@ -256,7 +256,7 @@ fun HomeScreen(
             AnimatedVisibility(visible = isData, enter = fadeIn(), exit = fadeOut()) {
                 Icon(Icons.Default.SignalCellularAlt, "Data", tint = statusIconColor, modifier = Modifier.size(16.dp))
             }
-            SaveLogsButton(settings.systemLogs, isDayMode, accent, controlIconColor)
+            SaveLogsButton(settings.systemLogs, settings.recordLogs, isDayMode, accent, controlIconColor)
             if (isLandscape) {
                 Spacer(Modifier.width(8.dp))
                 if (editMode) {
@@ -1111,26 +1111,29 @@ private fun WidgetLibraryCard(
  * tick, SAVE FAILED in red (tap shows why); back to the tray icon 10 s later.
  */
 @Composable
-private fun SaveLogsButton(systemLogs: Boolean, isDayMode: Boolean, accent: Color, iconColor: Color) {
+private fun SaveLogsButton(systemLogs: Boolean, recordLogs: Boolean, isDayMode: Boolean, accent: Color, iconColor: Color) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val diag = com.openlauncher.app.util.Diagnostics
     val state by diag.saveState.collectAsState()
     // ponytail: polled every 3 s; a USB mount broadcast if it ever needs to be instant
-    var stickIn by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    // Shown with a stick in, or while Record logs is on (then it saves to the unit for a Wi-Fi pull)
+    var canSave by remember { mutableStateOf(false) }
+    LaunchedEffect(recordLogs) {
         while (true) {
-            stickIn = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { diag.stickWritable() }
+            canSave = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                diag.stickWritable() || (recordLogs && diag.saveTarget() != null)
+            }
             kotlinx.coroutines.delay(3_000)
         }
     }
-    if (!stickIn && state == com.openlauncher.app.util.Diagnostics.SaveState.IDLE) return
+    if (!canSave && state == com.openlauncher.app.util.Diagnostics.SaveState.IDLE) return
 
     val strong = if (isDayMode) Color(0xFF111111) else Color(0xFFECECEC)
     val muted  = if (isDayMode) Color(0xFF555555) else Color(0xFF8A8A8A)
     val red    = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
     val (label, tint) = when (state) {
         com.openlauncher.app.util.Diagnostics.SaveState.SAVING -> "SAVING…" to muted
-        com.openlauncher.app.util.Diagnostics.SaveState.SAVED  -> "SAFE TO REMOVE" to strong
+        com.openlauncher.app.util.Diagnostics.SaveState.SAVED  -> (if (diag.savedToStick) "SAFE TO REMOVE" else "SAVED") to strong
         com.openlauncher.app.util.Diagnostics.SaveState.FAILED -> "SAVE FAILED" to red
         else -> "" to iconColor
     }
@@ -1158,7 +1161,7 @@ private fun SaveLogsButton(systemLogs: Boolean, isDayMode: Boolean, accent: Colo
             }
             Icon(
                 if (state == com.openlauncher.app.util.Diagnostics.SaveState.SAVED) Icons.Default.Check else Icons.Default.SaveAlt,
-                contentDescription = "Save logs to stick",
+                contentDescription = "Save logs",
                 tint = tint,
                 modifier = Modifier.size(15.dp)
             )

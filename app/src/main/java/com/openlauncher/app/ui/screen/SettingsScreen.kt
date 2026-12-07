@@ -950,7 +950,6 @@ fun SettingsScreen(
             // log growth); a FileObserver / USB mount broadcast if it ever needs to be instant
             var keptAlive  by remember { mutableStateOf(false) }
             var keepError  by remember { mutableStateOf<String?>(null) }
-            var stickSeen  by remember { mutableStateOf(false) }
             var stickOk    by remember { mutableStateOf(false) }
             var logBytes   by remember { mutableLongStateOf(0L) }
             val save       by diag.saveState.collectAsState()
@@ -962,7 +961,6 @@ fun SettingsScreen(
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         storageOk = hasStorage()
                         keptAlive = diag.isKeptAlive(pkg)
-                        stickSeen = diag.stickDir() != null
                         stickOk   = diag.stickWritable()
                         logBytes  = diag.logsBytes(context)
                         sysRec    = diag.systemLogsRecording()
@@ -1055,26 +1053,25 @@ fun SettingsScreen(
 
             val saving = save == com.openlauncher.app.util.Diagnostics.SaveState.SAVING
             SettingsButton(
-                label    = "Save to stick",
+                label    = if (stickOk) "Save to stick" else "Save logs",
                 sublabel = when {
-                    saving                  -> if (settings.systemLogs) "Saving… (Termux too, up to a minute)" else "Saving…"
+                    saving                  -> if (settings.systemLogs && stickOk) "Saving… (Termux too, up to a minute)" else "Saving…"
                     save == com.openlauncher.app.util.Diagnostics.SaveState.SAVED ||
                         save == com.openlauncher.app.util.Diagnostics.SaveState.FAILED -> diag.saveMessage
                     stickOk                 -> if (settings.systemLogs) "Launcher + system logs · same as the top-bar button"
                                                else "Launcher logs · same as the top-bar button"
-                    stickSeen && !storageOk -> "Needs storage permission"
-                    else                    -> "Stick not connected"
+                    !storageOk              -> "Needs storage permission"
+                    else                    -> "No stick · saves to the unit's Download folder for a Wi-Fi pull"
                 },
                 icon     = Icons.Default.Usb,
                 accent   = accent,
                 onClick  = {
                     if (saving) return@SettingsButton
-                    if (stickSeen && !storageOk) {
-                        afterGrant = null
+                    if (!storageOk) {
+                        afterGrant = { diag.save(context, settings.systemLogs) }
                         storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         return@SettingsButton
                     }
-                    if (!stickOk) return@SettingsButton   // disabled: "Stick not connected"
                     diag.save(context, settings.systemLogs)
                 }
             )

@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -642,7 +643,9 @@ private fun StandardMinimalPlayer(
             val currentProgressTrack = currentTextColor.copy(alpha = 0.15f)
             val currentIconColor = currentTextColor.copy(alpha = 0.75f)
             val currentPlayBgColor = if (useDarkTheme) accent.copy(alpha = 0.9f) else if (isDayMode) Color(0xFF111111) else accent.copy(alpha = 0.9f)
-            val currentPlayIconColor = if (useDarkTheme) Color.Black else Color.White
+            // Contrast with the circle, not the theme: day mode turns a white accent into #111111, and
+            // the old "dark theme → black icon" drew black on black over album art (lexus.46 photo).
+            val currentPlayIconColor = if (currentPlayBgColor.luminance() > 0.5f) Color.Black else Color.White
 
             if (hasAlbumArt) {
                 // Prefer the full-resolution art URI when the source app provides
