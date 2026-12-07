@@ -117,4 +117,28 @@ class TripMeterTest {
         assertEquals(1.000, c.ratio, 0.001)                 // and follow a change (new tyres)
         assertEquals(1.1, TripMeter.SpeedCheck(1000, 2000.0).ratio, 1e-9)   // nonsense is capped
     }
+
+    // Warm-up from the idle, as on 2026-12-04 11:13 (cold) and 12:10 (warm restart)
+    @Test fun warmUpFollowsTheIdleAndNeverGoesBack() {
+        val w = WarmUp()
+        var t = 0L
+        fun idle(rpm: Int, secs: Int, kmh: Double = 0.0) = repeat(secs) { w.onRpm(rpm, kmh, t); t += 1_000 }
+        idle(1020, 90)                              // cold start: ~1,000 for a minute and a half
+        assertEquals(0.0, w.warmth, 1e-9)
+        idle(820, 30)                               // coming down
+        assertEquals(0.6, w.warmth, 0.01)
+        idle(640, 30)                               // warm
+        assertEquals(1.0, w.warmth, 1e-9)
+        idle(840, 60)                               // aircon raises the idle: stays warm
+        assertEquals(1.0, w.warmth, 1e-9)
+        t += 30 * 60_000L; idle(1380, 3); idle(700, 20)   // back after 30 min: still warm
+        assertEquals(1.0, w.warmth, 1e-9)
+        t += 90 * 60_000L; idle(1380, 3)            // off 1½ h: starts cold, a flare doesn't count
+        assertEquals(0.0, w.warmth, 0.01)
+        idle(690, 10)                               // …but a warm idle says so within seconds
+        assertEquals(1.0, w.warmth, 1e-9)
+        t += 120 * 60_000L; idle(1020, 5)           // cold again, then drive off without idling
+        idle(2200, 15 * 60, kmh = 60.0)             // 15 min on the road counts as warm
+        assertEquals(1.0, w.warmth, 1e-9)
+    }
 }

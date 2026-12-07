@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextMeasurer
@@ -64,6 +65,7 @@ fun SpeedometerWidget(
     val speedAnim by animateFloatAsState(speed ?: 0f, tween(900, easing = LinearEasing), label = "speed")
     val rpmAnim by animateFloatAsState((gauges.rpm ?: 0).toFloat(), tween(900, easing = LinearEasing), label = "rpm")
     val journey by TripMeter.journey.collectAsState()
+    val warmth by TripMeter.warmth.collectAsState()
 
     val fg = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
     val c = Cols(
@@ -75,6 +77,9 @@ fun SpeedometerWidget(
         accent = accent,
         red = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
     )
+    // Engine warm-up (TripMeter.WarmUp): the revs are blue while cold, fading to normal (owner, 2026-12-07)
+    val blue = if (isDayMode) Color(0xFF1F6FEB) else Color(0xFF58A6FF)
+    val revCol = lerp(blue, accent, warmth.toFloat())
     val speedText = speed?.let { "%.0f".format(it) } ?: "—"
 
     if (digitalOnly) {
@@ -89,7 +94,7 @@ fun SpeedometerWidget(
     val v = Vals(
         speed = speedAnim, vmax = vmax, rpm = if (gauges.rpm != null) rpmAnim else 0f, speedText = speedText, unit = unit,
         rpmText = gauges.rpm?.let { "%,d".format(it) } ?: "—",
-        rpmColor = if ((gauges.rpm ?: 0) >= REDLINE) c.red else c.fg,
+        rpmColor = if ((gauges.rpm ?: 0) >= REDLINE) c.red else lerp(blue, fg, warmth.toFloat()), revCol = revCol,
         avg = "%.0f".format(journey.avgKmh * toUnit), avgUnit = if (isMetric) "KM/H" else "MPH",
         drive = dur(journey.movingS)
     )
@@ -109,7 +114,8 @@ private data class Cols(val fg: Color, val sub: Color, val track: Color, val tic
 
 private data class Vals(
     val speed: Float, val vmax: Float, val rpm: Float, val speedText: String, val unit: String,
-    val rpmText: String, val rpmColor: Color, val avg: String, val avgUnit: String, val drive: String
+    val rpmText: String, val rpmColor: Color, val avg: String, val avgUnit: String, val drive: String,
+    val revCol: Color
 )
 
 /** Mockup coordinates (px on the 1280×720 canvas) → this tile, centred. */
@@ -126,8 +132,8 @@ private class M(val ox: Float, val oy: Float, val u: Float) {
 }
 
 private fun DrawScope.two(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: TextStyle) {
-    dial(m, 157f, 186f, 116f, 12f, RPM_MAX, v.rpm, REDLINE, 16, c, tm, base) { "%.0f".format(it / 1000) }
-    dial(m, 471f, 186f, 116f, 12f, v.vmax, v.speed, null, 18, c, tm, base) { "%.0f".format(it) }
+    dial(m, 157f, 186f, 116f, 12f, RPM_MAX, v.rpm, REDLINE, 16, c, tm, base, v.revCol) { "%.0f".format(it / 1000) }
+    dial(m, 471f, 186f, 116f, 12f, v.vmax, v.speed, null, 18, c, tm, base, c.accent) { "%.0f".format(it) }
     text(m, tm, base, v.rpmText, 157f, 175f, 34f, v.rpmColor, center = true)
     text(m, tm, base, "RPM", 157f, 205f, 12f, c.sub, center = true, ls = 3f)
     text(m, tm, base, v.speedText, 471f, 175f, 50f, c.fg, center = true, ls = -1f)
@@ -140,25 +146,25 @@ private fun DrawScope.two(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: TextSt
 }
 
 private fun DrawScope.wide(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: TextStyle) {
-    dial(m, 520f, 104f, 72f, 10f, v.vmax, v.speed, null, 18, c, tm, base, null)
+    dial(m, 520f, 104f, 72f, 10f, v.vmax, v.speed, null, 18, c, tm, base, c.accent, null)
     text(m, tm, base, v.speedText, 520f, 97f, 34f, c.fg, center = true, ls = -1f)
     text(m, tm, base, v.unit, 520f, 124f, 10f, c.sub, center = true, ls = 2f)
     pair(m, tm, base, "AVG", 10f, c.sub, "${v.avg} ${v.avgUnit}", 14f, c.fg, 520f, 165f, 0, lsA = 2f)
     text(m, tm, base, "RPM", 18f, 68f, 12f, c.sub, baseline = true, ls = 3f)
     text(m, tm, base, v.rpmText, 420f, 68f, 20f, v.rpmColor, baseline = true, align = 1)
-    bar(m, 18f, 82f, 402f, 22f, 3f, v.rpm, c)
+    bar(m, 18f, 82f, 402f, 22f, 3f, v.rpm, c, v.revCol)
     barLabels(m, 18f, 402f, 118f, c, tm, base)
     pair(m, tm, base, "DRIVE", 10f, c.sub, v.drive, 14f, c.fg, 219f, 165f, 0, lsA = 2f)
 }
 
 private fun DrawScope.tall(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: TextStyle) {
-    dial(m, 155f, 150f, 108f, 12f, v.vmax, v.speed, null, 18, c, tm, base) { "%.0f".format(it) }
+    dial(m, 155f, 150f, 108f, 12f, v.vmax, v.speed, null, 18, c, tm, base, c.accent) { "%.0f".format(it) }
     text(m, tm, base, v.speedText, 155f, 141f, 46f, c.fg, center = true, ls = -1f)
     text(m, tm, base, v.unit, 155f, 174f, 11f, c.sub, center = true, ls = 2f)
     pair(m, tm, base, "AVG", 10f, c.sub, "${v.avg} ${v.avgUnit}", 14f, c.fg, 155f, 224f, 0, lsA = 2f)
     text(m, tm, base, "RPM", 18f, 258f, 12f, c.sub, baseline = true, ls = 3f)
     text(m, tm, base, v.rpmText, 292f, 258f, 20f, v.rpmColor, baseline = true, align = 1)
-    bar(m, 18f, 272f, 274f, 22f, 2f, v.rpm, c)
+    bar(m, 18f, 272f, 274f, 22f, 2f, v.rpm, c, v.revCol)
     barLabels(m, 18f, 274f, 308f, c, tm, base)
     pair(m, tm, base, "DRIVE", 10f, c.sub, v.drive, 16f, c.fg, 155f, 348f, 0, lsA = 2f)
 }
@@ -171,13 +177,13 @@ private fun DrawScope.small(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: Text
     if (fill > 0.5f) drawRect(c.accent, Offset(m.x(18f), m.y(86f)), Size(m.d(fill), m.d(10f)))
     text(m, tm, base, "RPM", 18f, 122f, 11f, c.sub, baseline = true, ls = 3f)
     text(m, tm, base, v.rpmText, 292f, 122f, 16f, v.rpmColor, baseline = true, align = 1)
-    bar(m, 18f, 136f, 274f, 16f, 2f, v.rpm, c)
+    bar(m, 18f, 136f, 274f, 16f, 2f, v.rpm, c, v.revCol)
 }
 
 /** A 240° dial like the old arc: track, red band from [red], fill to [value], ticks, labels. */
 private fun DrawScope.dial(
     m: M, cx: Float, cy: Float, r: Float, sw: Float, max: Float, value: Float, red: Float?, steps: Int,
-    c: Cols, tm: TextMeasurer, base: TextStyle, label: ((Float) -> String)?
+    c: Cols, tm: TextMeasurer, base: TextStyle, fill: Color, label: ((Float) -> String)?
 ) {
     val start = 150f; val sweep = 240f
     fun ang(x: Float) = start + sweep * (x.coerceIn(0f, max) / max)
@@ -187,7 +193,7 @@ private fun DrawScope.dial(
     arc(c.track, start, start + sweep)
     if (red != null) arc(c.red.copy(alpha = 0.25f), ang(red), start + sweep)
     val lim = red ?: max
-    arc(c.accent, start, ang(minOf(value, lim)))
+    arc(fill, start, ang(minOf(value, lim)))
     if (value > lim) arc(c.red, ang(lim), ang(value))
     for (i in 0..steps) {
         val a = Math.toRadians((start + sweep * i / steps).toDouble())
@@ -209,14 +215,14 @@ private fun DrawScope.dial(
 }
 
 /** 32 segments for 0–8000 rpm, red from 6500, lit up to [rpm]. */
-private fun DrawScope.bar(m: M, x0: Float, y0: Float, w: Float, h: Float, gap: Float, rpm: Float, c: Cols) {
+private fun DrawScope.bar(m: M, x0: Float, y0: Float, w: Float, h: Float, gap: Float, rpm: Float, c: Cols, lit: Color) {
     val n = 32
     val sw = (w - gap * (n - 1)) / n
     for (i in 0 until n) {
         val lo = RPM_MAX * i / n
         val isRed = lo >= REDLINE
         val col = when {
-            rpm > lo -> if (isRed) c.red else c.accent
+            rpm > lo -> if (isRed) c.red else lit
             isRed -> c.red.copy(alpha = 0.25f)
             else -> c.track
         }

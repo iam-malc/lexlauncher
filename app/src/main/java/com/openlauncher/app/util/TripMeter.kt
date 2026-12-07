@@ -44,6 +44,40 @@ internal fun pickGauges(carKmh: Double?, carAgeMs: Long, rpm: Int?, rpmAgeMs: Lo
 }
 
 /**
+ * Engine warm-up, 0 cold … 1 warm, read from the idle: the car's feed has no engine
+ * temperature. Logs 2026-12-04: ~1,000 rpm idle for the first ~2 min from cold, 600–650 warm;
+ * warm idle rises to ~840 with load (aircon) and a restart flares to ~1,380 for a few
+ * seconds. So idle samples (stopped, 400–1,300 rpm) are smoothed over ~5 s and mapped
+ * 1,000 → 0 … 700 → 1; the value only rises during a run; 15 min of running counts as warm
+ * whatever the idle (driving off without idling); after the engine has been off an hour it
+ * starts cold again until the idle says otherwise. Times: elapsedRealtime ms (runs in sleep).
+ */
+class WarmUp {
+    var warmth = 0.0; private set
+    private var idle = 0.0          // smoothed idle this stop; 0 = none yet
+    private var runStartMs = 0L
+    private var lastRunMs = 0L
+
+    fun onRpm(rpm: Int, kmh: Double, nowMs: Long) {
+        if (rpm <= 0) return
+        if (lastRunMs == 0L || nowMs - lastRunMs > OFF_RESET_MS) { warmth = 0.0; idle = 0.0; runStartMs = nowMs }
+        lastRunMs = nowMs
+        if (kmh == 0.0 && rpm in 400..1300) {
+            idle = if (idle == 0.0) rpm.toDouble() else idle + 0.2 * (rpm - idle)
+            warmth = maxOf(warmth, ((COLD_IDLE - idle) / (COLD_IDLE - WARM_IDLE)).coerceIn(0.0, 1.0))
+        } else idle = 0.0
+        if (nowMs - runStartMs >= RUN_WARM_MS) warmth = 1.0   // a switch, not a fade: the idle is the real signal
+    }
+
+    companion object {
+        const val COLD_IDLE = 1000.0
+        const val WARM_IDLE = 700.0
+        const val RUN_WARM_MS = 15 * 60_000L
+        const val OFF_RESET_MS = 60 * 60_000L
+    }
+}
+
+/**
  * Where standing-still time goes (CAR-8, agreed with the owner 2026-12-06): idling while the
  * car is on and stopped, however long; parked from a door opening during the stop, or from
  * restarting after a short car-off until the first move; nowhere for the warm-up after a new
@@ -193,6 +227,9 @@ object TripMeter {
     val rawKmh = MutableStateFlow<Double?>(null)
     /** Engine rpm; null until the first report. */
     val rpm = MutableStateFlow<Int?>(null)
+    /** Engine warm-up from the idle, 0 cold … 1 warm ([WarmUp]); the speed tile's revs fade blue → normal. */
+    val warmth = MutableStateFlow(0.0)
+    private val warmUp = WarmUp()
     /** elapsedRealtime of the last speed or rpm report, and of the last rpm report; 0 = never. */
     @Volatile var lastCarMs = 0L; private set
     @Volatile var lastRpmMs = 0L; private set
@@ -235,6 +272,8 @@ object TripMeter {
                 val r = (b[0].toInt() and 0xff) or ((b[1].toInt() and 0xff) shl 8)
                 lastRpmMs = now
                 rpm.value = r
+                warmUp.onRpm(r, kmh, now)
+                warmth.value = warmUp.warmth
                 journey.value = journey.value.withRpm(r)
                 total.value = total.value.withRpm(r)
             }
