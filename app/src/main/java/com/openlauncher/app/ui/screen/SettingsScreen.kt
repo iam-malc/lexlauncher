@@ -6,6 +6,9 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -68,9 +71,12 @@ fun SettingsScreen(
     // 0 closed, 1 "Reset all settings?", 2 "Are you sure?" (buttons swapped: a double tap lands on Cancel)
     var resetStep             by remember { mutableIntStateOf(0) }
     var restorePick           by remember { mutableStateOf<com.openlauncher.app.data.SettingsBackup?>(null) }
-    val backupWhen: (com.openlauncher.app.data.SettingsBackup) -> String = { b ->
+    val backupDay: (com.openlauncher.app.data.SettingsBackup) -> String = { b ->
         java.text.SimpleDateFormat(if (settings.use24HourClock) "d MMM HH:mm" else "d MMM h:mm a", java.util.Locale.getDefault())
-            .format(java.util.Date(b.atMs)) + if (b.auto) ", before reset" else ""
+            .format(java.util.Date(b.atMs))
+    }
+    val backupWhen: (com.openlauncher.app.data.SettingsBackup) -> String = { b ->
+        backupDay(b) + if (b.auto) ", before reset" else ""
     }
     var showAccentPicker      by remember { mutableStateOf(false) }
     var showBgPicker          by remember { mutableStateOf(false) }
@@ -1141,63 +1147,65 @@ fun SettingsScreen(
     } // end Box
 
     // ── Dialogs ──────────────────────────────────────────────────────────────
-    // Reset, mocked up 2026-12-06 ("Settings Reset and Restore"): two prompts, backup first
+    // Reset and Restore, mocked up 2026-12-06 and restyled 2026-12-07 ("Dialogs in launcher style"):
+    // follow day/night like the rest of Settings. The main button is solid, never accent text: in
+    // day mode a white accent turns #111111, which vanished on the old fixed dark card.
     if (resetStep != 0) {
-        val red  = Color(0xFFFF5252)
-        val grey = Color(0xFFAAAAAA)
-        AlertDialog(
-            onDismissRequest = { resetStep = 0 },
-            title = { Text(if (resetStep == 1) "Reset all settings?" else "Are you sure?") },
-            text  = {
-                Text(
-                    if (resetStep == 1) "Home grid, tiles, shortcuts and display settings go back to how they were at install. Your current settings are backed up first, so you can restore them."
-                    else "Settings are backed up, then reset. Restore them any time from Settings › Maintenance.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                if (resetStep == 1) Row {
-                    TextButton(onClick = { resetStep = 0; onBackup() }) { Text("Back up only", color = Color(0xFFE6E6E6)) }
-                    TextButton(onClick = { resetStep = 2 }) { Text("Reset…", color = red) }
-                } else TextButton(onClick = { resetStep = 0 }) { Text("Cancel", color = Color.White) }
-            },
-            dismissButton = {
-                if (resetStep == 1) TextButton(onClick = { resetStep = 0 }) { Text("Cancel", color = grey) }
-                else TextButton(onClick = { resetStep = 0; onReset() }) { Text("Yes, reset", color = red) }
-            },
-            containerColor    = Color(0xFF1A1A1A),
-            titleContentColor = Color.White,
-            textContentColor  = Color(0xFFCCCCCC)
-        )
+        LexDialog(
+            isDayMode = isDayMode,
+            title     = if (resetStep == 1) "RESET ALL SETTINGS?" else "ARE YOU SURE?",
+            body      = if (resetStep == 1) "Home grid, tiles, shortcuts and display settings go back to how they were at install. Your current settings are backed up first."
+                        else "Settings are backed up, then reset. Restore them any time from Settings › Maintenance.",
+            onDismiss = { resetStep = 0 }
+        ) { c ->
+            if (resetStep == 1) {
+                DialogText("CANCEL", c.muted) { resetStep = 0 }
+                Spacer(Modifier.weight(1f))
+                DialogText("BACK UP ONLY", c.fg) { resetStep = 0; onBackup() }
+                DialogText("RESET…", c.red) { resetStep = 2 }
+            } else {
+                // swapped sides: a second tap in the same spot lands on CANCEL
+                DialogText("YES, RESET", c.red) { resetStep = 0; onReset() }
+                Spacer(Modifier.weight(1f))
+                DialogSolid("CANCEL", c) { resetStep = 0 }
+            }
+        }
     }
 
     restorePick?.let { picked ->
-        AlertDialog(
-            onDismissRequest = { restorePick = null },
-            title = { Text("Restore settings?") },
-            text  = {
-                Column {
-                    Text("Your settings go back to the backup you pick. What you've changed since then is replaced.",
-                        style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(8.dp))
+        LexDialog(
+            isDayMode = isDayMode,
+            title     = "RESTORE SETTINGS",
+            body      = "Pick a backup. What you've changed since then is replaced.",
+            onDismiss = { restorePick = null },
+            content   = { c ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     backups.forEach { b ->
+                        val on = b == picked
                         Row(
-                            Modifier.fillMaxWidth().clickable { restorePick = b }.padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (on) c.selected else Color.Transparent)
+                                .clickable { restorePick = b }
+                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            RadioButton(selected = b == picked, onClick = { restorePick = b },
-                                colors = RadioButtonDefaults.colors(selectedColor = accent, unselectedColor = Color(0xFF777777)))
-                            Text(backupWhen(b), color = Color(0xFFCCCCCC), fontSize = 13.sp)
+                            Box(
+                                Modifier.size(12.dp).border(1.5.dp, if (on) c.fg else c.muted, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) { if (on) Box(Modifier.size(6.dp).clip(CircleShape).background(c.fg)) }
+                            Text(backupDay(b), color = c.fg, fontSize = 11.sp)
+                            Text(if (b.auto) "BEFORE RESET" else "MANUAL", color = c.muted, fontSize = 9.sp, letterSpacing = 1.sp)
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { restorePick = null; onRestore(picked) }) { Text("Restore", color = accent) } },
-            dismissButton = { TextButton(onClick = { restorePick = null }) { Text("Cancel", color = Color(0xFFAAAAAA)) } },
-            containerColor    = Color(0xFF1A1A1A),
-            titleContentColor = Color.White,
-            textContentColor  = Color(0xFFCCCCCC)
-        )
+            }
+        ) { c ->
+            DialogText("CANCEL", c.muted) { restorePick = null }
+            Spacer(Modifier.weight(1f))
+            DialogSolid("RESTORE", c) { restorePick = null; onRestore(picked) }
+        }
     }
 
     if (showAccentPicker) {
@@ -1495,3 +1503,59 @@ private fun fontDisplayName(font: AppFont): String = when (font) {
     AppFont.SOURCE_CODE_PRO -> "Source Code Pro"
 }
 
+
+// ── Launcher-style dialog (same look as the tile-size dialog on Home) ─────────
+
+private class DialogColors(day: Boolean) {
+    val bg       = if (day) Color(0xFFFFFFFF) else Color(0xFF0C0C0C)
+    val border   = if (day) Color(0xFFDDE1E5) else Color(0xFF1E1E1E)
+    val fg       = if (day) Color(0xFF111111) else Color(0xFFE6E6E6)
+    val sub      = if (day) Color(0xFF495057) else Color(0xFF8A8A8A)
+    val muted    = if (day) Color(0xFF6C757D) else Color(0xFF777777)
+    val red      = if (day) Color(0xFFD92D20) else Color(0xFFFF5A52)
+    val solid    = if (day) Color(0xFF111111) else Color.White
+    val onSolid  = if (day) Color.White else Color.Black
+    val selected = if (day) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.05f)
+}
+
+@Composable
+private fun LexDialog(
+    isDayMode: Boolean,
+    title: String,
+    body: String,
+    onDismiss: () -> Unit,
+    content: @Composable (DialogColors) -> Unit = {},
+    buttons: @Composable RowScope.(DialogColors) -> Unit
+) {
+    val c = remember(isDayMode) { DialogColors(isDayMode) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(c.bg)
+                .border(1.dp, c.border, RoundedCornerShape(14.dp))
+                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(title, color = c.fg, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            Text(body, color = c.sub, fontSize = 10.sp, lineHeight = 16.sp)
+            content(c)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { buttons(c) }
+        }
+    }
+}
+
+@Composable
+private fun DialogText(text: String, color: Color, onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Text(text, color = color, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+private fun DialogSolid(text: String, c: DialogColors, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape   = RoundedCornerShape(6.dp),
+        colors  = ButtonDefaults.buttonColors(containerColor = c.solid, contentColor = c.onSolid)
+    ) { Text(text, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
+}

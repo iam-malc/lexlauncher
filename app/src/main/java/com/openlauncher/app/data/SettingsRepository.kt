@@ -260,17 +260,22 @@ class SettingsRepository(private val context: Context) {
     /**
      * Saves the current settings. An [auto] backup (before a reset) is skipped, returning null,
      * when the settings are already the defaults: a second reset would otherwise push the
-     * good backup out with a copy of the defaults.
+     * good backup out with a copy of the defaults. A backup identical to the newest one returns
+     * that one instead of saving a duplicate (its [SettingsBackup.atMs] is older than the call).
      */
     suspend fun backup(auto: Boolean): SettingsBackup? {
         val prefs = context.dataStore.data.first()
         if (auto && readSettings(prefs) == AppSettings()) return null
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val json = encodePrefs(prefs)
+            // same as the newest backup (a double tap, or nothing changed): that one stands
+            backups().firstOrNull()?.takeIf { runCatching { it.file.readText() == json }.getOrDefault(false) }
+                ?.let { return@withContext it }
             backupDir.mkdirs()
             val now = System.currentTimeMillis()
             val f = java.io.File(backupDir, "backup-$now-${if (auto) "auto" else "manual"}.json")
             val tmp = java.io.File(backupDir, "${f.name}.tmp")
-            tmp.writeText(encodePrefs(prefs))
+            tmp.writeText(json)
             if (!tmp.renameTo(f)) throw IOException("rename failed: ${f.name}")
             // ponytail: best effort; without the storage permission the backup stays on the unit only
             runCatching { f.copyTo(java.io.File(sharedBackupDir.apply { mkdirs() }, f.name), overwrite = true) }
@@ -298,7 +303,8 @@ private val BACKUP_NAME = Regex("""backup-(\d+)-(auto|manual)\.json""")
 /** The DataStore map as JSON: [{"k":name,"t":type,"v":value}]. Gson's tree API: no reflection, longs stay exact. */
 internal fun encodePrefs(p: Preferences): String {
     val arr = com.google.gson.JsonArray()
-    p.asMap().forEach { (key, v) ->
+    // sorted, so the same settings always give the same text (backup() compares it)
+    p.asMap().entries.sortedBy { it.key.name }.forEach { (key, v) ->
         val o = com.google.gson.JsonObject()
         o.addProperty("k", key.name)
         when (v) {
@@ -308,7 +314,7 @@ internal fun encodePrefs(p: Preferences): String {
             is Float   -> { o.addProperty("t", "f"); o.addProperty("v", v) }
             is Double  -> { o.addProperty("t", "d"); o.addProperty("v", v) }
             is String  -> { o.addProperty("t", "s"); o.addProperty("v", v) }
-            is Set<*>  -> { o.addProperty("t", "ss"); o.add("v", com.google.gson.JsonArray().apply { v.forEach { add(it as String) } }) }
+            is Set<*>  -> { o.addProperty("t", "ss"); o.add("v", com.google.gson.JsonArray().apply { v.map { it as String }.sorted().forEach { add(it) } }) }
             else       -> throw IllegalArgumentException("${key.name}: unsupported ${v::class.java}")
         }
         arr.add(o)

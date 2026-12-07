@@ -65,8 +65,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun backupSettings() {
         viewModelScope.launch {
+            val t0 = System.currentTimeMillis()
             runCatching { settingsRepo.backup(auto = false) }
-                .onSuccess { toast("Settings backed up") }
+                .onSuccess { b -> toast(if (b != null && b.atMs < t0) "Already backed up" else "Settings backed up") }
                 .onFailure { android.util.Log.w("LexBackup", "backup failed: $it"); toast("Backup failed") }
             _backups.value = settingsRepo.backups()
         }

@@ -17,4 +17,13 @@ class SettingsBackupTest {
         )
         assertEquals(p, mutablePreferencesOf(*decodePrefs(encodePrefs(p)).toTypedArray()))
     }
+
+    // backup() skips a copy identical to the newest, by comparing this text
+    @Test fun sameSettingsGiveTheSameText() {
+        val a = preferencesOf(intPreferencesKey("x") to 1, booleanPreferencesKey("a") to true,
+            stringSetPreferencesKey("s") to linkedSetOf("b", "a"))
+        val b = preferencesOf(stringSetPreferencesKey("s") to linkedSetOf("a", "b"),
+            booleanPreferencesKey("a") to true, intPreferencesKey("x") to 1)
+        assertEquals(encodePrefs(a), encodePrefs(b))
+    }
 }
