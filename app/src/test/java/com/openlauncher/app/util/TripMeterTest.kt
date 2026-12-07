@@ -77,4 +77,44 @@ class TripMeterTest {
         step(0.0, 10.0)
         assertEquals(100.0, t.idlingS, 1e-9)   // after moving, standing is idling again
     }
+
+    // lexus.51 trip tile stats: a stop runs from halting to moving again; warm-up isn't one
+    @Test fun tripCountsStopsTopSpeedAndLongestStop() {
+        var t = TripMeter.Trip().add(0.0, 300.0, Standing.Mode.WARMUP)   // overnight warm-up
+        assertEquals(0, t.stops)
+        t = t.add(40.0, 60.0).add(85.0, 30.0).add(0.0, 1.0).add(0.0, 89.0)   // light: 90 s
+        t = t.add(30.0, 20.0).add(0.0, 30.0).add(0.0, 600.0, Standing.Mode.PARKED)  // shops: 630 s
+        t = t.add(50.0, 10.0).add(0.0, 5.0)                               // last stop, still going
+        assertEquals(3, t.stops)
+        assertEquals(85.0, t.topKmh, 1e-9)
+        assertEquals(630.0, t.longestStopS, 1e-9)
+        assertEquals(5.0, t.stopS, 1e-9)
+        assertEquals(4800, t.withRpm(4800).withRpm(900).peakRpm)
+    }
+
+    @Test fun gaugesTrustTheCarThenGps() {
+        // moving, car reporting: the car, even with GPS saying otherwise
+        assertEquals(Gauges(62.0, false, 1500), pickGauges(62.0, 800, 1500, 900, 64.0))
+        // stopped: the car's 0 beats GPS drift, and it holds while the car stays quiet
+        assertEquals(Gauges(0.0, false, 650), pickGauges(0.0, 400, 650, 400, 6.0))
+        assertEquals(Gauges(0.0, false, null), pickGauges(0.0, 120_000, null, Long.MAX_VALUE, 3.0))
+        // car feed died while moving: GPS, tagged; revs gone too
+        assertEquals(Gauges(58.0, true, null), pickGauges(60.0, 5_000, 1400, 5_000, 58.0))
+        // car last said 0 but GPS is clearly moving: its feed died while stopped
+        assertEquals(Gauges(40.0, true, null), pickGauges(0.0, 60_000, null, 60_000, 40.0))
+        // nothing fresh at all
+        assertEquals(Gauges(null, false, null), pickGauges(null, Long.MAX_VALUE, null, Long.MAX_VALUE, null))
+    }
+
+    @Test fun speedCheckLearnsFromTheMeasuredStart() {
+        var c = TripMeter.SpeedCheck()
+        assertEquals(0.984, c.ratio, 1e-9)                  // no samples: the measured figure
+        repeat(300) { c = c.add(0.970) }
+        assertEquals(0.977, c.ratio, 1e-9)                  // halfway after 300 samples
+        repeat(100_000) { c = c.add(0.970) }
+        assertEquals(0.970, c.ratio, 0.001)                 // the samples take over
+        repeat(15_000) { c = c.add(1.000) }
+        assertEquals(1.000, c.ratio, 0.001)                 // and follow a change (new tyres)
+        assertEquals(1.1, TripMeter.SpeedCheck(1000, 2000.0).ratio, 1e-9)   // nonsense is capped
+    }
 }

@@ -131,6 +131,7 @@ fun HomeScreen(
     weather: WeatherState?,
     nowPlaying: NowPlayingState?,
     location: LocationData?,
+    gauges: com.openlauncher.app.util.Gauges = com.openlauncher.app.util.Gauges(null, false, null),
     bearing: Float,
     isWifi: Boolean,
     isData: Boolean,
@@ -541,7 +542,9 @@ fun HomeScreen(
                             modifier  = Modifier.fillMaxSize()
                         )
                         "SPEEDOMETER" -> SpeedometerWidget(
-                            location  = location,
+                            gauges    = gauges,
+                            spanX     = w.spanX,
+                            spanY     = w.spanY,
                             isMetric  = settings.unitSystem == com.openlauncher.app.data.UnitSystem.METRIC,
                             accent    = accent,
                             isDayMode = isDayMode,
@@ -555,6 +558,8 @@ fun HomeScreen(
                             modifier  = Modifier.fillMaxSize()
                         )
                         "TRIP_TRACKER" -> TripTrackerWidget(
+                            spanX     = w.spanX,
+                            spanY     = w.spanY,
                             isMetric  = settings.unitSystem == com.openlauncher.app.data.UnitSystem.METRIC,
                             accent    = accent,
                             isDayMode = isDayMode,

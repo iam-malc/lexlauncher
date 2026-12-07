@@ -20,6 +20,29 @@ internal fun parkedS(lastWall: Long, wall: Long, lastKmh: Double): Double {
     return if (lastWall != 0L && lastKmh == 0.0 && gap > 5_000 && gap <= TripMeter.NEW_JOURNEY_AFTER_MS) gap / 1000.0 else 0.0
 }
 
+/** What the speed tile shows (lexus.51): speed and where it came from, revs. */
+data class Gauges(val kmh: Double?, val fromGps: Boolean, val rpm: Int?)
+
+/**
+ * The car's speed while it keeps reporting (~1/s while moving, so 3 s of silence means the
+ * feed stopped, e.g. the launcher was paused). After it last said 0 it is still believed,
+ * because it only reports changes while stopped (2026-12-04 logs), unless fresh GPS says
+ * 15 km/h or more: a moving car would have reported, so its feed has died. Otherwise fresh
+ * GPS ([gpsKmh] null when the fix is over 2 s old), tagged so the tile can say so; else
+ * nothing. Revs only while they keep coming. Ages: ms since the last report, Long.MAX_VALUE
+ * for never.
+ */
+internal fun pickGauges(carKmh: Double?, carAgeMs: Long, rpm: Int?, rpmAgeMs: Long, gpsKmh: Double?): Gauges {
+    val rpmShown = rpm?.takeIf { rpmAgeMs <= 3_000 }
+    val carFresh = carKmh != null && carAgeMs <= 3_000
+    val carStill = carKmh == 0.0 && carAgeMs <= TripMeter.NEW_JOURNEY_AFTER_MS && (gpsKmh == null || gpsKmh < 15)
+    return when {
+        carFresh || carStill -> Gauges(carKmh, false, rpmShown)
+        gpsKmh != null -> Gauges(gpsKmh, true, rpmShown)
+        else -> Gauges(null, false, rpmShown)
+    }
+}
+
 /**
  * Where standing-still time goes (CAR-8, agreed with the owner 2026-12-06): idling while the
  * car is on and stopped, however long; parked from a door opening during the stop, or from
@@ -69,21 +92,31 @@ object TripMeter {
     // ponytail: fixed 2 h; make it a setting if journeys split or merge wrongly
     const val NEW_JOURNEY_AFTER_MS = 2 * 60 * 60 * 1000L
 
-    // Calibration: car speed × this. ponytail: 1.0 until a drive is compared with the
-    // dashboard trip meter; set it to dash km / tile km if they differ.
-    private const val SPEED_FACTOR = 1.0
-
     data class Trip(
         val meters: Double = 0.0, val movingS: Double = 0.0, val idlingS: Double = 0.0,
-        val parkedS: Double = 0.0, val since: Long = 0L
+        val parkedS: Double = 0.0, val since: Long = 0L,
+        // Trip tile stats (lexus.51): top speed, stops, peak rpm, longest stop. A stop runs
+        // from coming to a halt until moving again, car-off time included.
+        val topKmh: Double = 0.0, val stops: Int = 0, val peakRpm: Int = 0,
+        val stopS: Double = 0.0, val longestStopS: Double = 0.0, val wasMoving: Boolean = false
     ) {
         /** [kmh] held for [dt] seconds; standing time goes where [stand] says (warm-up: nowhere). */
-        fun add(kmh: Double, dt: Double, stand: Standing.Mode = Standing.Mode.IDLE): Trip = when {
-            kmh > 0 -> copy(meters = meters + kmh / 3.6 * dt, movingS = movingS + dt)
-            stand == Standing.Mode.IDLE -> copy(idlingS = idlingS + dt)
-            stand == Standing.Mode.PARKED -> copy(parkedS = parkedS + dt)
-            else -> this
+        fun add(kmh: Double, dt: Double, stand: Standing.Mode = Standing.Mode.IDLE): Trip {
+            if (kmh > 0) return copy(
+                meters = meters + kmh / 3.6 * dt, movingS = movingS + dt,
+                topKmh = maxOf(topKmh, kmh), stopS = 0.0, wasMoving = true
+            )
+            val t = when (stand) {
+                Standing.Mode.IDLE -> copy(idlingS = idlingS + dt)
+                Standing.Mode.PARKED -> copy(parkedS = parkedS + dt)
+                else -> this
+            }
+            if (movingS == 0.0) return t   // not moved yet this trip (warm-up): no stop to count
+            val s = stopS + dt
+            return t.copy(stops = stops + (if (wasMoving) 1 else 0), wasMoving = false, stopS = s, longestStopS = maxOf(longestStopS, s))
         }
+
+        fun withRpm(rpm: Int): Trip = if (rpm > peakRpm) copy(peakRpm = rpm) else this
 
         fun idleToParked(s: Double): Trip = copy(idlingS = (idlingS - s).coerceAtLeast(0.0), parkedS = parkedS + s)
 
@@ -127,17 +160,42 @@ object TripMeter {
         }
     }
 
-    /** Car vs GPS speed test (LauncherViewModel.runSpeedCheck), shown on the Compass tile. */
+    /**
+     * Car speed ÷ GPS speed, learned from steady driving (LauncherViewModel.runSpeedCheck) and
+     * used to correct the car's speed everywhere (speed tile, trip distance, 0–100). Until
+     * there are enough samples the measured 0.984 (7,167 samples, 4–7 Dec 2026: the car reads
+     * 1.6 % low) stands in, fading out over the first [PRIOR_N] samples. Halves its weight at
+     * [MAX_N] (~3 days of steady driving at ~1,800 samples a day) so a change such as new
+     * tyres takes over within about a week. Saved with the trips.
+     */
     data class SpeedCheck(val n: Int = 0, val ratioSum: Double = 0.0) {
-        /** Car minus GPS, in % of GPS; null until a sample counts. */
-        val diffPct: Double? get() = if (n > 0) (ratioSum / n - 1) * 100 else null
+        val ratio: Double get() {
+            val w = (PRIOR_N - n).coerceAtLeast(0)
+            return ((ratioSum + w * PRIOR_RATIO) / (n + w)).coerceIn(0.9, 1.1)
+        }
+        /** The car's own figure minus GPS, in % of GPS: what the correction takes out. */
+        val diffPct: Double get() = (ratio - 1) * 100
+        fun add(r: Double): SpeedCheck = if (n >= MAX_N) SpeedCheck(n / 2 + 1, ratioSum / 2 + r) else SpeedCheck(n + 1, ratioSum + r)
+
+        companion object {
+            const val PRIOR_RATIO = 0.984
+            const val PRIOR_N = 600        // ~10 min of steady driving before the learned value leads
+            const val MAX_N = 6_000
+        }
     }
     val speedCheck = MutableStateFlow(SpeedCheck())
 
     val journey = MutableStateFlow(Trip())
     val total = MutableStateFlow(Trip())
-    /** Car speed in km/h; null until the first report. */
+    /** Car speed in km/h, corrected by [speedCheck]; null until the first report. */
     val speedKmh = MutableStateFlow<Double?>(null)
+    /** The car's own figure, uncorrected (the speed check compares this with GPS). */
+    val rawKmh = MutableStateFlow<Double?>(null)
+    /** Engine rpm; null until the first report. */
+    val rpm = MutableStateFlow<Int?>(null)
+    /** elapsedRealtime of the last speed or rpm report, and of the last rpm report; 0 = never. */
+    @Volatile var lastCarMs = 0L; private set
+    @Volatile var lastRpmMs = 0L; private set
     val sprintState = MutableStateFlow(Sprint.State.READY)
     val lastSprintS = MutableStateFlow<Double?>(null)
     val bestSprintS = MutableStateFlow<Double?>(null)
@@ -172,8 +230,18 @@ object TripMeter {
                 }
                 doorOpen = open
             }
+            if (m.arg1 != 36) lastCarMs = now
+            if (m.arg1 == 80) {
+                val r = (b[0].toInt() and 0xff) or ((b[1].toInt() and 0xff) shl 8)
+                lastRpmMs = now
+                rpm.value = r
+                journey.value = journey.value.withRpm(r)
+                total.value = total.value.withRpm(r)
+            }
             if (m.arg1 == 22) {
-                kmh = ((b[0].toInt() and 0xff) or ((b[1].toInt() and 0xff) shl 8)) / 16.0 * SPEED_FACTOR
+                val raw = ((b[0].toInt() and 0xff) or ((b[1].toInt() and 0xff) shl 8)) / 16.0
+                rawKmh.value = raw
+                kmh = raw / speedCheck.value.ratio
                 speedKmh.value = kmh
                 sprint.onSpeed(kmh, now)?.let { s ->
                     lastSprintS.value = s
@@ -228,8 +296,12 @@ object TripMeter {
             .putString("${k}_m", t.meters.toString()).putString("${k}_mov", t.movingS.toString())
             .putString("${k}_idle", t.idlingS.toString()).putString("${k}_park", t.parkedS.toString())
             .putLong("${k}_since", t.since)
+            .putString("${k}_top", t.topKmh.toString()).putInt("${k}_stops", t.stops).putInt("${k}_peak", t.peakRpm)
+            .putString("${k}_stop_s", t.stopS.toString()).putString("${k}_longest", t.longestStopS.toString())
+            .putBoolean("${k}_was_moving", t.wasMoving)
         val e = p.edit().putLong("last_data_wall", lastDataWall)
         put(e, "j", journey.value); put(e, "t", total.value)
+        speedCheck.value.let { e.putInt("check_n", it.n).putString("check_sum", it.ratioSum.toString()) }
         bestSprintS.value?.let { e.putString("best_sprint", it.toString()) }
         e.apply()
     }
@@ -241,8 +313,15 @@ object TripMeter {
             // before lexus.46 all standing time was one "stopped" figure: it becomes idling
             (p.getString("${k}_idle", null) ?: p.getString("${k}_stop", null))?.toDoubleOrNull() ?: 0.0,
             p.getString("${k}_park", null)?.toDoubleOrNull() ?: 0.0,
-            p.getLong("${k}_since", 0L)
+            p.getLong("${k}_since", 0L),
+            p.getString("${k}_top", null)?.toDoubleOrNull() ?: 0.0,
+            p.getInt("${k}_stops", 0),
+            p.getInt("${k}_peak", 0),
+            p.getString("${k}_stop_s", null)?.toDoubleOrNull() ?: 0.0,
+            p.getString("${k}_longest", null)?.toDoubleOrNull() ?: 0.0,
+            p.getBoolean("${k}_was_moving", false)
         )
+        speedCheck.value = SpeedCheck(p.getInt("check_n", 0), p.getString("check_sum", null)?.toDoubleOrNull() ?: 0.0)
         journey.value = get("j")
         total.value = get("t")
         lastDataWall = p.getLong("last_data_wall", 0L)

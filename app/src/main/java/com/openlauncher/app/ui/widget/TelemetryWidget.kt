@@ -337,10 +337,12 @@ private fun SpeedCheckPage(location: LocationData?, isMetric: Boolean, contentCo
         reading("CAR", shown(car))
         reading("GPS", shown(gpsKmh))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("CAR VS GPS", style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = 7.sp)
-            Text(check.diffPct?.let { "%+.1f%%".format(it) } ?: "—", color = contentColor, fontSize = 14.sp)
+            // CAR above is already corrected; this is how far the car's own figure is off GPS (lexus.51)
+            Text("CAR SENSOR VS GPS", style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = 7.sp)
+            Text("%+.1f%%".format(check.diffPct), color = contentColor, fontSize = 14.sp)
             Text(
-                if (check.n > 0) "${check.n} S AT STEADY SPEED" else "NEEDS STEADY 30+ KM/H",
+                if (check.n >= com.openlauncher.app.util.TripMeter.SpeedCheck.PRIOR_N) "CORRECTED · ${check.n} S LEARNED"
+                else "CORRECTED · LEARNING ${check.n}/${com.openlauncher.app.util.TripMeter.SpeedCheck.PRIOR_N} S",
                 color = subColor, fontSize = 6.sp, letterSpacing = 0.5.sp, textAlign = TextAlign.Center
             )
         }

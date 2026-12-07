@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
             val nowPlaying  by vm.nowPlaying.collectAsStateWithLifecycle()
             val weather     by vm.weather.collectAsStateWithLifecycle()
             val location    by vm.location.collectAsStateWithLifecycle()
+            val gauges      by vm.gauges.collectAsStateWithLifecycle()
             val bearing     by vm.compassBearing.collectAsStateWithLifecycle()
             val isWifi      by vm.isWifi.collectAsStateWithLifecycle()
             val isData      by vm.isData.collectAsStateWithLifecycle()
@@ -267,6 +268,7 @@ class MainActivity : ComponentActivity() {
                                         weather             = weather,
                                         nowPlaying          = nowPlaying,
                                         location            = location,
+                                        gauges              = gauges,
                                         bearing             = bearing,
                                         isWifi              = isWifi,
                                         isData              = isData,

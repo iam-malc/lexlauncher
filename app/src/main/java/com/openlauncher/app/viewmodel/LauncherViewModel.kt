@@ -643,25 +643,41 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         var prevCar: Double? = null
         while (true) {
             delay(1_000)
-            val car = com.openlauncher.app.util.TripMeter.speedKmh.value
+            val car = com.openlauncher.app.util.TripMeter.rawKmh.value   // uncorrected: this is what gets learned
             val fix = location.value
             val fresh = fix != null && fix.gps && android.os.SystemClock.elapsedRealtime() - fix.atMs < 2_000
             if (car == null || !fresh) { prevCar = null; continue }
             val gps = fix!!.speedMps * 3.6
             if (car > 0 || gps > 2) android.util.Log.i("LexSpeed", "car=%.0f gps=%.1f acc=%.0f".format(car, gps, fix.accuracy))
             val steady = prevCar?.let { kotlin.math.abs(car - it) <= 1.0 } ?: false
-            if (steady && car >= 30 && gps >= 30) com.openlauncher.app.util.TripMeter.speedCheck.update { it.copy(n = it.n + 1, ratioSum = it.ratioSum + car / gps) }
+            if (steady && car >= 30 && gps >= 30) com.openlauncher.app.util.TripMeter.speedCheck.update { it.add(car / gps) }
             prevCar = car
         }
     }
 
-    // Car speed for the Trip and Compass tiles (util/TripMeter), read-only. Same guard as the radio reader.
+    /**
+     * The speed tile's figures twice a second (util/TripMeter.pickGauges): the car's speed,
+     * GPS when the car's feed stops (tunnels are fine: the car keeps reporting), and revs.
+     * GPS speed only counts while the fix is under 2 s old.
+     */
+    val gauges: StateFlow<com.openlauncher.app.util.Gauges> = kotlinx.coroutines.flow.flow {
+        val tm = com.openlauncher.app.util.TripMeter
+        while (true) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            fun age(ms: Long) = if (ms == 0L) Long.MAX_VALUE else now - ms
+            val fix = location.value?.takeIf { it.gps && now - it.atMs < 2_000 }
+            emit(com.openlauncher.app.util.pickGauges(tm.speedKmh.value, age(tm.lastCarMs), tm.rpm.value, age(tm.lastRpmMs), fix?.let { it.speedMps * 3.6 }))
+            delay(500)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.openlauncher.app.util.Gauges(null, false, null))
+
+    // Car speed for the Trip, Speed and Compass tiles (util/TripMeter), read-only. Same guard as the radio reader.
     private suspend fun setTripMeter(on: Boolean) {
         withContext(Dispatchers.IO) { com.openlauncher.app.util.TripMeter.close() }
         android.util.Log.i("LexTrip", "setting ${if (on) "on" else "off"}")
         if (!on) return
         val ok = guardedSubscribe("opening_pid_trip", "LexTrip") {
-            updateSettings { copy(showTripTracker = false, showTelemetry = false) }
+            updateSettings { copy(showTripTracker = false, showTelemetry = false, showSpeedometer = false) }
         } ?: return
         subscribeLock.withLock {
             withContext(Dispatchers.IO) { ok { com.openlauncher.app.util.TripMeter.open(getApplication()) } }
@@ -959,10 +975,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             settings.map { it.readTopwayRadio }.distinctUntilChanged().collect { setTopwayRadio(it) }
         }
-        // Car speed (util/TripMeter) runs while the Trip or Compass tile is on, in the background.
+        // Car speed (util/TripMeter) runs while the Trip, Speed or Compass tile is on, in the background.
         // Raw repo flow (like recordLogs): the AppSettings() placeholder must not open it
         viewModelScope.launch {
-            settingsRepo.settingsFlow.map { it.showTripTracker || it.showTelemetry }.distinctUntilChanged().collect { setTripMeter(it) }
+            settingsRepo.settingsFlow.map { it.showTripTracker || it.showTelemetry || it.showSpeedometer }.distinctUntilChanged().collect { setTripMeter(it) }
         }
         viewModelScope.launch { runSpeedCheck() }
         // Raw repo flow: the AppSettings() placeholder (on) must not start a lookup the owner switched off

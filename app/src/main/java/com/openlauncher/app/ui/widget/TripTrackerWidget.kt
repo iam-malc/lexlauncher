@@ -29,12 +29,17 @@ import java.util.Locale
 
 /**
  * Trip tile: swipe between This journey (starts again after the car has been off for 2 h;
- * driving / idling / parked, CAR-8),
- * Total (adds up until reset) and a 0–100 timer. All from the car's speed via util/TripMeter,
- * which runs in the background, so nothing here needs starting.
+ * moving / idling / parked, CAR-8), Total (adds up until reset) and a 0–100 timer. All from
+ * the car via util/TripMeter, which runs in the background, so nothing here needs starting.
+ * lexus.51 (canvas "Speed Tile with Rev Counter", layout C): distance, the time split as a bar
+ * with its three times, then top speed, stops, peak rpm and longest stop (Total: average
+ * speed in that last place). Smaller tiles drop peak rpm and stops first, then top speed and
+ * the "since" line; distance and the three times always stay.
  */
 @Composable
 fun TripTrackerWidget(
+    spanX: Int = 1,
+    spanY: Int = 2,
     isMetric: Boolean,
     accent: Color,
     isDayMode: Boolean = false,
@@ -75,8 +80,9 @@ fun TripTrackerWidget(
             modifier = Modifier.fillMaxWidth().weight(1f)
         ) { page ->
             when (page) {
-                0 -> TripPage("THIS JOURNEY", journey, "SINCE ${since(journey.since, today = true)}", isMetric, c)
-                1 -> TripPage("TOTAL", total, "SINCE ${since(total.since, today = false)}", isMetric, c)
+                0 -> TripPage("THIS JOURNEY", journey, "SINCE ${since(journey.since, today = true)}",
+                    if ((speed ?: 0.0) > 0) "MOVING" else "STOPPED", false, spanX, spanY, isMetric, c)
+                1 -> TripPage("TOTAL", total, "SINCE ${since(total.since, today = false)}", "", true, spanX, spanY, isMetric, c)
                 else -> SprintPage(speed, sprint, lastSprint, bestSprint, isMetric, c)
             }
         }
@@ -120,47 +126,145 @@ fun TripTrackerWidget(
 private data class LcdColors(val fg: Color, val ghost: Color, val label: Color, val border: Color, val accent: Color)
 
 @Composable
-private fun TripPage(title: String, t: TripMeter.Trip, note: String, isMetric: Boolean, c: LcdColors) {
-    val dist = if (isMetric) t.meters / 1000 else t.meters / 1609.34
-    val avg = if (isMetric) t.avgKmh else t.avgKmh / 1.60934
-    val distText = distText(dist)
-    val stopped = "STOPPED ${dur(t.idlingS + t.parkedS)}"
+private fun TripPage(
+    title: String, t: TripMeter.Trip, since: String, status: String, isTotal: Boolean,
+    spanX: Int, spanY: Int, isMetric: Boolean, c: LcdColors
+) {
+    val unit = if (isMetric) "KM/H" else "MPH"
+    val toUnit = if (isMetric) 1.0 else 1 / 1.60934
+    val dist = distText(t.meters / (if (isMetric) 1000.0 else 1609.34))
+    val top = "%.0f".format(t.topKmh * toUnit)
+    val times = listOf("MOVING" to dur(t.movingS), "IDLING" to dur(t.idlingS), "PARKED" to dur(t.parkedS))
+    // Top speed, stops and peak rpm keep their places on both pages; the last one swaps (owner, 2026-12-07)
+    val last = if (isTotal) Triple("AVG SPEED", "%.0f".format(t.avgKmh * toUnit), unit) else Triple("LONGEST STOP", dur(t.longestStopS), "")
     val stats = listOf(
-        "DRIVING" to dur(t.movingS), "AVG SPEED" to "%.0f %s".format(avg, if (isMetric) "KM/H" else "MPH"),
-        "IDLING" to dur(t.idlingS), "PARKED" to dur(t.parkedS)
+        Triple("TOP SPEED", top, unit), Triple("STOPS", "${t.stops}", ""),
+        Triple("PEAK RPM", if (t.peakRpm > 0) "%,d".format(t.peakRpm) else "—", ""), last
     )
-    // What this page needs at text scale 1, in sp (monospace ≈ 0.6 em per character): the
-    // distance column and the 2×2 stats each get half the width, 8 between them.
-    val leftW = maxOf(distText.length * 0.6f * 24 + 2 * 0.6f * 9 + 2, title.length * 0.6f * 6.5f, note.length * 0.6f * 5.5f)
-    val statW = maxOf(stats.maxOf { it.second.length } * 0.6f * 10, 9 * 0.6f * 5.5f)
-    LcdPanel(c) {
-        ShrinkToFit(needW = 2 * maxOf(leftW, 2 * statW + 6) + 8, needH = 50f) {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(0.5f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                    Label(title, c)
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Digits(distText, distText.replace(Regex("[0-9]"), "8"), 24.sp, c)
-                        UnitLabel(if (isMetric) "KM" else "MI", c)
+    val bar: @Composable (Float) -> Unit = { h -> SplitBar(t, h, c) }
+    // ponytail: needs are estimates at text scale 1 (monospace ≈ 0.6 em per character); ShrinkToFit only ever shrinks
+    when {
+        spanX >= 2 && spanY >= 2 -> LcdPanel(c) {
+            ShrinkToFit(needW = 330f, needH = 190f) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                        Label(title, c)
+                        Distance(dist, 33.sp, isMetric, c)
+                        bar(7f)
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            times.forEachIndexed { i, (k, v) ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(1.5.dp)).background(splitColor(i, c)))
+                                    Label(k, c, modifier = Modifier.weight(1f))
+                                    Value(v, 10.sp, c)
+                                }
+                            }
+                        }
+                        Label(since, c, size = 5.5.sp)
                     }
-                    Label(note, c, size = 5.5.sp)
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(c.border))
+                    Column(Modifier.weight(0.75f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
+                        stats.forEach { (k, v, u) -> Column { Label(k, c); ValueUnit(v, u, 15.sp, c) } }
+                    }
                 }
-                Column(Modifier.weight(0.5f).fillMaxHeight(), horizontalAlignment = Alignment.End) {
-                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) {
-                        stats.chunked(2).forEach { pair ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                pair.forEach { (label, value) ->
-                                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Stat(label, value, c) }
+            }
+        }
+        spanX >= 2 -> LcdPanel(c) {
+            ShrinkToFit(needW = 300f, needH = 58f) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                        Label(title, c)
+                        Distance(dist, 23.sp, isMetric, c)
+                        Label(since, c, size = 5.5.sp)
+                    }
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(c.border))
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+                        bar(6f)
+                        Row(Modifier.fillMaxWidth()) {
+                            (times + Pair("TOP", "$top $unit")).forEach { (k, v) ->
+                                Column(Modifier.weight(1f)) { Label(k, c); Value(v, 9.sp, c) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        spanY >= 2 -> LcdPanel(c) {
+            ShrinkToFit(needW = 150f, needH = 150f) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                    Label(title, c)
+                    Distance(dist, 24.sp, isMetric, c)
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        bar(6f)
+                        Row(Modifier.fillMaxWidth()) {
+                            times.forEach { (k, v) -> Column(Modifier.weight(1f)) { Label(k, c); Value(v, 9.sp, c) } }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+                        stats.chunked(2).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { (k, v, u) ->
+                                    Column(Modifier.weight(1f)) { Label(if (k == "TOP SPEED") "TOP" else k, c); ValueUnit(v, u, 9.sp, c) }
                                 }
                             }
                         }
                     }
-                    // Idling + parked, lined up with the "SINCE" note (owner, 2026-12-06)
-                    Label(stopped, c, size = 5.5.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Label(since, c, size = 5.5.sp); Label(status, c, size = 5.5.sp)
+                    }
+                }
+            }
+        }
+        else -> LcdPanel(c) {
+            ShrinkToFit(needW = 150f, needH = 62f) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Distance(dist, 22.sp, isMetric, c)
+                        Label(title, c, size = 5.5.sp, modifier = Modifier.padding(bottom = 3.dp))
+                    }
+                    bar(5f)
+                    Row(Modifier.fillMaxWidth()) {
+                        times.forEach { (k, v) -> Column(Modifier.weight(1f)) { Label(k, c, size = 5.5.sp); Value(v, 8.5.sp, c) } }
+                    }
                 }
             }
         }
     }
 }
+
+/** Moving / idling / parked as one bar, each part as long as its share of the time. */
+@Composable
+private fun SplitBar(t: TripMeter.Trip, heightDp: Float, c: LcdColors) {
+    val parts = listOf(t.movingS, t.idlingS, t.parkedS)
+    Row(Modifier.fillMaxWidth().height(heightDp.dp).clip(RoundedCornerShape(1.5.dp)), horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
+        if (parts.sum() <= 0) Box(Modifier.fillMaxSize().background(c.ghost))
+        else parts.forEachIndexed { i, s ->
+            if (s > 0) Box(Modifier.weight(s.toFloat()).fillMaxHeight().background(splitColor(i, c)))
+        }
+    }
+}
+
+private fun splitColor(i: Int, c: LcdColors) = when (i) { 0 -> c.fg; 1 -> c.fg.copy(alpha = 0.5f); else -> c.fg.copy(alpha = 0.18f) }
+
+@Composable
+private fun Distance(text: String, size: TextUnit, isMetric: Boolean, c: LcdColors) =
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Digits(text, text.replace(Regex("[0-9]"), "8"), size, c)
+        UnitLabel(if (isMetric) "KM" else "MI", c)
+    }
+
+@Composable
+private fun Value(text: String, size: TextUnit, c: LcdColors) =
+    Text(text, color = c.fg, fontSize = size, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, maxLines = 1)
+
+@Composable
+private fun ValueUnit(value: String, unit: String, size: TextUnit, c: LcdColors) =
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Value(value, size, c)
+        if (unit.isNotEmpty()) Text(unit, color = c.label, fontSize = size * 0.55f, fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(bottom = 1.dp))
+    }
 
 @Composable
 private fun SprintPage(
@@ -210,9 +314,9 @@ private fun LcdPanel(c: LcdColors, content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-private fun Label(text: String, c: LcdColors, size: TextUnit = 6.5.sp, color: Color = c.label) = Text(
+private fun Label(text: String, c: LcdColors, size: TextUnit = 6.5.sp, color: Color = c.label, modifier: Modifier = Modifier) = Text(
     text, color = color, fontSize = size, fontFamily = FontFamily.Monospace,
-    fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1
+    fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, modifier = modifier
 )
 
 @Composable
