@@ -269,8 +269,8 @@ object TripMeter {
             if (b.isEmpty() || (m.arg1 != 36 && b.size < 2)) return
             val now = SystemClock.elapsedRealtime()
             if (m.arg1 == 36) {
-                // byte0: 0x80 front passenger, 0x40 driver, 0x20 bonnet (confirmed 2026-12-08: cluster "bonnet open"
-                // with all other doors shut), 0x10/0x08 rear doors or boot (not yet pinned down). Bonnet counts as opened too.
+                // byte0: 0x80 front passenger, 0x40 driver, 0x20 rear left, 0x10 rear right (2026-12-08 test), 0x08 boot?
+                // 0x20 was also set with the bonnet open and doors reported shut (8 Dec 16:06): unresolved. byte1: 01 = ignition on.
                 val open = (b[0].toInt() and 0xF8) != 0
                 if (open && !doorOpen && kmh == 0.0) {
                     val s = standing.doorOpened()
