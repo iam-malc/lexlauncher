@@ -125,6 +125,8 @@ object TripMeter {
 
     // ponytail: fixed 2 h; make it a setting if journeys split or merge wrongly
     const val NEW_JOURNEY_AFTER_MS = 2 * 60 * 60 * 1000L
+    /** Logs 4–8 Dec: half of 140 stops lasted 10 s or less (stop streets, crawling); lights and queues run longer. */
+    const val MIN_STOP_S = 10.0
 
     data class Trip(
         val meters: Double = 0.0, val movingS: Double = 0.0, val idlingS: Double = 0.0,
@@ -147,7 +149,9 @@ object TripMeter {
             }
             if (movingS == 0.0) return t   // not moved yet this trip (warm-up): no stop to count
             val s = stopS + dt
-            return t.copy(stops = stops + (if (wasMoving) 1 else 0), wasMoving = false, stopS = s, longestStopS = maxOf(longestStopS, s))
+            // A stop counts once it lasts [MIN_STOP_S]: a 4-way stop or crawling traffic isn't one (owner, 2026-12-08)
+            val count = wasMoving && s >= MIN_STOP_S
+            return t.copy(stops = stops + (if (count) 1 else 0), wasMoving = wasMoving && !count, stopS = s, longestStopS = maxOf(longestStopS, s))
         }
 
         fun withRpm(rpm: Int): Trip = if (rpm > peakRpm) copy(peakRpm = rpm) else this

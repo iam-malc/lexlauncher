@@ -87,11 +87,15 @@ class TripMeterTest {
         assertEquals(0, t.stops)
         t = t.add(40.0, 60.0).add(85.0, 30.0).add(0.0, 1.0).add(0.0, 89.0)   // light: 90 s
         t = t.add(30.0, 20.0).add(0.0, 30.0).add(0.0, 600.0, Standing.Mode.PARKED)  // shops: 630 s
-        t = t.add(50.0, 10.0).add(0.0, 5.0)                               // last stop, still going
+        t = t.add(20.0, 15.0).add(0.0, 4.0).add(25.0, 10.0)              // 4-way stop: 4 s, not a stop
+        assertEquals(2, t.stops)
+        t = t.add(50.0, 10.0).add(0.0, 5.0)                               // last stop, 5 s so far
+        assertEquals(2, t.stops)
+        t = t.add(0.0, 5.0)                                               // reaches 10 s: now it counts
         assertEquals(3, t.stops)
         assertEquals(85.0, t.topKmh, 1e-9)
         assertEquals(630.0, t.longestStopS, 1e-9)
-        assertEquals(5.0, t.stopS, 1e-9)
+        assertEquals(10.0, t.stopS, 1e-9)
         assertEquals(4800, t.withRpm(4800).withRpm(900).peakRpm)
     }
 
