@@ -247,9 +247,16 @@ object TripMeter {
     private var tickKmh = 0.0
     private val standing = Standing()
     private var doorOpen = false
+    private val lastRaw = HashMap<Int, String>()
 
     private val handler = object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(m: Message) {
+            // Hunting the bonnet warning: log every other 0x501 report raw, whenever it changes.
+            // ponytail: unbounded if some report ticks constantly; drop that arg1 here if the log fills.
+            if (m.what == 0x501 && m.arg1 != 22 && m.arg1 != 80) (m.obj as? ByteArray)?.let { raw ->
+                val hex = raw.joinToString(" ") { "%02x".format(it) }
+                if (lastRaw.put(m.arg1, hex) != hex) Log.i(TAG, "car 0x501/${m.arg1}: $hex")
+            }
             if (m.what != 0x501 || (m.arg1 != 22 && m.arg1 != 80 && m.arg1 != 36)) return
             val b = m.obj as? ByteArray ?: return
             if (b.isEmpty() || (m.arg1 != 36 && b.size < 2)) return
@@ -379,6 +386,10 @@ object TripMeter {
             c.getMethod("addHandler", String::class.java, Handler::class.java).invoke(t, TAG, handler)
             c.getMethod("start").invoke(t)
             tw = t
+            // The car only reports speed on change when stopped, so after a restart it may stay silent.
+            // Assume standing until it speaks; a moving car reports within ~1 s, and pickGauges still
+            // prefers GPS when GPS reads 15 km/h or more.
+            if (speedKmh.value == null) { speedKmh.value = 0.0; lastCarMs = SystemClock.elapsedRealtime() }
         }
         rc == 0
     } catch (e: Throwable) {

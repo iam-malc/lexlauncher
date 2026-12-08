@@ -15,8 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -142,10 +144,15 @@ private fun TripPage(
         Triple("PEAK RPM", if (t.peakRpm > 0) "%,d".format(t.peakRpm) else "—", ""), last
     )
     val bar: @Composable (Float) -> Unit = { h -> SplitBar(t, h, c) }
+    // Bigger than the layout's own size (3×3 vs 2×2): the whole layout grows with the tile. 3×2 is no
+    // taller than 2×2, so it can't grow; the stats take the extra width instead (owner, 2026-12-08).
+    val grow = minOf(spanX / (if (spanX >= 2) 2f else 1f), spanY / (if (spanY >= 2) 2f else 1f))
+    val wide = spanX >= 3 && spanY >= 2 && grow == 1f
+    val d = LocalDensity.current
     // ponytail: needs are estimates at text scale 1 (monospace ≈ 0.6 em per character); ShrinkToFit only ever shrinks
-    when {
+    CompositionLocalProvider(LocalDensity provides Density(d.density * grow, d.fontScale)) { when {
         spanX >= 2 && spanY >= 2 -> LcdPanel(c) {
-            ShrinkToFit(needW = 330f, needH = 190f) {
+            ShrinkToFit(needW = if (wide) 420f else 330f, needH = 190f) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                         Label(title, c)
@@ -163,7 +170,13 @@ private fun TripPage(
                         Label(since, c, size = 5.5.sp)
                     }
                     Box(Modifier.width(1.dp).fillMaxHeight().background(c.border))
-                    Column(Modifier.weight(0.75f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
+                    if (wide) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
+                        stats.chunked(2).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                row.forEach { (k, v, u) -> Column(Modifier.weight(1f)) { Label(k, c, size = 8.sp); ValueUnit(v, u, 21.sp, c) } }
+                            }
+                        }
+                    } else Column(Modifier.weight(0.75f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
                         stats.forEach { (k, v, u) -> Column { Label(k, c); ValueUnit(v, u, 15.sp, c) } }
                     }
                 }
@@ -230,7 +243,7 @@ private fun TripPage(
                 }
             }
         }
-    }
+    } }
 }
 
 /** Moving / idling / parked as one bar, each part as long as its share of the time. */

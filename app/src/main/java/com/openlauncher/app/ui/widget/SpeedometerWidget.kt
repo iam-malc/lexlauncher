@@ -82,15 +82,6 @@ fun SpeedometerWidget(
     val revCol = lerp(blue, accent, warmth.toFloat())
     val speedText = speed?.let { "%.0f".format(it) } ?: "—"
 
-    if (digitalOnly) {
-        Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(speedText, color = fg, fontSize = 54.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.5).sp)
-            Spacer(Modifier.height(2.dp))
-            Text(unit, color = c.sub, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        }
-        return
-    }
-
     val v = Vals(
         speed = speedAnim, vmax = vmax, rpm = if (gauges.rpm != null) rpmAnim else 0f, speedText = speedText, unit = unit,
         rpmText = gauges.rpm?.let { "%,d".format(it) } ?: "—",
@@ -102,6 +93,7 @@ fun SpeedometerWidget(
     val base = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal)
     Canvas(modifier.fillMaxSize()) {
         when {
+            digitalOnly -> digital(v, c, tm, base)
             spanX >= 2 && spanY >= 2 -> two(M.fit(size, 628f, 381f), v, c, tm, base)
             spanX >= 2 -> wide(M.fit(size, 628f, 186f), v, c, tm, base)
             spanY >= 2 -> tall(M.fit(size, 310f, 381f), v, c, tm, base)
@@ -178,6 +170,31 @@ private fun DrawScope.small(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: Text
     text(m, tm, base, "RPM", 18f, 122f, 11f, c.sub, baseline = true, ls = 3f)
     text(m, tm, base, v.rpmText, 292f, 122f, 16f, v.rpmColor, baseline = true, align = 1)
     bar(m, 18f, 136f, 274f, 16f, 2f, v.rpm, c, v.revCol)
+}
+
+/**
+ * Digital only (canvas board "Speed tile: digital mode with revs"): speed and revs as numbers,
+ * side by side on wide tiles, revs under the speed on narrow ones, filling the tile below its label.
+ */
+private fun DrawScope.digital(v: Vals, c: Cols, tm: TextMeasurer, base: TextStyle) {
+    val top = 21.dp.toPx(); val pad = 9.dp.toPx()   // 28 / 12 px on the mockup: clear of the SPEED label
+    val side = size.width / size.height >= 1.2f
+    val vw = if (side) 600f else 300f; val vh = if (side) 300f else 380f
+    val u = min((size.width - 2 * pad) / vw, (size.height - top - pad) / vh)
+    val m = M((size.width - vw * u) / 2, top + (size.height - top - pad - vh * u) / 2, u)
+    if (side) {
+        text(m, tm, base, v.speedText, 150f, 135f, 120f, c.fg, center = true, ls = -4f)
+        text(m, tm, base, v.unit, 150f, 217f, 16f, c.sub, center = true, ls = 3f)
+        drawRect(c.track, Offset(m.x(299f), m.y(70f)), Size(m.d(2f), m.d(160f)))
+        text(m, tm, base, v.rpmText, 450f, 135f, 72f, v.rpmColor, center = true, ls = -2f)
+        text(m, tm, base, "RPM", 450f, 193f, 16f, c.sub, center = true, ls = 3f)
+    } else {
+        text(m, tm, base, v.speedText, 150f, 126f, 110f, c.fg, center = true, ls = -4f)
+        text(m, tm, base, v.unit, 150f, 201f, 15f, c.sub, center = true, ls = 3f)
+        drawRect(c.track, Offset(m.x(70f), m.y(262f)), Size(m.d(160f), m.d(2f)))
+        text(m, tm, base, v.rpmText, 150f, 314f, 52f, v.rpmColor, center = true, ls = -1f)
+        text(m, tm, base, "RPM", 150f, 355f, 14f, c.sub, center = true, ls = 3f)
+    }
 }
 
 /** A 240° dial like the old arc: track, red band from [red], fill to [value], ticks, labels. */
