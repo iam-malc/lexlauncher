@@ -181,6 +181,7 @@ object TripMeter {
                 }
                 State.RUNNING -> when {
                     kmh == 0.0 -> state = State.READY
+                    ms - startMs > MAX_MS -> state = State.READY   // a gentle pull-away, not a run: wait for the next stop
                     kmh >= 100 -> {
                         val cross = lastMs + (ms - lastMs) * ((100 - lastKmh) / (kmh - lastKmh)).coerceIn(0.0, 1.0)
                         result = (cross - startMs) / 1000.0
@@ -192,6 +193,8 @@ object TripMeter {
             lastMs = ms
             return result
         }
+
+        companion object { const val MAX_MS = 30_000L }   // IS250 does ~8.5 s; a "736 s" best was a never-stopped drive
     }
 
     /**
@@ -371,7 +374,7 @@ object TripMeter {
         journey.value = get("j")
         total.value = get("t")
         lastDataWall = p.getLong("last_data_wall", 0L)
-        bestSprintS.value = p.getString("best_sprint", null)?.toDoubleOrNull()
+        bestSprintS.value = p.getString("best_sprint", null)?.toDoubleOrNull()?.takeIf { it <= Sprint.MAX_MS / 1000.0 }
     }
 
     /** Loads the saved trips and subscribes; false if the firmware refused. Never throws. */

@@ -40,6 +40,9 @@ class TripMeterTest {
         assertEquals(TripMeter.Sprint.State.READY, s.state)
         assertNull(s.onSpeed(30.0, 6_000))          // a new run starts from here
         assertEquals(TripMeter.Sprint.State.RUNNING, s.state)
+        assertNull(s.onSpeed(60.0, 40_000))         // still under 100 after 30 s: not a run
+        assertEquals(TripMeter.Sprint.State.READY, s.state)
+        assertNull(s.onSpeed(110.0, 50_000))        // reaching 100 later doesn't count
     }
 
     // CAR-8: overnight warm-up not counted; lights = idling; door opened = parked;

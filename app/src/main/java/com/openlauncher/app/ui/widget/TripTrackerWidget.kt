@@ -66,6 +66,7 @@ fun TripTrackerWidget(
     val bestSprint by TripMeter.bestSprintS.collectAsState()
 
     val pager = rememberPagerState(pageCount = { 3 })
+    val grow = minOf(spanX / (if (spanX >= 2) 2f else 1f), spanY / (if (spanY >= 2) 2f else 1f))
     var confirmReset by remember { mutableStateOf(false) }
     LaunchedEffect(confirmReset) { if (confirmReset) { delay(3_000); confirmReset = false } }
     LaunchedEffect(pager.currentPage) { confirmReset = false }
@@ -81,12 +82,14 @@ fun TripTrackerWidget(
             pageSpacing = 8.dp,
             modifier = Modifier.fillMaxWidth().weight(1f)
         ) { page ->
-            when (page) {
+            // Bigger than the layout's own size (3×3 vs 2×2): every page grows with the tile (owner, 2026-12-08)
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density * grow, d.fontScale)) { when (page) {
                 0 -> TripPage("THIS JOURNEY", journey, "SINCE ${since(journey.since, today = true)}",
                     if ((speed ?: 0.0) > 0) "MOVING" else "STOPPED", false, spanX, spanY, isMetric, c)
                 1 -> TripPage("TOTAL", total, "SINCE ${since(total.since, today = false)}", "", true, spanX, spanY, isMetric, c)
                 else -> SprintPage(speed, sprint, lastSprint, bestSprint, isMetric, c)
-            }
+            } }
         }
 
         Spacer(Modifier.height(6.dp))
@@ -144,13 +147,10 @@ private fun TripPage(
         Triple("PEAK RPM", if (t.peakRpm > 0) "%,d".format(t.peakRpm) else "—", ""), last
     )
     val bar: @Composable (Float) -> Unit = { h -> SplitBar(t, h, c) }
-    // Bigger than the layout's own size (3×3 vs 2×2): the whole layout grows with the tile. 3×2 is no
-    // taller than 2×2, so it can't grow; the stats take the extra width instead (owner, 2026-12-08).
-    val grow = minOf(spanX / (if (spanX >= 2) 2f else 1f), spanY / (if (spanY >= 2) 2f else 1f))
-    val wide = spanX >= 3 && spanY >= 2 && grow == 1f
-    val d = LocalDensity.current
+    // 3×2 is no taller than 2×2, so it can't grow; the stats take the extra width instead (owner, 2026-12-08)
+    val wide = spanX >= 3 && spanY == 2
     // ponytail: needs are estimates at text scale 1 (monospace ≈ 0.6 em per character); ShrinkToFit only ever shrinks
-    CompositionLocalProvider(LocalDensity provides Density(d.density * grow, d.fontScale)) { when {
+    when {
         spanX >= 2 && spanY >= 2 -> LcdPanel(c) {
             ShrinkToFit(needW = if (wide) 420f else 330f, needH = 190f) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -243,7 +243,7 @@ private fun TripPage(
                 }
             }
         }
-    } }
+    }
 }
 
 /** Moving / idling / parked as one bar, each part as long as its share of the time. */
