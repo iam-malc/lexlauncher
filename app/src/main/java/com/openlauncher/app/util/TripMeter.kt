@@ -21,7 +21,8 @@ internal fun parkedS(lastWall: Long, wall: Long, lastKmh: Double): Double {
 }
 
 /** What the speed tile shows (lexus.51): speed and where it came from, revs. */
-data class Gauges(val kmh: Double?, val fromGps: Boolean, val rpm: Int?)
+/** [engineS]: seconds since the engine was last started, null while it's off. */
+data class Gauges(val kmh: Double?, val fromGps: Boolean, val rpm: Int?, val engineS: Long? = null)
 
 /**
  * The car's speed while it keeps reporting (~1/s while moving, so 3 s of silence means the
@@ -240,6 +241,9 @@ object TripMeter {
     /** elapsedRealtime of the last speed or rpm report, and of the last rpm report; 0 = never. */
     @Volatile var lastCarMs = 0L; private set
     @Volatile var lastRpmMs = 0L; private set
+    /** When the engine last started: revs back after 5 s without (owner, 2026-12-08). ponytail: a launcher restart mid-run restarts the count. */
+    @Volatile var engineStartMs = 0L; private set
+    private var lastRunningMs = 0L
     val sprintState = MutableStateFlow(Sprint.State.READY)
     val lastSprintS = MutableStateFlow<Double?>(null)
     val bestSprintS = MutableStateFlow<Double?>(null)
@@ -286,6 +290,7 @@ object TripMeter {
             if (m.arg1 == 80) {
                 val r = (b[0].toInt() and 0xff) or ((b[1].toInt() and 0xff) shl 8)
                 lastRpmMs = now
+                if (r > 0) { if (now - lastRunningMs > 5_000) engineStartMs = now; lastRunningMs = now }
                 rpm.value = r
                 warmUp.onRpm(r, kmh, now)
                 warmth.value = warmUp.warmth

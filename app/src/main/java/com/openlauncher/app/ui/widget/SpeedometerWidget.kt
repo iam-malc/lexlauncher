@@ -39,7 +39,7 @@ private const val REDLINE = 6500f
 
 /**
  * Speed tile (lexus.51, canvas "Speed Tile with Rev Counter"): revs on the left, speed on the
- * right, this journey's drive time between them and its average under the speed dial. Smaller
+ * right, the engine's running time between them (coloured like the revs) and its average under the speed dial. Smaller
  * tiles keep the speed dial and turn the revs into a bar; at 1×1 both are bars. Speed is the
  * car's (corrected against GPS), GPS only when the car's feed stops ([Gauges]). Revs come
  * once a second, so the needles glide over a second to each new reading.
@@ -87,7 +87,7 @@ fun SpeedometerWidget(
         rpmText = gauges.rpm?.let { "%,d".format(it) } ?: "—",
         rpmColor = if ((gauges.rpm ?: 0) >= REDLINE) c.red else lerp(blue, fg, warmth.toFloat()), revCol = revCol,
         avg = "%.0f".format(journey.avgKmh * toUnit), avgUnit = if (isMetric) "KM/H" else "MPH",
-        drive = dur(journey.movingS)
+        engine = gauges.engineS?.let { dur(it.toDouble()) } ?: "—"
     )
     val tm = rememberTextMeasurer(cacheSize = 64)   // ~45 labels a frame while the needles glide
     val base = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal)
@@ -106,7 +106,7 @@ private data class Cols(val fg: Color, val sub: Color, val track: Color, val tic
 
 private data class Vals(
     val speed: Float, val vmax: Float, val rpm: Float, val speedText: String, val unit: String,
-    val rpmText: String, val rpmColor: Color, val avg: String, val avgUnit: String, val drive: String,
+    val rpmText: String, val rpmColor: Color, val avg: String, val avgUnit: String, val engine: String,
     val revCol: Color
 )
 
@@ -130,8 +130,8 @@ private fun DrawScope.two(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: TextSt
     text(m, tm, base, "RPM", 157f, 205f, 12f, c.sub, center = true, ls = 3f)
     text(m, tm, base, v.speedText, 471f, 175f, 50f, c.fg, center = true, ls = -1f)
     text(m, tm, base, v.unit, 471f, 213f, 12f, c.sub, center = true, ls = 3f)
-    text(m, tm, base, "DRIVE", 314f, 57f, 10f, c.sub, center = true, ls = 2f)
-    text(m, tm, base, v.drive, 314f, 76f, 18f, c.fg, center = true)
+    text(m, tm, base, "ENGINE", 314f, 57f, 10f, c.sub, center = true, ls = 2f)
+    text(m, tm, base, v.engine, 314f, 76f, 18f, v.rpmColor, center = true)
     text(m, tm, base, "RPM × 1000", 157f, 287f, 11f, c.sub, center = true, ls = 2f)
     text(m, tm, base, "AVG SPEED", 471f, 278f, 10f, c.sub, center = true, ls = 2f)
     pair(m, tm, base, v.avg, 20f, c.fg, v.avgUnit, 12f, c.sub, 471f, 304f, 0)
@@ -146,7 +146,7 @@ private fun DrawScope.wide(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: TextS
     text(m, tm, base, v.rpmText, 420f, 68f, 20f, v.rpmColor, baseline = true, align = 1)
     bar(m, 18f, 82f, 402f, 22f, 3f, v.rpm, c, v.revCol)
     barLabels(m, 18f, 402f, 118f, c, tm, base)
-    pair(m, tm, base, "DRIVE", 10f, c.sub, v.drive, 14f, c.fg, 219f, 165f, 0, lsA = 2f)
+    pair(m, tm, base, "ENGINE", 10f, c.sub, v.engine, 14f, v.rpmColor, 219f, 165f, 0, lsA = 2f)
 }
 
 private fun DrawScope.tall(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: TextStyle) {
@@ -158,11 +158,11 @@ private fun DrawScope.tall(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: TextS
     text(m, tm, base, v.rpmText, 292f, 258f, 20f, v.rpmColor, baseline = true, align = 1)
     bar(m, 18f, 272f, 274f, 22f, 2f, v.rpm, c, v.revCol)
     barLabels(m, 18f, 274f, 308f, c, tm, base)
-    pair(m, tm, base, "DRIVE", 10f, c.sub, v.drive, 16f, c.fg, 155f, 348f, 0, lsA = 2f)
+    pair(m, tm, base, "ENGINE", 10f, c.sub, v.engine, 16f, v.rpmColor, 155f, 348f, 0, lsA = 2f)
 }
 
 private fun DrawScope.small(m: M, v: Vals, c: Cols, tm: TextMeasurer, base: TextStyle) {
-    pair(m, tm, base, "DRIVE", 10f, c.sub, v.drive, 15f, c.fg, 292f, 25f, 1, lsA = 2f)
+    pair(m, tm, base, "ENGINE", 10f, c.sub, v.engine, 15f, v.rpmColor, 292f, 25f, 1, lsA = 2f)
     pair(m, tm, base, v.speedText, 44f, c.fg, v.unit, 11f, c.sub, 18f, 72f, -1, lsB = 2f)
     drawRect(c.track, Offset(m.x(18f), m.y(86f)), Size(m.d(274f), m.d(10f)))
     val fill = 274f * (v.speed / v.vmax).coerceIn(0f, 1f)

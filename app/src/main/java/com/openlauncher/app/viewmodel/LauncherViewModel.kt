@@ -666,7 +666,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val now = android.os.SystemClock.elapsedRealtime()
             fun age(ms: Long) = if (ms == 0L) Long.MAX_VALUE else now - ms
             val fix = location.value?.takeIf { it.gps && now - it.atMs < 2_000 }
-            emit(com.openlauncher.app.util.pickGauges(tm.speedKmh.value, age(tm.lastCarMs), tm.rpm.value, age(tm.lastRpmMs), fix?.let { it.speedMps * 3.6 }))
+            val g = com.openlauncher.app.util.pickGauges(tm.speedKmh.value, age(tm.lastCarMs), tm.rpm.value, age(tm.lastRpmMs), fix?.let { it.speedMps * 3.6 })
+            emit(if ((g.rpm ?: 0) > 0 && tm.engineStartMs > 0) g.copy(engineS = (now - tm.engineStartMs) / 1000) else g)
             delay(500)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.openlauncher.app.util.Gauges(null, false, null))
