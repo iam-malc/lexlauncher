@@ -227,6 +227,7 @@ class MainActivity : ComponentActivity() {
                             vm.cancelShortcutPicker()
                             vm.cancelCarPlayPicker()
                             vm.exitRearrangeMode()
+                            if (dest == NavDestination.SETTINGS) com.openlauncher.app.ui.screen.settingsTapMs = android.os.SystemClock.elapsedRealtime()
                             vm.navigate(dest)
                         }
                         // ponytail: sidebar follows UI Scale fully (upstream damped it to 35%, which left
@@ -374,7 +375,8 @@ class MainActivity : ComponentActivity() {
                                         onReset  = { vm.resetSettings() },
                                         backups  = backups,
                                         onBackup = { vm.backupSettings() },
-                                        onRestore = { b -> vm.restoreSettings(b) }
+                                        onRestore = { b -> vm.restoreSettings(b) },
+                                        apps      = apps
                                     )
                                 }
                               }

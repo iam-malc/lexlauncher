@@ -12,11 +12,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,7 +41,6 @@ import com.openlauncher.app.data.gridRows
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.data.GradientDirection
-import com.openlauncher.app.data.UnitSystem
 import com.openlauncher.app.ui.theme.LocalDayMode
 import com.openlauncher.app.util.SunriseSunset
 import kotlinx.coroutines.launch
@@ -54,6 +50,12 @@ import com.openlauncher.app.ui.components.ColorPickerDialog
 import com.openlauncher.app.ui.components.ConfirmDialog
 
 // Resolved at call site via LocalDayMode — see SettingsDivider / SettingsSection
+
+/** elapsedRealtime of the Settings tap (MainActivity.navigateTo), for the LexSettings "opened in" line; 0 = logged. */
+internal var settingsTapMs = 0L
+
+/** The sections, in screen order: one LazyColumn item each (keyed by title), and the index on the left. */
+private val SECTIONS = listOf("Permissions", "Vehicle", "Sidebar", "Back Button", "Appearance", "Typography", "Nav", "Diagnostics", "Maintenance")
 
 @Composable
 fun SettingsScreen(
@@ -65,9 +67,15 @@ fun SettingsScreen(
     backups: List<com.openlauncher.app.data.SettingsBackup> = emptyList(),
     onBackup: () -> Unit = {},
     onRestore: (com.openlauncher.app.data.SettingsBackup) -> Unit = {},
+    apps: List<com.openlauncher.app.model.AppInfo> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        if (settingsTapMs > 0) android.util.Log.i("LexSettings", "opened in ${android.os.SystemClock.elapsedRealtime() - settingsTapMs} ms")
+        settingsTapMs = 0
+    }
     // 0 closed, 1 "Reset all settings?", 2 "Are you sure?" (buttons swapped: a double tap lands on Cancel)
     var resetStep             by remember { mutableIntStateOf(0) }
     var restorePick           by remember { mutableStateOf<com.openlauncher.app.data.SettingsBackup?>(null) }
@@ -99,8 +107,14 @@ fun SettingsScreen(
     val isDayMode = LocalDayMode.current
     val screenBg  = MaterialTheme.colorScheme.background
 
-    val scroll  = rememberScrollState()
-    val tracker = remember { SectionTracker(scroll) }
+    // Lazy (lexus.63): opening Settings composed every row at once, seconds on the unit (owner, 2026-12-09)
+    val list    = androidx.compose.foundation.lazy.rememberLazyListState()
+    val tracker = remember { SectionTracker(list) }
+    // Hoisted out of their sections: a lazy item leaves composition when scrolled away
+    var calibrationStatus    by remember { mutableStateOf<String?>(null) }
+    val coroutineScope       = rememberCoroutineScope()
+    var isCalibratingCompass by remember { mutableStateOf(false) }
+    var compassCountdown     by remember { mutableIntStateOf(0) }
 
     Box(
         modifier = modifier
@@ -110,19 +124,17 @@ fun SettingsScreen(
     // Section list on the left (tap to jump, follows the scroll); settings on the right
     Row(Modifier.fillMaxSize()) {
     SectionIndex(tracker, accent, isDayMode)
-    CompositionLocalProvider(LocalSectionTracker provides tracker) {
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .onGloballyPositioned { tracker.viewportTop = it.positionInRoot().y }
-            .verticalScroll(scroll)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+    androidx.compose.foundation.lazy.LazyColumn(
+        state               = list,
+        modifier            = Modifier.weight(1f).fillMaxHeight(),
+        contentPadding      = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        fun section(title: String, content: @Composable ColumnScope.() -> Unit) =
+            item(key = title) { SettingsSection(title, content) }
 
         // ── Permissions ──────────────────────────────────────────────────────
-        SettingsSection("Permissions") {
+        section("Permissions") {
             val isMediaConnected by com.openlauncher.app.service.MediaListenerService.isConnected.collectAsState()
 
             // Bumped on ON_RESUME so statuses refresh when the user returns from
@@ -157,6 +169,18 @@ fun SettingsScreen(
                 ActivityResultContracts.RequestMultiplePermissions()
             ) { permissionRefresh++ }
 
+            val backServiceOn = remember(permissionRefresh) {
+                com.openlauncher.app.service.BackKeyService.isEnabled(context)
+            }
+            // Owner 2026-12-09: one line while all four are granted; the rows show when one is missing or on tap
+            var expanded by remember { mutableStateOf(false) }
+            if (isDefaultLauncher && isMediaConnected && backServiceOn && hasLocation && !expanded) SettingsButton(
+                label    = "All permissions granted",
+                sublabel = "Default launcher, notification access, Back Button service, location · tap to see them",
+                icon     = Icons.Default.CheckCircle,
+                accent   = accent,
+                onClick  = { expanded = true }
+            ) else {
             SettingsButton(
                 label    = "Set as Default Launcher",
                 sublabel = if (isDefaultLauncher) "Active — Open Launcher is the home app"
@@ -208,9 +232,6 @@ fun SettingsScreen(
                     )
                 }
             )
-            val backServiceOn = remember(permissionRefresh) {
-                com.openlauncher.app.service.BackKeyService.isEnabled(context)
-            }
             SettingsDivider()
             SettingsButton(
                 label    = "Back Button Service",
@@ -254,10 +275,11 @@ fun SettingsScreen(
                     }
                 }
             )
+            }   // end of the four permission rows
         }
 
         // ── Vehicle Name ─────────────────────────────────────────────────────
-        SettingsSection("Vehicle") {
+        section("Vehicle") {
             var nameInput by remember(settings.vehicleName) { mutableStateOf(settings.vehicleName) }
             SettingsRow(
                 label    = "Vehicle Name",
@@ -284,6 +306,20 @@ fun SettingsScreen(
 
             SettingsDivider()
 
+            // Owner 2026-12-09: rarely changed, so one line until tapped
+            var sidebarOpen by remember { mutableStateOf(false) }
+            val sidebarSide = when (settings.sidebarPosition) {
+                SidebarPosition.LEFT   -> "Left"
+                SidebarPosition.RIGHT  -> "Right"
+                SidebarPosition.BOTTOM -> "Bottom"
+            }
+            if (!sidebarOpen) SettingsButton(
+                label    = "Sidebar position: $sidebarSide",
+                sublabel = "Tap to change",
+                icon     = Icons.Default.SwapHoriz,
+                accent   = accent,
+                onClick  = { sidebarOpen = true }
+            ) else {
             SettingsRow(
                 label    = "Sidebar Position",
                 sublabel = when (settings.sidebarPosition) {
@@ -332,6 +368,7 @@ fun SettingsScreen(
                     )
                 }
             }
+            }
 
             SettingsDivider()
 
@@ -343,46 +380,6 @@ fun SettingsScreen(
                 Switch(
                     checked         = settings.showSystemBars,
                     onCheckedChange = { onUpdate { copy(showSystemBars = it) } },
-                    colors          = switchColors(accent)
-                )
-            }
-
-            SettingsDivider()
-
-            SettingsRow(label = "Unit System", sublabel = if (settings.unitSystem == UnitSystem.METRIC) "Metric (°C, km)" else "Imperial (°F, mi)", icon = Icons.Default.Straighten) {
-                Row {
-                    FilterChip(
-                        selected = settings.unitSystem == UnitSystem.METRIC,
-                        onClick  = { onUpdate { copy(unitSystem = UnitSystem.METRIC) } },
-                        label    = { Text("Metric", fontSize = 11.sp) },
-                        colors   = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = accent,
-                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
-                        )
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    FilterChip(
-                        selected = settings.unitSystem == UnitSystem.IMPERIAL,
-                        onClick  = { onUpdate { copy(unitSystem = UnitSystem.IMPERIAL) } },
-                        label    = { Text("Imperial", fontSize = 11.sp) },
-                        colors   = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = accent,
-                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
-                        )
-                    )
-                }
-            }
-
-            SettingsDivider()
-
-            SettingsRow(
-                label    = "Read Station from TopWay Radio",
-                sublabel = "Experimental · shows band, frequency and station on the radio panel",
-                icon     = Icons.Default.Radio
-            ) {
-                Switch(
-                    checked         = settings.readTopwayRadio,
-                    onCheckedChange = { onUpdate { copy(readTopwayRadio = it) } },
                     colors          = switchColors(accent)
                 )
             }
@@ -404,7 +401,7 @@ fun SettingsScreen(
         }
 
         // ── Sidebar Shortcuts ─────────────────────────────────────────────────
-        SettingsSection("Sidebar") {
+        section("Sidebar") {
             settings.shortcuts.forEachIndexed { index, shortcut ->
                 if (index > 0) SettingsDivider()
                 SettingsRow(
@@ -443,14 +440,13 @@ fun SettingsScreen(
         }
 
         // ── Back Button ──────────────────────────────────────────────────────
-        SettingsSection("Back Button") {
+        section("Back Button") {
             var showAll by remember { mutableStateOf(false) }
-            val apps = remember {
-                val pm = context.packageManager
-                pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-                    .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
-                    .filter { it.first != context.packageName }
-                    .distinctBy { it.first }
+            // The App Library's list (LauncherViewModel.apps, loaded once off the main thread), not a
+            // PackageManager query on every open: that ran in composition and slowed opening Settings
+            val apps = remember(apps) {
+                apps.filter { it.hasLauncherIcon && it.packageName != context.packageName }
+                    .map { it.packageName to it.appName }
                     .sortedBy { it.second.lowercase() }
             }
             SettingsButton(
@@ -475,7 +471,7 @@ fun SettingsScreen(
         }
 
         // ── Appearance ───────────────────────────────────────────────────────
-        SettingsSection("Appearance") {
+        section("Appearance") {
             // Display Mode
             SettingsRow(
                 label    = "Display Mode",
@@ -793,7 +789,7 @@ fun SettingsScreen(
         }
 
         // ── Typography ───────────────────────────────────────────────────────
-        SettingsSection("Typography") {
+        section("Typography") {
             SettingsRow(label = "Font", sublabel = fontDisplayName(settings.appFont), icon = Icons.Default.FontDownload) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     com.openlauncher.app.data.AppFont.entries.forEach { font ->
@@ -857,13 +853,224 @@ fun SettingsScreen(
             }
         }
 
-        // ── GPS & Calibration ───────────────────────────────────────────────
-        SettingsSection("GPS & Calibration") {
-            var calibrationStatus by remember { mutableStateOf<String?>(null) }
-            val coroutineScope = rememberCoroutineScope()
-            var isCalibratingCompass by remember { mutableStateOf(false) }
-            var compassCountdown by remember { mutableIntStateOf(0) }
+        // ── Nav ──────────────────────────────────────────────────────────────
+        section("Nav") {
+            // Re-checked on every resume: the owner comes back from the permission screens
+            var resumes by remember { mutableIntStateOf(0) }
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { resumes++ }
+            val canDraw = remember(resumes) { com.openlauncher.app.nav.CornerOverlay.canDraw(context) }
+            val a11yOn  = remember(resumes) { com.openlauncher.app.service.BackKeyService.isEnabled(context) }
+            val missing = listOfNotNull(
+                "Display over other apps".takeIf { !canDraw },
+                "the \"Open Launcher Back Button\" accessibility service".takeIf { !a11yOn },
+            )
+            SettingsRow(
+                label    = "Corner controls over OsmAnd+",
+                sublabel = if (settings.cornerOverOsmand && missing.isNotEmpty()) "Needs ${missing.joinToString(" and ")}"
+                           else "Song, play/pause, mute and 50% / 25% volume in the top-right corner while OsmAnd+ is in front",
+                icon     = Icons.Default.Navigation
+            ) {
+                Switch(
+                    checked         = settings.cornerOverOsmand,
+                    onCheckedChange = { on ->
+                        onUpdate { copy(cornerOverOsmand = on) }
+                        if (on && !canDraw) runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    },
+                    colors          = switchColors(accent)
+                )
+            }
+        }
 
+        // ── Diagnostics ──────────────────────────────────────────────────────
+        section("Diagnostics") {
+            val diag  = com.openlauncher.app.util.Diagnostics
+            val scope = rememberCoroutineScope()
+            val pkg   = context.packageName
+            fun hasStorage() = androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+            // Read once when this section shows, then every 2 s only while the Logs dialog is open
+            // (stick in/out, log growth). ponytail: a FileObserver / USB mount broadcast if it ever needs to be instant
+            var logsOpen   by remember { mutableStateOf(false) }
+            var keptAlive  by remember { mutableStateOf(false) }
+            var osmKept    by remember { mutableStateOf(false) }
+            var keepError  by remember { mutableStateOf<String?>(null) }
+            var stickOk    by remember { mutableStateOf(false) }
+            var logBytes   by remember { mutableLongStateOf(0L) }
+            val save       by diag.saveState.collectAsState()
+            var sysRec     by remember { mutableStateOf(false) }
+            var termuxErr  by remember { mutableStateOf<String?>(null) }
+            var storageOk  by remember { mutableStateOf(hasStorage()) }
+            LaunchedEffect(logsOpen) {
+                while (true) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        storageOk = hasStorage()
+                        keptAlive = diag.isKeptAlive(pkg)
+                        osmKept   = diag.isKeptAlive(com.openlauncher.app.nav.OsmAnd.PACKAGE)
+                        stickOk   = diag.stickWritable()
+                        logBytes  = diag.logsBytes(context)
+                        sysRec    = diag.systemLogsRecording()
+                    }
+                    if (!logsOpen) break
+                    delay(2_000)
+                }
+            }
+
+            fun applyKeep(on: Boolean, p: String = pkg) = scope.launch {
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    diag.setKeptAlive(p, on).also {
+                        keptAlive = diag.isKeptAlive(pkg)
+                        osmKept   = diag.isKeptAlive(com.openlauncher.app.nav.OsmAnd.PACKAGE)
+                    }
+                }
+                keepError = r.exceptionOrNull()?.let { "Couldn't change the file: ${it.message}" }
+            }
+            // Android asks the user once whether LexLauncher may run commands in Termux
+            val termuxPermission = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) onUpdate { copy(systemLogs = true) }
+                else termuxErr = "Not allowed (or Termux isn't installed)"
+            }
+            var afterGrant by remember { mutableStateOf<(() -> Unit)?>(null) }
+            val storagePermission = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                storageOk = granted
+                if (granted) afterGrant?.invoke() else keepError = "Needs storage permission"
+                afterGrant = null
+            }
+
+            fun keep(on: Boolean, p: String = pkg) {
+                keepError = null
+                if (hasStorage()) applyKeep(on, p)
+                else {
+                    afterGrant = { applyKeep(on, p) }
+                    storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                }
+            }
+            SettingsRow(
+                label    = "Stay running when the car sleeps",
+                sublabel = keepError
+                    ?: if (!storageOk) "Needs storage permission"
+                    else if (keptAlive) "On · listed in ${diag.KEEP_FILE.path}"
+                    else "Off · TopWay closes LexLauncher when the car sleeps",
+                icon     = Icons.Default.Bedtime
+            ) {
+                Switch(
+                    checked         = keptAlive,
+                    onCheckedChange = { keep(it) },
+                    colors          = switchColors(accent)
+                )
+            }
+            SettingsDivider()
+            // TWService force-stops net.osmand.plus at ignition-off; listed, it's left running (NAV-8)
+            SettingsRow(
+                label    = "Keep OsmAnd+ running when the car sleeps",
+                sublabel = keepError   // same file as the switch above
+                    ?: if (!storageOk) "Needs storage permission"
+                    else if (osmKept) "On · listed in ${diag.KEEP_FILE.path}"
+                    else "Off · TopWay closes OsmAnd+ when the car sleeps",
+                icon     = Icons.Default.Bedtime
+            ) {
+                Switch(
+                    checked         = osmKept,
+                    onCheckedChange = { keep(it, com.openlauncher.app.nav.OsmAnd.PACKAGE) },
+                    colors          = switchColors(accent)
+                )
+            }
+            SettingsDivider()
+            // Owner 2026-12-09: the log switches live in one dialog
+            SettingsButton(
+                label    = "Logs",
+                sublabel = (if (settings.recordLogs) "Recording · ${logBytes / 1_000_000} MB" else "Not recording") +
+                           " · system logs " + (if (settings.systemLogs) "on" else "off"),
+                icon     = Icons.Default.Description,
+                accent   = accent,
+                onClick  = { logsOpen = true }
+            )
+            if (logsOpen) LexDialog(
+                isDayMode = isDayMode,
+                title     = "LOGS",
+                body      = "System logs (via Termux) are only needed while chasing a problem; launcher logs are enough day to day.",
+                onDismiss = { logsOpen = false },
+                content   = { _ -> Column {
+                    SettingsRow(
+                        label    = "Record logs",
+                        sublabel = if (settings.recordLogs) "Saving to unit memory · ${logBytes / 1_000_000} MB" else "Off",
+                        icon     = Icons.Default.Description
+                    ) {
+                        Switch(
+                            checked         = settings.recordLogs,
+                            onCheckedChange = { onUpdate { copy(recordLogs = it) } },
+                            colors          = switchColors(accent)
+                        )
+                    }
+
+                    SettingsDivider()
+                    SettingsRow(
+                        label    = "System logs (via Termux)",
+                        sublabel = termuxErr ?: when {
+                            !settings.systemLogs -> "Off · turn on when a test asks for it"
+                            !stickOk && !storageOk -> "On · needs storage permission or the stick"
+                            sysRec               -> "On · Termux records every app's log to the stick, or the unit's Download"
+                            else                 -> "On · not recording yet. If this stays, run termux-link-setup.sh in Termux once"
+                        },
+                        icon     = Icons.Default.Terminal
+                    ) {
+                        Switch(
+                            checked         = settings.systemLogs,
+                            onCheckedChange = { on ->
+                                termuxErr = null
+                                val allowed = androidx.core.content.ContextCompat.checkSelfPermission(context, diag.TERMUX_PERMISSION) ==
+                                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (!on || allowed) onUpdate { copy(systemLogs = on) }
+                                else termuxPermission.launch(diag.TERMUX_PERMISSION)
+                            },
+                            colors          = switchColors(accent)
+                        )
+                    }
+
+                    SettingsDivider()
+
+                    val saving = save == com.openlauncher.app.util.Diagnostics.SaveState.SAVING
+                    SettingsButton(
+                        label    = if (stickOk) "Save to stick" else "Save logs",
+                        sublabel = when {
+                            saving                  -> if (settings.systemLogs) "Saving… (Termux too, up to a minute)" else "Saving…"
+                            save == com.openlauncher.app.util.Diagnostics.SaveState.SAVED ||
+                                save == com.openlauncher.app.util.Diagnostics.SaveState.FAILED -> diag.saveMessage
+                            stickOk                 -> if (settings.systemLogs) "Launcher + system logs · same as the top-bar button"
+                                                       else "Launcher logs · same as the top-bar button"
+                            !storageOk              -> "Needs storage permission"
+                            else                    -> "No stick · saves to the unit's Download folder for a Wi-Fi pull"
+                        },
+                        icon     = Icons.Default.Usb,
+                        accent   = accent,
+                        onClick  = {
+                            if (saving) return@SettingsButton
+                            if (!storageOk) {
+                                afterGrant = { diag.save(context, settings.systemLogs) }
+                                storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                                return@SettingsButton
+                            }
+                            diag.save(context, settings.systemLogs)
+                        }
+                    )
+                } }
+            ) { c ->
+                Spacer(Modifier.weight(1f))
+                DialogSolid("DONE", c) { logsOpen = false }
+            }
+
+            SettingsDivider()
+            // GPS & Calibration, moved here (owner 2026-12-09): rarely needed
             // 1. Reset A-GPS Button
             SettingsButton(
                 label    = "Reset A-GPS Assistance Data",
@@ -943,217 +1150,8 @@ fun SettingsScreen(
             }
         }
 
-        // ── Nav ──────────────────────────────────────────────────────────────
-        SettingsSection("Nav") {
-            // Re-checked on every resume: the owner comes back from the permission screens
-            var resumes by remember { mutableIntStateOf(0) }
-            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { resumes++ }
-            val canDraw = remember(resumes) { com.openlauncher.app.nav.CornerOverlay.canDraw(context) }
-            val a11yOn  = remember(resumes) { com.openlauncher.app.service.BackKeyService.isEnabled(context) }
-            val missing = listOfNotNull(
-                "Display over other apps".takeIf { !canDraw },
-                "the \"Open Launcher Back Button\" accessibility service".takeIf { !a11yOn },
-            )
-            SettingsRow(
-                label    = "Corner controls over OsmAnd+",
-                sublabel = if (settings.cornerOverOsmand && missing.isNotEmpty()) "Needs ${missing.joinToString(" and ")}"
-                           else "Song, play/pause, mute and 50% / 25% volume in the top-right corner while OsmAnd+ is in front",
-                icon     = Icons.Default.Navigation
-            ) {
-                Switch(
-                    checked         = settings.cornerOverOsmand,
-                    onCheckedChange = { on ->
-                        onUpdate { copy(cornerOverOsmand = on) }
-                        if (on && !canDraw) runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
-                    },
-                    colors          = switchColors(accent)
-                )
-            }
-        }
-
-        // ── Diagnostics ──────────────────────────────────────────────────────
-        SettingsSection("Diagnostics") {
-            val diag  = com.openlauncher.app.util.Diagnostics
-            val scope = rememberCoroutineScope()
-            val pkg   = context.packageName
-            fun hasStorage() = androidx.core.content.ContextCompat.checkSelfPermission(
-                context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-
-            // ponytail: polled every 2 s while Settings is shown (covers resume, stick in/out,
-            // log growth); a FileObserver / USB mount broadcast if it ever needs to be instant
-            var keptAlive  by remember { mutableStateOf(false) }
-            var osmKept    by remember { mutableStateOf(false) }
-            var keepError  by remember { mutableStateOf<String?>(null) }
-            var stickOk    by remember { mutableStateOf(false) }
-            var logBytes   by remember { mutableLongStateOf(0L) }
-            val save       by diag.saveState.collectAsState()
-            var sysRec     by remember { mutableStateOf(false) }
-            var termuxErr  by remember { mutableStateOf<String?>(null) }
-            var storageOk  by remember { mutableStateOf(hasStorage()) }
-            LaunchedEffect(Unit) {
-                while (true) {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        storageOk = hasStorage()
-                        keptAlive = diag.isKeptAlive(pkg)
-                        osmKept   = diag.isKeptAlive(com.openlauncher.app.nav.OsmAnd.PACKAGE)
-                        stickOk   = diag.stickWritable()
-                        logBytes  = diag.logsBytes(context)
-                        sysRec    = diag.systemLogsRecording()
-                    }
-                    delay(2_000)
-                }
-            }
-
-            fun applyKeep(on: Boolean, p: String = pkg) = scope.launch {
-                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    diag.setKeptAlive(p, on).also {
-                        keptAlive = diag.isKeptAlive(pkg)
-                        osmKept   = diag.isKeptAlive(com.openlauncher.app.nav.OsmAnd.PACKAGE)
-                    }
-                }
-                keepError = r.exceptionOrNull()?.let { "Couldn't change the file: ${it.message}" }
-            }
-            // Android asks the user once whether LexLauncher may run commands in Termux
-            val termuxPermission = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission()
-            ) { granted ->
-                if (granted) onUpdate { copy(systemLogs = true) }
-                else termuxErr = "Not allowed (or Termux isn't installed)"
-            }
-            var afterGrant by remember { mutableStateOf<(() -> Unit)?>(null) }
-            val storagePermission = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission()
-            ) { granted ->
-                storageOk = granted
-                if (granted) afterGrant?.invoke() else keepError = "Needs storage permission"
-                afterGrant = null
-            }
-
-            fun keep(on: Boolean, p: String = pkg) {
-                keepError = null
-                if (hasStorage()) applyKeep(on, p)
-                else {
-                    afterGrant = { applyKeep(on, p) }
-                    storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                }
-            }
-            SettingsRow(
-                label    = "Stay running when the car sleeps",
-                sublabel = keepError
-                    ?: if (!storageOk) "Needs storage permission"
-                    else if (keptAlive) "On · listed in ${diag.KEEP_FILE.path}"
-                    else "Off · TopWay closes LexLauncher when the car sleeps",
-                icon     = Icons.Default.Bedtime
-            ) {
-                Switch(
-                    checked         = keptAlive,
-                    onCheckedChange = { keep(it) },
-                    colors          = switchColors(accent)
-                )
-            }
-            SettingsDivider()
-            // TWService force-stops net.osmand.plus at ignition-off; listed, it's left running (NAV-8)
-            SettingsRow(
-                label    = "Keep OsmAnd+ running when the car sleeps",
-                sublabel = keepError   // same file as the switch above
-                    ?: if (!storageOk) "Needs storage permission"
-                    else if (osmKept) "On · listed in ${diag.KEEP_FILE.path}"
-                    else "Off · TopWay closes OsmAnd+ when the car sleeps",
-                icon     = Icons.Default.Bedtime
-            ) {
-                Switch(
-                    checked         = osmKept,
-                    onCheckedChange = { keep(it, com.openlauncher.app.nav.OsmAnd.PACKAGE) },
-                    colors          = switchColors(accent)
-                )
-            }
-            SettingsDivider()
-            SettingsRow(
-                label    = "Record logs",
-                sublabel = if (settings.recordLogs) "Saving to unit memory · ${logBytes / 1_000_000} MB" else "Off",
-                icon     = Icons.Default.Description
-            ) {
-                Switch(
-                    checked         = settings.recordLogs,
-                    onCheckedChange = { onUpdate { copy(recordLogs = it) } },
-                    colors          = switchColors(accent)
-                )
-            }
-
-            SettingsDivider()
-            SettingsRow(
-                label    = "System logs (via Termux)",
-                sublabel = termuxErr ?: when {
-                    !settings.systemLogs -> "Off · turn on when a test asks for it"
-                    !stickOk && !storageOk -> "On · needs storage permission or the stick"
-                    sysRec               -> "On · Termux records every app's log to the stick, or the unit's Download"
-                    else                 -> "On · not recording yet. If this stays, run termux-link-setup.sh in Termux once"
-                },
-                icon     = Icons.Default.Terminal
-            ) {
-                Switch(
-                    checked         = settings.systemLogs,
-                    onCheckedChange = { on ->
-                        termuxErr = null
-                        val allowed = androidx.core.content.ContextCompat.checkSelfPermission(context, diag.TERMUX_PERMISSION) ==
-                            android.content.pm.PackageManager.PERMISSION_GRANTED
-                        if (!on || allowed) onUpdate { copy(systemLogs = on) }
-                        else termuxPermission.launch(diag.TERMUX_PERMISSION)
-                    },
-                    colors          = switchColors(accent)
-                )
-            }
-
-            SettingsDivider()
-
-            val saving = save == com.openlauncher.app.util.Diagnostics.SaveState.SAVING
-            SettingsButton(
-                label    = if (stickOk) "Save to stick" else "Save logs",
-                sublabel = when {
-                    saving                  -> if (settings.systemLogs) "Saving… (Termux too, up to a minute)" else "Saving…"
-                    save == com.openlauncher.app.util.Diagnostics.SaveState.SAVED ||
-                        save == com.openlauncher.app.util.Diagnostics.SaveState.FAILED -> diag.saveMessage
-                    stickOk                 -> if (settings.systemLogs) "Launcher + system logs · same as the top-bar button"
-                                               else "Launcher logs · same as the top-bar button"
-                    !storageOk              -> "Needs storage permission"
-                    else                    -> "No stick · saves to the unit's Download folder for a Wi-Fi pull"
-                },
-                icon     = Icons.Default.Usb,
-                accent   = accent,
-                onClick  = {
-                    if (saving) return@SettingsButton
-                    if (!storageOk) {
-                        afterGrant = { diag.save(context, settings.systemLogs) }
-                        storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                        return@SettingsButton
-                    }
-                    diag.save(context, settings.systemLogs)
-                }
-            )
-        }
-
-        // ── Updates ──────────────────────────────────────────────────────────
-        SettingsSection("Updates") {
-            SettingsButton(
-                label    = "Check for Updates",
-                sublabel = "View releases on GitHub",
-                icon     = Icons.Default.SystemUpdate,
-                accent   = accent,
-                onClick  = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/dw2lam/openlauncher/releases"))
-                    context.startActivity(intent)
-                }
-            )
-        }
-
         // ── Maintenance ──────────────────────────────────────────────────────
-        SettingsSection("Maintenance") {
+        section("Maintenance") {
             SettingsButton(
                 label    = "Back up settings",
                 sublabel = backups.firstOrNull()?.let { "Last: ${backupWhen(it)}" } ?: "No backups yet",
@@ -1185,19 +1183,19 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
         }
 
-        Spacer(Modifier.height(32.dp))
-
-        Text(
-            text          = "v${com.openlauncher.app.BuildConfig.VERSION_NAME}  ·  Made by David Lam  ·  2026",
-            color         = if (isDayMode) Color(0xFFAAAAAA) else Color(0xFF666666),   // #2A2A2A was unreadable on black
-            fontSize      = 10.sp,
-            letterSpacing = 1.sp,
-            modifier      = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(bottom = 16.dp)
-        )
+        item(key = "footer") {
+            Text(
+                text          = "v${com.openlauncher.app.BuildConfig.VERSION_NAME}  ·  Made by David Lam  ·  2026",
+                color         = if (isDayMode) Color(0xFFAAAAAA) else Color(0xFF666666),   // #2A2A2A was unreadable on black
+                fontSize      = 10.sp,
+                letterSpacing = 1.sp,
+                textAlign     = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier      = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 32.dp, bottom = 16.dp)
+            )
+        }
     }
-    } // end CompositionLocalProvider
     } // end Row
     } // end Box
 
@@ -1316,35 +1314,25 @@ fun SettingsScreen(
 
 // ── Section index ───────────────────────────────────────────────────────────
 
-/** Where each SettingsSection starts in the scrolling column, keyed by title. */
-private class SectionTracker(val scroll: ScrollState) {
-    val tops = mutableStateMapOf<String, Int>()
-    var viewportTop = 0f
+/** The settings list and the section last tapped in the index on the left. */
+private class SectionTracker(val list: androidx.compose.foundation.lazy.LazyListState) {
     var tapped by mutableStateOf<String?>(null)
-
-    fun record(title: String, rootY: Float) {
-        val y = (rootY - viewportTop + scroll.value).roundToInt()
-        val old = tops[title]
-        if (old == null || kotlin.math.abs(old - y) > 2) tops[title] = y   // ignore sub-pixel jitter
-    }
 }
-
-private val LocalSectionTracker = staticCompositionLocalOf<SectionTracker?> { null }
 
 @Composable
 private fun SectionIndex(tracker: SectionTracker, accent: Color, isDayMode: Boolean) {
     val scope   = rememberCoroutineScope()
     val linePx  = with(LocalDensity.current) { 24.dp.toPx() }
-    // Built from the sections that actually laid out, so the list can't drift from the screen
-    val sections by remember { derivedStateOf { tracker.tops.entries.sortedBy { it.value }.map { it.key } } }
+    val sections = SECTIONS
     val current by remember { derivedStateOf {
-        val s    = tracker.scroll
-        val line = s.value + linePx
+        val l      = tracker.list
         val tapped = tracker.tapped
+        // the section whose top has passed a line 24 dp below the top of the list
+        val top = l.layoutInfo.visibleItemsInfo.lastOrNull { it.key in SECTIONS && it.offset <= linePx }?.key as? String
+            ?: SECTIONS.getOrNull(l.firstVisibleItemIndex)
         // Short sections at the bottom can never scroll up to the top line: once at the
         // end, keep the one that was tapped highlighted
-        if (tapped != null && s.value >= s.maxValue - 2 && (tracker.tops[tapped] ?: 0) > line) tapped
-        else tracker.tops.entries.filter { it.value <= line }.maxByOrNull { it.value }?.key ?: sections.firstOrNull()
+        if (tapped != null && !l.canScrollForward && SECTIONS.indexOf(tapped) > SECTIONS.indexOf(top)) tapped else top
     } }
     val divider  = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
     val onColor  = if (isDayMode) Color(0xFF111111) else Color.White
@@ -1382,7 +1370,7 @@ private fun SectionIndex(tracker: SectionTracker, accent: Color, isDayMode: Bool
                         .drawBehind { if (on) drawRect(onColor, size = size.copy(width = 2.dp.toPx())) }
                         .clickable {
                             tracker.tapped = title
-                            scope.launch { tracker.scroll.animateScrollTo(tracker.tops[title] ?: 0) }
+                            scope.launch { tracker.list.animateScrollToItem(SECTIONS.indexOf(title)) }
                         }
                         .padding(start = 20.dp, end = 8.dp, top = 13.dp, bottom = 13.dp)
                 )
@@ -1401,12 +1389,7 @@ private fun SettingsSection(
     val isDayMode     = LocalDayMode.current
     val sectionColor  = if (isDayMode) Color(0xFF888888) else Color(0xFF3A3A3A)
     val dividerColor  = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
-    val tracker       = LocalSectionTracker.current
-    Column(
-        modifier = if (tracker == null) Modifier
-                   else Modifier.onGloballyPositioned { tracker.record(title, it.positionInRoot().y) },
-        verticalArrangement = Arrangement.spacedBy(0.dp)
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Text(
             text          = title.uppercase(),
             style         = MaterialTheme.typography.labelSmall,

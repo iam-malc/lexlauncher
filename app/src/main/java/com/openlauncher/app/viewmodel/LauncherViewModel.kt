@@ -625,11 +625,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _twRadio.value = null
         android.util.Log.i("LexRadio", "setting ${if (on) "on" else "off"}")
         if (!on) return
+        // Always on since lexus.63 (owner, 2026-12-09: no instability seen). A crash while subscribing
+        // turns it off for this build only, so the next build tries again (as nav/TwVolumeWatch).
+        val prefs = getApplication<Application>().getSharedPreferences("topway_radio", Context.MODE_PRIVATE)
+        val build = com.openlauncher.app.BuildConfig.VERSION_CODE
+        if (prefs.getInt("off_for_build", 0) == build) {
+            com.openlauncher.app.util.TopwayRadio.status.value = "Off for this build: subscribing closed the launcher."
+            return
+        }
         val r = com.openlauncher.app.util.TopwayRadio { _twRadio.value = it }
         val ok = guardedSubscribe("opening_pid", "LexRadio") {
-            updateSettings { copy(readTopwayRadio = false) }
+            prefs.edit().putInt("off_for_build", build).commit()
             com.openlauncher.app.util.TopwayRadio.status.value =
-                "Switched off: subscribing closed the launcher last time."
+                "Off for this build: subscribing closed the launcher last time."
         } ?: return
         if (subscribeLock.withLock { withContext(Dispatchers.IO) { ok(r::open) } }) twRadio = r
     }
@@ -979,7 +987,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         refreshConnectivity()
         if (hasSzchoicewayMcu) startHardwareRadioObserver()
         viewModelScope.launch {
-            settings.map { it.readTopwayRadio }.distinctUntilChanged().collect { setTopwayRadio(it) }
+            setTopwayRadio(true)   // settings.readTopwayRadio is no longer read (switch removed in lexus.63)
         }
         // Car speed (util/TripMeter) runs while the Trip, Speed or Compass tile is on, in the background.
         // Raw repo flow (like recordLogs): the AppSettings() placeholder must not open it
