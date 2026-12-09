@@ -31,12 +31,17 @@ import com.openlauncher.app.ui.theme.OpenLauncherTheme
 import com.openlauncher.app.ui.theme.accentFor
 import com.openlauncher.app.viewmodel.LauncherViewModel
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private companion object { var latest: java.lang.ref.WeakReference<MainActivity>? = null }
 
     private val vm: LauncherViewModel by viewModels()
+    // NAV-9 corner square over OsmAnd+: onResume/onPause say "the launcher is in front, not OsmAnd+"
+    private val launcherResumed = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private var corner: com.openlauncher.app.nav.CornerOverlay? = null
 
     private val locationPermissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -80,6 +85,15 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             kotlinx.coroutines.delay(15_000)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.openlauncher.app.nav.TwVolumeWatch.open(applicationContext) }
+        }
+        // Same day/night as the screen below (MainActivity's isDayMode), but live while the launcher is stopped
+        val cornerDay = kotlinx.coroutines.flow.combine(vm.settings, vm.isDayMode) { s, d ->
+            if (s.dayNightMode == DayNightMode.SYSTEM)
+                (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
+            else d
+        }.stateIn(lifecycleScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, vm.isDayMode.value)
+        corner = com.openlauncher.app.nav.CornerOverlay(this, vm.nowPlaying, cornerDay, vm::playPause).also {
+            it.follow(lifecycleScope, vm.settings.map { s -> s.cornerOverOsmand }, launcherResumed)
         }
         // Manifest theme is *.Fullscreen; clear its flag so the bars can be shown on demand
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
@@ -408,8 +422,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        launcherResumed.value = true
         vm.refreshConnectivity()
         vm.refreshMedia()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        launcherResumed.value = false
     }
 
     override fun onStop() {
@@ -419,6 +439,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        corner?.destroy()
         // an older screen closed for a newer one leaves the watch to the newer one
         if (latest?.get() === this) com.openlauncher.app.nav.TwVolumeWatch.close()
     }

@@ -136,7 +136,9 @@ data class AppSettings(
     // Back acts as Home in these apps (BackKeyService), so players aren't closed
     val backAsHomeApps: Set<String> = setOf("com.tw.music", "com.tw.radio", "com.tw.bt"),
     // Navigate tile favourites, in slot order (nav/OsmAnd.navigate)
-    val navFavourites: List<NavFavourite> = emptyList()
+    val navFavourites: List<NavFavourite> = emptyList(),
+    // NAV-9: corner square over OsmAnd+ (nav/CornerOverlay); needs Display over other apps
+    val cornerOverOsmand: Boolean = false
 )
 
 /** The Navigate tile has no show flag: it is on the grid exactly while its layout entry is enabled (withWidgetShown). */

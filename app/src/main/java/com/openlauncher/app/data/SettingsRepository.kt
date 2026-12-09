@@ -53,6 +53,7 @@ class SettingsRepository(private val context: Context) {
         val RADIO_PACKAGE         = stringPreferencesKey("radio_package")
         val READ_TOPWAY_RADIO     = booleanPreferencesKey("read_topway_radio")
         val LOOKUP_ALBUM_ART      = booleanPreferencesKey("lookup_album_art")
+        val CORNER_OVER_OSMAND    = booleanPreferencesKey("corner_over_osmand")
         val HEADER_LOGO_PATH      = stringPreferencesKey("header_logo_path")
         val RECORD_LOGS           = booleanPreferencesKey("record_logs")
         val SYSTEM_LOGS           = booleanPreferencesKey("system_logs")
@@ -164,7 +165,8 @@ class SettingsRepository(private val context: Context) {
                 recordLogs       = prefs[Keys.RECORD_LOGS] ?: defaults.recordLogs,
                 systemLogs       = prefs[Keys.SYSTEM_LOGS] ?: defaults.systemLogs,
                 backAsHomeApps   = prefs[Keys.BACK_AS_HOME_APPS] ?: defaults.backAsHomeApps,
-                navFavourites    = prefs[Keys.NAV_FAVOURITES_JSON]?.let(::decodeNavFavourites) ?: defaults.navFavourites
+                navFavourites    = prefs[Keys.NAV_FAVOURITES_JSON]?.let(::decodeNavFavourites) ?: defaults.navFavourites,
+                cornerOverOsmand = prefs[Keys.CORNER_OVER_OSMAND] ?: defaults.cornerOverOsmand
             )
     }
 
@@ -235,6 +237,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SYSTEM_LOGS]        = s.systemLogs
             prefs[Keys.BACK_AS_HOME_APPS]  = s.backAsHomeApps
             prefs[Keys.NAV_FAVOURITES_JSON] = encodeNavFavourites(s.navFavourites)
+            prefs[Keys.CORNER_OVER_OSMAND] = s.cornerOverOsmand
     }
 
     suspend fun resetToDefaults() {

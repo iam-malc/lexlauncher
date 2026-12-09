@@ -34,6 +34,8 @@
     <!-- Settings → Diagnostics → System logs: ask Termux to run the stick's log scripts
          (Termux must have allow-external-apps = true: termux-link-setup.sh) -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <!-- Settings → Nav → Corner controls over OsmAnd+ (nav/CornerOverlay); owner grants it once -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Required on API 30+ so PackageManager returns ALL launcher apps -->
     <queries>
