@@ -42,6 +42,9 @@ fun defaultSoundboardPads() = listOf(
     SoundPadConfig("+",            synthType = "")
 )
 
+/** A Navigate-tile favourite ("+ Add" slot): a tap starts a route there in OsmAnd+. */
+data class NavFavourite(val name: String, val lat: Double, val lon: Double)
+
 data class ShortcutConfig(
     val packageName: String = "",
     val label: String = "",
@@ -131,8 +134,16 @@ data class AppSettings(
     // Diagnostics: Termux records every app's log to the stick (log-start.sh via RUN_COMMAND)
     val systemLogs: Boolean = false,
     // Back acts as Home in these apps (BackKeyService), so players aren't closed
-    val backAsHomeApps: Set<String> = setOf("com.tw.music", "com.tw.radio", "com.tw.bt")
+    val backAsHomeApps: Set<String> = setOf("com.tw.music", "com.tw.radio", "com.tw.bt"),
+    // Navigate tile favourites, in slot order (nav/OsmAnd.navigate)
+    val navFavourites: List<NavFavourite> = emptyList()
 )
+
+/**
+ * The Navigate tile has no show flag: LauncherViewModel's add/remove switch (withWidgetShown)
+ * belongs to another session, so the tile is on the grid exactly while its layout entry is enabled.
+ */
+val AppSettings.showNavigate: Boolean get() = widgetLayout.any { it.id == "NAVIGATE" && it.enabled }
 
 fun defaultShortcuts() = listOf(
     ShortcutConfig(label = "Radio", isDefault = true, defaultIcon = DefaultShortcutIcon.RADIO),
@@ -158,6 +169,7 @@ fun AppSettings.activeWidgetIds(): Set<String> = buildSet {
     if (showVitals) add("VITALS")
     if (showTripTracker) add("TRIP_TRACKER")
     if (showSoundboard) add("SOUNDBOARD")
+    if (showNavigate) add("NAVIGATE")
 }
 
 /**
@@ -254,7 +266,8 @@ fun reflowLayout(
             else -> firstFreeGridPos(w.spanX, w.spanY, occupied, cols, rows)?.let { w.copy(gridX = it.first, gridY = it.second) }
                 ?: firstFreeGridPos(1, 1, occupied, cols, rows)?.let { w.copy(gridX = it.first, gridY = it.second, spanX = 1, spanY = 1) }
         }
-        if (resolved == null) { removed += w.id; placed += w; continue }
+        // disabled too, for a tile with no show flag to clear (NAVIGATE); addWidget re-enables it
+        if (resolved == null) { removed += w.id; placed += w.copy(enabled = false); continue }
         placed += resolved
         occupied += buildOccupied(listOf(resolved))
     }

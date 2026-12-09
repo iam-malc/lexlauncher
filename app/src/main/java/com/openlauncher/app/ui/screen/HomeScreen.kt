@@ -41,6 +41,7 @@ import com.openlauncher.app.data.ClockStyle
 import com.openlauncher.app.data.computeWidgetMove
 import com.openlauncher.app.data.gridCols
 import com.openlauncher.app.data.gridRows
+import com.openlauncher.app.data.showNavigate
 import com.openlauncher.app.data.WidgetConfig
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
@@ -97,7 +98,8 @@ private val ALL_WIDGET_TYPES = listOf(
     WidgetTypeInfo("SPEEDOMETER", "SPEED",       Icons.Default.Speed,         "GPS speed"),
     WidgetTypeInfo("VITALS",      "VITALS",      Icons.Default.Dns,           "Head Unit Health / Vitals"),
     WidgetTypeInfo("TRIP_TRACKER", "TRIP TRACKER", Icons.Default.Map,          "Trip logs & stats"),
-    WidgetTypeInfo("SOUNDBOARD",  "SOUNDBOARD",  Icons.Default.Piano,         "Custom sound pads")
+    WidgetTypeInfo("SOUNDBOARD",  "SOUNDBOARD",  Icons.Default.Piano,         "Custom sound pads"),
+    WidgetTypeInfo("NAVIGATE",    "NAVIGATE",    Icons.Default.Navigation,    "OsmAnd+ search, map & favourites")
 )
 
 private fun canAddWidget(settings: com.openlauncher.app.data.AppSettings): Boolean {
@@ -111,6 +113,7 @@ private fun canAddWidget(settings: com.openlauncher.app.data.AppSettings): Boole
         if (settings.showVitals) add("VITALS")
         if (settings.showTripTracker) add("TRIP_TRACKER")
         if (settings.showSoundboard) add("SOUNDBOARD")
+        if (settings.showNavigate) add("NAVIGATE")
     }
     val activeWidgets = settings.widgetLayout.filter { it.enabled && it.id in visibleIds }
     val occupied = buildSet<Pair<Int, Int>> {
@@ -137,6 +140,7 @@ fun HomeScreen(
     isData: Boolean,
     isDayMode: Boolean = false,
     onScreenOff: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
@@ -286,12 +290,18 @@ fun HomeScreen(
                     )
                 }
             }
-            // Screen off sits at the outer edge, set apart by a divider so it isn't hit by accident.
+            // Settings and screen off sit at the outer edge, set apart by a divider so they aren't
+            // hit by accident (board I-NavButton: … pencil | Settings • Off). This is the only way
+            // into Settings now; the bar's Settings button became Nav.
+            Spacer(Modifier.width(14.dp))
+            Box(Modifier.width(1.dp).height(18.dp).background(if (isDayMode) Color(0xFFCCCCCC) else Color(0x1CFFFFFF)))
+            Spacer(Modifier.width(8.dp))
+            IconButton(onClick = onOpenSettings, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Default.Settings, "Settings", tint = if (isDayMode) Color(0xFF111111) else Color(0xFFE6E6E6), modifier = Modifier.size(16.dp))
+            }
             // TopWay's own backlight-off command; MainActivity's black layer wakes it.
             if (settings.showScreenOffButton) {
-                Spacer(Modifier.width(14.dp))
-                Box(Modifier.width(1.dp).height(18.dp).background(if (isDayMode) Color(0xFFCCCCCC) else Color(0x1CFFFFFF)))
-                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(4.dp).clip(RoundedCornerShape(2.dp)).background(controlIconColor))
                 IconButton(onClick = onScreenOff, modifier = Modifier.size(28.dp)) {
                     Icon(Icons.Default.PowerSettingsNew, "Turn screen off", tint = controlIconColor, modifier = Modifier.size(15.dp))
                 }
@@ -329,6 +339,7 @@ fun HomeScreen(
                 if (settings.showVitals) add("VITALS")
                 if (settings.showTripTracker) add("TRIP_TRACKER")
                 if (settings.showSoundboard) add("SOUNDBOARD")
+                if (settings.showNavigate) add("NAVIGATE")
             }
 
             // Keep only visible widgets exactly as configured in settings, allowing explicit resizing to dictate layout
@@ -573,6 +584,14 @@ fun HomeScreen(
                             isEditing = editMode,
                             onUpdatePad = onUpdateSoundPad,
                             modifier  = Modifier.fillMaxSize()
+                        )
+                        "NAVIGATE" -> NavigateWidget(
+                            spanX      = w.spanX,
+                            spanY      = w.spanY,
+                            favourites = settings.navFavourites,
+                            isDayMode  = isDayMode,
+                            enabled    = !editMode && movingId == null,
+                            modifier   = Modifier.fillMaxSize()
                         )
                     }
 
@@ -990,6 +1009,7 @@ private fun WidgetLibraryDialog(
         if (settings.showVitals) add("VITALS")
         if (settings.showTripTracker) add("TRIP_TRACKER")
         if (settings.showSoundboard) add("SOUNDBOARD")
+        if (settings.showNavigate) add("NAVIGATE")
     }
     val canAdd = canAddWidget(settings)
 
