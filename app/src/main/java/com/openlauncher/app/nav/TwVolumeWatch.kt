@@ -33,6 +33,8 @@ object TwVolumeWatch {
     private val open = mutableMapOf<Int, Any>()
     private var started = false
     private val last = mutableMapOf<Int, Triple<Int, Int, Long>>()   // ch → arg1, arg2, logged at
+    /** Gets every logged 0x203, on the main thread (NAV-9: nav/VolumeDuck). Read-only here too. */
+    @Volatile var onVolume: ((TwVolume) -> Unit)? = null
 
     private fun handler(ch: Int) = object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(m: Message) {
@@ -43,6 +45,7 @@ object TwVolumeWatch {
             last[ch] = Triple(m.arg1, m.arg2, now)
             val v = parseTwVolume(m.arg1, m.arg2)
             Log.i(TAG, "ch=$ch level=${v.level} max=${v.max} muted=${v.muted} raw1=0x%08x raw2=0x%08x".format(m.arg1, m.arg2))
+            runCatching { onVolume?.invoke(v) }.onFailure { Log.w(TAG, "listener failed", it) }
         }
     }
     private val handlers = CHANNELS.associateWith { handler(it) }
