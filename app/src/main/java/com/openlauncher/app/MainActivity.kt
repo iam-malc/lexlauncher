@@ -411,6 +411,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         vm.startLocationUpdates()
         com.openlauncher.app.service.MediaListenerService.ensureConnected(this, lifecycleScope)
+        com.openlauncher.app.nav.OsmAndLink.connect(this)   // binds once; renews a binding that died
     }
 }
 
