@@ -955,6 +955,7 @@ fun SettingsScreen(
             // ponytail: polled every 2 s while Settings is shown (covers resume, stick in/out,
             // log growth); a FileObserver / USB mount broadcast if it ever needs to be instant
             var keptAlive  by remember { mutableStateOf(false) }
+            var osmKept    by remember { mutableStateOf(false) }
             var keepError  by remember { mutableStateOf<String?>(null) }
             var stickOk    by remember { mutableStateOf(false) }
             var logBytes   by remember { mutableLongStateOf(0L) }
@@ -967,6 +968,7 @@ fun SettingsScreen(
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         storageOk = hasStorage()
                         keptAlive = diag.isKeptAlive(pkg)
+                        osmKept   = diag.isKeptAlive(com.openlauncher.app.nav.OsmAnd.PACKAGE)
                         stickOk   = diag.stickWritable()
                         logBytes  = diag.logsBytes(context)
                         sysRec    = diag.systemLogsRecording()
@@ -975,9 +977,12 @@ fun SettingsScreen(
                 }
             }
 
-            fun applyKeep(on: Boolean) = scope.launch {
+            fun applyKeep(on: Boolean, p: String = pkg) = scope.launch {
                 val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    diag.setKeptAlive(pkg, on).also { keptAlive = diag.isKeptAlive(pkg) }
+                    diag.setKeptAlive(p, on).also {
+                        keptAlive = diag.isKeptAlive(pkg)
+                        osmKept   = diag.isKeptAlive(com.openlauncher.app.nav.OsmAnd.PACKAGE)
+                    }
                 }
                 keepError = r.exceptionOrNull()?.let { "Couldn't change the file: ${it.message}" }
             }
@@ -997,6 +1002,14 @@ fun SettingsScreen(
                 afterGrant = null
             }
 
+            fun keep(on: Boolean, p: String = pkg) {
+                keepError = null
+                if (hasStorage()) applyKeep(on, p)
+                else {
+                    afterGrant = { applyKeep(on, p) }
+                    storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                }
+            }
             SettingsRow(
                 label    = "Stay running when the car sleeps",
                 sublabel = keepError
@@ -1007,14 +1020,23 @@ fun SettingsScreen(
             ) {
                 Switch(
                     checked         = keptAlive,
-                    onCheckedChange = { on ->
-                        keepError = null
-                        if (hasStorage()) applyKeep(on)
-                        else {
-                            afterGrant = { applyKeep(on) }
-                            storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                        }
-                    },
+                    onCheckedChange = { keep(it) },
+                    colors          = switchColors(accent)
+                )
+            }
+            SettingsDivider()
+            // TWService force-stops net.osmand.plus at ignition-off; listed, it's left running (NAV-8)
+            SettingsRow(
+                label    = "Keep OsmAnd+ running when the car sleeps",
+                sublabel = keepError   // same file as the switch above
+                    ?: if (!storageOk) "Needs storage permission"
+                    else if (osmKept) "On · listed in ${diag.KEEP_FILE.path}"
+                    else "Off · TopWay closes OsmAnd+ when the car sleeps",
+                icon     = Icons.Default.Bedtime
+            ) {
+                Switch(
+                    checked         = osmKept,
+                    onCheckedChange = { keep(it, com.openlauncher.app.nav.OsmAnd.PACKAGE) },
                     colors          = switchColors(accent)
                 )
             }
