@@ -226,8 +226,8 @@ fun SettingsScreen(
                     }
                 }
             )
-            // ponytail: no "Draw Over Other Apps" row — PiP was deleted upstream in v0.0.4 and
-            // SYSTEM_ALERT_WINDOW was never declared, so Android always greyed the switch out.
+            // ponytail: no "Draw Over Other Apps" row here; the only user, Nav → Corner controls,
+            // asks for it when it's switched on (PiP, the old user, was deleted upstream in v0.0.4).
             SettingsDivider()
             SettingsButton(
                 label    = "Location Access",
@@ -939,6 +939,39 @@ fun SettingsScreen(
                     steps         = 71, // 5 degree steps: 360 / 5 - 1 = 71 steps
                     colors        = sliderColors(accent),
                     modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                )
+            }
+        }
+
+        // ── Nav ──────────────────────────────────────────────────────────────
+        SettingsSection("Nav") {
+            // Re-checked on every resume: the owner comes back from the permission screens
+            var resumes by remember { mutableIntStateOf(0) }
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { resumes++ }
+            val canDraw = remember(resumes) { com.openlauncher.app.nav.CornerOverlay.canDraw(context) }
+            val a11yOn  = remember(resumes) { com.openlauncher.app.service.BackKeyService.isEnabled(context) }
+            val missing = listOfNotNull(
+                "Display over other apps".takeIf { !canDraw },
+                "the \"Open Launcher Back Button\" accessibility service".takeIf { !a11yOn },
+            )
+            SettingsRow(
+                label    = "Corner controls over OsmAnd+",
+                sublabel = if (settings.cornerOverOsmand && missing.isNotEmpty()) "Needs ${missing.joinToString(" and ")}"
+                           else "Song, play/pause, mute and 50% / 25% volume in the top-right corner while OsmAnd+ is in front",
+                icon     = Icons.Default.Navigation
+            ) {
+                Switch(
+                    checked         = settings.cornerOverOsmand,
+                    onCheckedChange = { on ->
+                        onUpdate { copy(cornerOverOsmand = on) }
+                        if (on && !canDraw) runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    },
+                    colors          = switchColors(accent)
                 )
             }
         }
