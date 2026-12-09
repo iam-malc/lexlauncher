@@ -570,7 +570,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             DayNightMode.AUTO   -> if (loc != null) SunriseSunset.isDay(loc.latitude, loc.longitude) else false
             DayNightMode.SYSTEM -> false // placeholder — overridden in MainActivity via isSystemInDarkTheme()
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    }.distinctUntilChanged().onEach { android.util.Log.i("LexTheme", "day=$it mode=${settings.value.dayNightMode}") }
+    // Eagerly, not WhileSubscribed: the UI only subscribes after its first composition, so that frame read the
+    // stale `false`. After an install the Back-key service has already loaded the settings, so that first
+    // composition is the full home screen, drawn dark, and on freshly installed code it took seconds to redo.
+    .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     fun startLocationUpdates() = locationMgr.start()
     fun stopLocationUpdates()  = locationMgr.stop()
