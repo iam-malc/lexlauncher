@@ -322,6 +322,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         "VITALS"      -> copy(showVitals = on)
         "TRIP_TRACKER" -> copy(showTripTracker = on)
         "SOUNDBOARD"  -> copy(showSoundboard = on)
+        "NAVIGATE"    -> copy(widgetLayout = widgetLayout.map { if (it.id == id) it.copy(enabled = on) else it })  // no show flag: AppSettings.showNavigate
         else          -> this
     }
 
