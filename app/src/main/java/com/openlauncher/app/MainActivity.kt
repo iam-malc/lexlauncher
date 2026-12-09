@@ -222,6 +222,7 @@ class MainActivity : ComponentActivity() {
                                     barWeather    = weather.takeIf { !settings.showWeather },
                                     onTapWeather  = { vm.openWeatherApp() },
                                     onOpenNav     = { com.openlauncher.app.nav.OsmAnd.open(this@MainActivity) },
+                                    routeActive   = navRoute != null,
                                     installedIconFor = { pkg ->
                                         apps.find { it.packageName == pkg }?.icon
                                     },

@@ -63,7 +63,7 @@ fun Sidebar(
     barWeather: com.openlauncher.app.model.WeatherState? = null,
     onTapWeather: () -> Unit = {},
     onOpenNav: () -> Unit = {},
-    // ponytail: phase 2 (OsmAnd+ route updates) drives this; nothing sets it yet
+    // OsmAnd+ has a route (nav/OsmAndLink.route): red arrow + dot, board I
     routeActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
