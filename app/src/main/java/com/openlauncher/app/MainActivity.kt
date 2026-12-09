@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
             it.finish()
         }
         latest = java.lang.ref.WeakReference(this)
+        if (savedInstanceState == null) com.openlauncher.app.nav.OsmAnd.logVersion(this)
         // Manifest theme is *.Fullscreen; clear its flag so the bars can be shown on demand
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         WindowCompat.setDecorFitsSystemWindows(window, false)

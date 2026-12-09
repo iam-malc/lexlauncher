@@ -16,6 +16,7 @@ import java.util.Locale
  */
 object OsmAnd {
     const val PACKAGE = "net.osmand.plus"
+    const val TAG = "LexNav"
 
     /** Brings OsmAnd+ to the front; a running one comes back on its current screen or route. */
     fun open(context: Context) {
@@ -41,6 +42,17 @@ object OsmAnd {
     fun navigate(context: Context, f: NavFavourite) {
         if (start(context, view(navigateUri(f))) || start(context, view(googleNavigationUri(f)))) return
         notInstalled(context)
+    }
+
+    /** Logs the installed OsmAnd+ version once per launcher start: the AIDL API differs by version. */
+    fun logVersion(context: Context) {
+        val info = try {
+            context.packageManager.getPackageInfo(PACKAGE, 0)
+        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+            null
+        }
+        if (info == null) android.util.Log.i(TAG, "OsmAnd+ ($PACKAGE) is not installed")
+        else android.util.Log.i(TAG, "OsmAnd+ ${info.versionName} (versionCode ${androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info)})")
     }
 
     private fun view(uri: String) = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(PACKAGE)
