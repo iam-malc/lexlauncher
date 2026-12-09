@@ -101,6 +101,7 @@ class CornerOverlay(
 
     private fun add() {
         if (view != null || Build.VERSION.SDK_INT < 26) return
+        if (showing != null && showing !== this) return   // another activity instance already shows it
         val o = OverlayOwner()
         runCatching {
             val wm = app.getSystemService(WindowManager::class.java)
@@ -130,7 +131,7 @@ class CornerOverlay(
                 }
             }
             wm.addView(v, lp)
-            view = v; owner = o
+            view = v; owner = o; showing = this
             Log.i(TAG, "shown ${size}x$size px at x=${dm.widthPixels - lp.x - size} y=${lp.y} (screen ${dm.widthPixels}x${dm.heightPixels}, 1 board px = $s px)")
         }.onFailure { o.destroy(); Log.w(TAG, "show failed", it) }
     }
@@ -138,6 +139,7 @@ class CornerOverlay(
     private fun remove(why: String) {
         val v = view ?: return
         view = null
+        if (showing === this) showing = null
         runCatching { app.getSystemService(WindowManager::class.java).removeView(v) }.onFailure { Log.w(TAG, "remove failed", it) }
         owner?.destroy(); owner = null
         Log.i(TAG, "hidden ($why)")
@@ -150,6 +152,9 @@ class CornerOverlay(
         private const val SQUARE = 172f
         private const val RIGHT = 960f - 772f - SQUARE   // 16 from the right edge
         private const val TOP = 54f
+
+        // ponytail: one window per process; a second MainActivity (e.g. the installer's Open) skips add()
+        private var showing: CornerOverlay? = null
 
         fun canDraw(ctx: Context) = Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(ctx)
 
