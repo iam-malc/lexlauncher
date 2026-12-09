@@ -148,4 +148,13 @@ class TripMeterTest {
         idle(2200, 15 * 60, kmh = 60.0)             // 15 min on the road counts as warm
         assertEquals(1.0, w.warmth, 1e-9)
     }
+
+    @Test fun warmUpCarriesOverALauncherRestart() {
+        val start = 1_000_000L
+        val w = WarmUp(); w.restore(0.8, start, start + 10 * 60_000L)   // saved 10 min into a run
+        w.onRpm(900, 0.0, start + 10 * 60_000L + 30_000L)               // back 30 s later, idle still up
+        assertEquals(0.8, w.warmth, 1e-9)                               // not cold again
+        w.onRpm(900, 0.0, start + 15 * 60_000L)                         // the run's 15 min still count
+        assertEquals(1.0, w.warmth, 1e-9)
+    }
 }

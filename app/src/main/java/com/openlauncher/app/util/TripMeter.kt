@@ -6,6 +6,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
 import android.util.Log
+import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -56,8 +57,13 @@ internal fun pickGauges(carKmh: Double?, carAgeMs: Long, rpm: Int?, rpmAgeMs: Lo
 class WarmUp {
     var warmth = 0.0; private set
     private var idle = 0.0          // smoothed idle this stop; 0 = none yet
-    private var runStartMs = 0L
-    private var lastRunMs = 0L
+    var runStartMs = 0L; private set
+    var lastRunMs = 0L; private set
+
+    /** Carries a run over a launcher restart (an install): the same boot's saved state. */
+    fun restore(warmth: Double, runStartMs: Long, lastRunMs: Long) {
+        this.warmth = warmth; this.runStartMs = runStartMs; this.lastRunMs = lastRunMs
+    }
 
     fun onRpm(rpm: Int, kmh: Double, nowMs: Long) {
         if (rpm <= 0) return
@@ -241,9 +247,12 @@ object TripMeter {
     /** elapsedRealtime of the last speed or rpm report, and of the last rpm report; 0 = never. */
     @Volatile var lastCarMs = 0L; private set
     @Volatile var lastRpmMs = 0L; private set
-    /** When the engine last started: revs back after 5 s without (owner, 2026-12-08). ponytail: a launcher restart mid-run restarts the count. */
+    /** When the engine last started: revs back after 5 s without (owner, 2026-12-08). Saved, so a launcher restart (an install) doesn't restart the count. */
     @Volatile var engineStartMs = 0L; private set
     private var lastRunningMs = 0L
+    private var resumed = false   // engine state restored from this boot: allow the restart's gap once
+    // ponytail: an engine stopped and restarted within this, while the launcher was down, counts as one run
+    private const val RESUME_GAP_MS = 120_000L
     val sprintState = MutableStateFlow(Sprint.State.READY)
     val lastSprintS = MutableStateFlow<Double?>(null)
     val bestSprintS = MutableStateFlow<Double?>(null)
@@ -290,7 +299,8 @@ object TripMeter {
             if (m.arg1 == 80) {
                 val r = (b[0].toInt() and 0xff) or ((b[1].toInt() and 0xff) shl 8)
                 lastRpmMs = now
-                if (r > 0) { if (now - lastRunningMs > 5_000) engineStartMs = now; lastRunningMs = now }
+                // the launcher is dead for ~10–30 s while an update installs (owner, 2026-12-09)
+                if (r > 0) { if (now - lastRunningMs > (if (resumed) RESUME_GAP_MS else 5_000L)) engineStartMs = now; lastRunningMs = now; resumed = false }
                 rpm.value = r
                 warmUp.onRpm(r, kmh, now)
                 warmth.value = warmUp.warmth
@@ -362,6 +372,8 @@ object TripMeter {
         put(e, "j", journey.value); put(e, "t", total.value)
         speedCheck.value.let { e.putInt("check_n", it.n).putString("check_sum", it.ratioSum.toString()) }
         bestSprintS.value?.let { e.putString("best_sprint", it.toString()) }
+        e.putLong("boot_wall", bootWall()).putLong("engine_start", engineStartMs).putLong("last_running", lastRunningMs)
+            .putString("warmth", warmUp.warmth.toString()).putLong("warm_start", warmUp.runStartMs).putLong("warm_last", warmUp.lastRunMs)
         e.apply()
     }
 
@@ -385,7 +397,16 @@ object TripMeter {
         total.value = get("t")
         lastDataWall = p.getLong("last_data_wall", 0L)
         bestSprintS.value = p.getString("best_sprint", null)?.toDoubleOrNull()?.takeIf { it <= Sprint.MAX_MS / 1000.0 }
+        // Engine run and warm-up are elapsedRealtime: only valid in the boot that saved them
+        if (abs(p.getLong("boot_wall", 0L) - bootWall()) < 60_000L) {
+            engineStartMs = p.getLong("engine_start", 0L); lastRunningMs = p.getLong("last_running", 0L); resumed = true
+            warmUp.restore(p.getString("warmth", null)?.toDoubleOrNull() ?: 0.0, p.getLong("warm_start", 0L), p.getLong("warm_last", 0L))
+            warmth.value = warmUp.warmth
+        }
     }
+
+    /** Wall-clock time of this boot; differs (beyond clock corrections) after a reboot. */
+    private fun bootWall() = System.currentTimeMillis() - SystemClock.elapsedRealtime()
 
     /** Loads the saved trips and subscribes; false if the firmware refused. Never throws. */
     fun open(context: Context): Boolean = try {
