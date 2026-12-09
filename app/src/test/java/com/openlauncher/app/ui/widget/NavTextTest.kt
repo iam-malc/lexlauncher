@@ -1,6 +1,7 @@
 package com.openlauncher.app.ui.widget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
@@ -27,5 +28,21 @@ class NavDistanceTest {
         assertEquals("12" to "km", distanceText(12400))
         assertEquals("18 min", minutesText(1080))
         assertEquals("1 h 5 min", minutesText(3900))
+        assertEquals("· 18 min", timeLeftText(1080))
+    }
+}
+
+class NavRouteFitTest {
+    // board G v2 ("450 m") fits each tile (minus padding, header and gap), so ShrinkToFit leaves it at
+    // board size at Text Scale 120%; side by side only at 2×1, 3×1, 3×2. "12.4 km" overflows 1×3 only.
+    @Test fun boardFits() {
+        for ((wh, _) in NAV) {
+            val (w, h) = wh
+            val (needW, needH) = navRouteNeed(w, h, "450" to "m")
+            assertTrue("$w×$h width $needW", needW <= BOARD_W.getValue(w) - 28)
+            assertTrue("$w×$h height $needH", needH <= BOARD_H.getValue(h) - 54)
+        }
+        assertEquals(listOf(1 to 3), NAV.keys.filter { (w, h) -> navRouteNeed(w, h, "12.4" to "km").first > BOARD_W.getValue(w) - 28 })
+        assertEquals(setOf(2 to 1, 3 to 1, 3 to 2), NAV.keys.filter { (w, h) -> sideBySide(w, h) }.toSet())
     }
 }

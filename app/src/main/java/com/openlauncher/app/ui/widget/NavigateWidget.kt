@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.*
@@ -105,7 +104,6 @@ fun NavigateWidget(
     val big   = if (isDayMode) Color(0xFFE2E2E2) else Color(0xFF2A2A2A)   // Search, Map
     val fav   = if (isDayMode) Color(0xFFF0F0F0) else Color(0xFF1E1E1E)   // a set favourite
     val dash  = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF262626)   // + Add outline
-    val label = if (isDayMode) Color(0xFF999999) else Color(0xFF888888)   // as HomeScreen's tile label
     val tall  = spanY >= 3
     val f     = if (spanY == 1) 13 else 16
     val shape = RoundedCornerShape(12.dp)
@@ -123,17 +121,20 @@ fun NavigateWidget(
     val longPress = remember { { pos: Offset -> onLong.value(pos) } }
     // Stands in for HomeScreen's tile long-press (off for this tile), so that a long-press on a
     // set favourite edits it (board J) and anywhere else still opens the tile menu (Resize, Move…)
-    Box(modifier.widgetLongPress(enabled, longPress)) {
-        Text(
-            "OSMAND+", style = MaterialTheme.typography.labelSmall, color = label, letterSpacing = 2.sp, fontSize = 8.sp,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 7.dp)
-        )
+    BoxWithConstraints(modifier.widgetLongPress(enabled, longPress)) {
+        // Board F/G header at board size (dp per board px from the tile; HomeScreen leaves this tile's label to us),
+        // and the content starts under its 1.32 em line plus the board's 10 px gap
+        val k = minOf(maxWidth.value / BOARD_W.getValue(spanX.coerceIn(1, 3)), maxHeight.value / BOARD_H.getValue(spanY.coerceIn(1, 3)))
+        val top = 7.dp + with(density) { boardSp(LAB * 1.32f, k).toDp() } + (10 * k).dp
+        Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            NavLabel("NAVIGATE", sub, k); NavLabel("OSMAND+", sub, k)
+        }
         // Route running (NAV-3): the whole tile opens OsmAnd+; the long-press above still opens the tile menu
         if (route != null) NavRouteTile(
             route, spanX, spanY, isDayMode, use24h,
             Modifier.fillMaxSize().clickable(enabled = enabled) { OsmAnd.open(context) }
-                .padding(start = 14.dp, end = 14.dp, top = 24.dp, bottom = 12.dp)
-        ) else BoxWithConstraints(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 24.dp, bottom = 10.dp)) {
+                .padding(start = 14.dp, end = 14.dp, top = top, bottom = 12.dp)
+        ) else BoxWithConstraints(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = top, bottom = 10.dp)) {
             val cw = (maxWidth - gap * (layout.cols - 1)) / layout.cols
             val ch = (maxHeight - gap * (layout.rows - 1)) / layout.rows
             var slot = 0
@@ -168,7 +169,7 @@ fun NavigateWidget(
                         val index = slot++
                         val place = favourites.getOrNull(index)
                         with(density) {
-                            val x = 10.dp.toPx() + ((cw + gap) * c.x).toPx(); val y = 24.dp.toPx() + ((ch + gap) * c.y).toPx()
+                            val x = 10.dp.toPx() + ((cw + gap) * c.x).toPx(); val y = top.toPx() + ((ch + gap) * c.y).toPx()
                             favCells += Rect(x, y, x + (cw * c.w + gap * (c.w - 1)).toPx(), y + (ch * c.h + gap * (c.h - 1)).toPx()) to index
                         }
                         Box(

@@ -613,7 +613,8 @@ fun HomeScreen(
                         isDayMode -> Color(0xFF999999)
                         else      -> Color(0xFF888888)
                     }
-                    Text(
+                    // NAVIGATE draws its own, bigger header (NavigateWidget, board F/G)
+                    if (w.id != "NAVIGATE") Text(
                         text          = label,
                         style         = MaterialTheme.typography.labelSmall,
                         color         = labelColor,

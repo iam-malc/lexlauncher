@@ -18,38 +18,95 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.openlauncher.app.nav.ArrowShape
 import com.openlauncher.app.nav.NavArrow
 import com.openlauncher.app.nav.NavRoute
 import com.openlauncher.app.nav.laneActive
 import com.openlauncher.app.nav.laneArrow
+import com.openlauncher.app.ui.components.ShrinkToFit
 import com.openlauncher.app.nav.navArrow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-// Board G-TileNav, as ~/headunit/mockups/gen_navtile.py NAV: per tile size, A arrow box, D distance,
-// S street, E ETA, L lane box (0 = no lanes), in px of the board's tiles (BOARD_W × BOARD_H, 1 dp = 1 px).
-private data class NavSizes(val a: Int, val d: Int, val s: Int, val e: Int, val l: Int, val stats: Boolean)
-private val NAV = mapOf(
-    (1 to 1) to NavSizes(72, 30, 12, 20, 0, false),
-    (2 to 1) to NavSizes(110, 40, 15, 28, 0, true),
-    (3 to 1) to NavSizes(120, 44, 16, 30, 44, true),
-    (2 to 2) to NavSizes(150, 64, 20, 40, 52, true),
-    (3 to 2) to NavSizes(200, 76, 22, 48, 56, true),
-    (3 to 3) to NavSizes(260, 104, 28, 64, 72, true),
-    (1 to 2) to NavSizes(96, 44, 16, 28, 52, true),
-    (1 to 3) to NavSizes(110, 48, 18, 40, 56, true),
-    (2 to 3) to NavSizes(200, 80, 24, 52, 72, true),
+// Board G-TileNav v2, as ~/headunit/mockups/gen_navtile.py NAV: per tile size, A arrow box, D distance,
+// U its unit, S street, E ETA time, T stats line, L lane box (0 = none), in px of the board's tiles
+// (BOARD_W × BOARD_H). Board px ≈ physical px on the unit at uiScale 130% / Text Scale 120%.
+internal data class NavSizes(val a: Int, val d: Int, val u: Int, val s: Int, val e: Int, val t: Int, val l: Int)
+internal val NAV = mapOf(
+    (1 to 1) to NavSizes(56, 34, 18, 20, 20, 0, 0),
+    (2 to 1) to NavSizes(110, 44, 20, 22, 30, 20, 0),
+    (3 to 1) to NavSizes(120, 48, 22, 24, 32, 20, 44),
+    (1 to 2) to NavSizes(96, 52, 22, 24, 40, 22, 52),
+    (2 to 2) to NavSizes(128, 64, 26, 28, 44, 24, 56),
+    (3 to 2) to NavSizes(200, 80, 30, 30, 56, 26, 60),
+    (1 to 3) to NavSizes(120, 60, 24, 26, 48, 24, 60),
+    (2 to 3) to NavSizes(190, 88, 32, 32, 56, 26, 72),
+    (3 to 3) to NavSizes(220, 110, 36, 36, 64, 30, 80),
 )
-private val BOARD_W = mapOf(1 to 310, 2 to 628, 3 to 946)
-private val BOARD_H = mapOf(1 to 186, 2 to 381, 3 to 576)
+internal val BOARD_W = mapOf(1 to 310, 2 to 628, 3 to 946)
+internal val BOARD_H = mapOf(1 to 186, 2 to 381, 3 to 576)
+/** Board label size (header, ETA): 15 px bold, 1.5 px letter-spacing. */
+internal const val LAB = 15
+/** The owner's Text Scale when board G v2 was signed off: at it, text shows at board size. */
+internal const val BOARD_TEXT_SCALE = 1.2f
+
+/**
+ * [px] board px as sp on a tile drawn at [k] dp per board px. At Text Scale 120% the text is board
+ * size whatever the UI scale (k carries it, like the dp sizes); it grows with Text Scale above that.
+ */
+internal fun boardSp(px: Float, k: Float): TextUnit = (px * k / BOARD_TEXT_SCALE).sp
+
+/** The board's tile label (NAVIGATE / OSMAND+ header, ETA). */
+@Composable
+internal fun NavLabel(text: String, color: Color, k: Float, modifier: Modifier = Modifier) =
+    Text(text, color = color, fontSize = boardSp(LAB.toFloat(), k), fontWeight = FontWeight.Bold,
+        letterSpacing = boardSp(1.5f, k), maxLines = 1, modifier = modifier)
+
+internal fun sideBySide(w: Int, h: Int) = w >= 1.2f * h
+
+/**
+ * What a [w]×[h] layout needs in board px (width, height) showing [dist] (as [distanceText]),
+ * every other field at its longest ("123 km · 2 h 15 min").
+ * Lines 1.32 em (JetBrains Mono), D/E lines 1 em.
+ * ponytail: monospace ≈ 0.6 em per character, as ShrinkToFit's other callers; measure if it proves off.
+ */
+internal fun navRouteNeed(w: Int, h: Int, dist: Pair<String, String>?): Pair<Float, Float> {
+    val n = NAV.getValue(w to h)
+    fun tw(chars: Int, size: Int) = chars * 0.6f * size
+    val line = 1.32f
+    val lab = LAB * line
+    val distW = dist?.let { (v, u) -> tw(v.length, n.d) + tw(u.length + 1, n.u) } ?: 0f
+    val labW = tw(3, LAB) + 3 * 1.5f
+    val lanes = if (n.l > 0) 4f * n.l + 3 * 8 else 0f
+    val stats = tw(19, n.t)
+    val statsH = if (n.t > 0) 6 + n.t * line else 0f
+    if (sideBySide(w, h)) {
+        val midH = n.d + 8 + n.s * line + if (h > 1 && n.l > 0) 8f + n.l else 0f
+        val rightH = lab + 6 + n.e + statsH
+        val width = n.a + 14 + distW + (if (h == 1 && n.l > 0) 14 + lanes else 0f) + 14 + maxOf(labW, tw(5, n.e), stats)
+        return width to maxOf(n.a.toFloat(), midH, rightH)
+    }
+    val g = if (w == 1 && h == 1) 8 else 10
+    val (bottomW, bottomH) = when {
+        w == 1 && h == 1 -> labW + 8 + tw(5, n.e) + 8 + tw(12, 18) to maxOf(lab, n.e.toFloat(), 18 * line)
+        w == 1 -> maxOf(labW, tw(5, n.e), stats) to lab + 6 + n.e + statsH
+        else -> maxOf(labW, tw(5, n.e)) + 16 + stats to lab + 6 + n.e
+    }
+    val height = maxOf(n.a, n.d) + g + n.s * line + (if (n.l > 0) g + n.l else 0) + g + bottomH
+    return maxOf(n.a + 14 + distW, bottomW, lanes) to height
+}
 
 /** "450" m, "1.2" km under 10 km, whole km above (value, unit). Metres round to 10 from 100 m. */
 internal fun distanceText(m: Int): Pair<String, String> {
@@ -59,6 +116,9 @@ internal fun distanceText(m: Int): Pair<String, String> {
     return (if (km < 9.95) String.format(Locale.US, "%.1f", km) else "${km.roundToInt()}") to "km"
 }
 
+/** "· 18 min": the time left after the 1×1 tile's ETA. */
+internal fun timeLeftText(s: Int) = "· ${minutesText(s)}"
+
 /** "18 min", "1 h 5 min". */
 internal fun minutesText(s: Int): String {
     val min = (s + 30) / 60
@@ -66,9 +126,11 @@ internal fun minutesText(s: Int): String {
 }
 
 /**
- * Navigate tile while OsmAnd+ runs a route (NAV-3, board G): side by side when the tile is at
+ * Navigate tile while OsmAnd+ runs a route (NAV-3, board G v2): side by side when the tile is at
  * least 1.2× wider than tall in grid cells (the board's rule), else stacked. Board sizes scale to
- * the real tile. Fields OsmAnd+ doesn't give are left out, down to just the arrow and distance.
+ * the real tile: boxes and gaps in dp, text in sp (see [boardSp]), and ShrinkToFit takes the text
+ * back down when a bigger Text Scale wouldn't fit. Fields OsmAnd+ doesn't give are left out, down
+ * to just the arrow and distance. The NAVIGATE / OSMAND+ header is NavigateWidget's.
  */
 @Composable
 internal fun NavRouteTile(route: NavRoute, spanX: Int, spanY: Int, isDayMode: Boolean, use24h: Boolean, modifier: Modifier) {
@@ -79,13 +141,12 @@ internal fun NavRouteTile(route: NavRoute, spanX: Int, spanY: Int, isDayMode: Bo
     val box = if (isDayMode) Color(0xFFEDEDED) else Color(0xFF1E1E1E)
     val bg  = if (isDayMode) Color(0xFFFFFFFF) else Color(0xFF141414)
     val red = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
-    val density = LocalDensity.current
 
     BoxWithConstraints(modifier) {
-        // the board's tile minus its 14/12 px padding, to the space here
-        val k = minOf(maxWidth.value / (BOARD_W.getValue(w) - 28), maxHeight.value / (BOARD_H.getValue(h) - 24))
+        // the board's tile minus its 14/12 px padding, 20 px header and 10 px gap, to the space here
+        val k = minOf(maxWidth.value / (BOARD_W.getValue(w) - 28), maxHeight.value / (BOARD_H.getValue(h) - 54))
         fun dp(v: Int): Dp = (v * k).dp
-        fun sp(v: Float): TextUnit = with(density) { (v * k).dp.toSp() }
+        fun sp(v: Int): TextUnit = boardSp(v.toFloat(), k)
 
         val dist = route.turnDistanceM ?: route.distanceLeftM
         val near = dist != null && dist < 100
@@ -96,15 +157,17 @@ internal fun NavRouteTile(route: NavRoute, spanX: Int, spanY: Int, isDayMode: Bo
             ) { NavArrowIcon(navArrow(route.turnType), if (near) Color.White else fg, dp((n.a * 0.68f).roundToInt())) }
         }
         val distance: @Composable () -> Unit = {
-            if (dist != null) Row(verticalAlignment = Alignment.Bottom) {
+            if (dist != null) {
                 val (v, u) = distanceText(dist)
-                Text(v, color = fg, fontSize = sp(n.d.toFloat()), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = sp(n.d.toFloat()))
-                Text(" $u", color = fg, fontSize = sp(n.d * 0.42f), fontWeight = FontWeight.Bold, maxLines = 1,
-                    modifier = Modifier.padding(bottom = dp(n.d / 10)))
+                Text(
+                    buildAnnotatedString { append(v); withStyle(SpanStyle(fontSize = sp(n.u))) { append(" $u") } },
+                    color = fg, fontSize = sp(n.d), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.em
+                )
             }
         }
         val street: @Composable () -> Unit = {
-            route.street?.let { Text(it, color = fg, fontSize = sp(n.s.toFloat()), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            // measured before the weighted spacer and the ETA, so it's never squashed; long names ellipsize
+            route.street?.let { Text(it, color = fg, fontSize = sp(n.s), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         val lanes: @Composable () -> Unit = {
             val ls = route.lanes
@@ -122,43 +185,58 @@ internal fun NavRouteTile(route: NavRoute, spanX: Int, spanY: Int, isDayMode: Bo
             }
         }
         val eta = route.arrivalEpochS?.let { it * 1000 } ?: route.timeLeftS?.let { System.currentTimeMillis() + it * 1000L }
-        val etaLabel: @Composable () -> Unit = {
-            Text("ETA", color = sub, fontSize = sp(maxOf(10f, n.e * 0.32f)), fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-        val etaTime: @Composable () -> Unit = {
+        val etaLabel: @Composable (Modifier) -> Unit = { m -> NavLabel("ETA", sub, k, m) }
+        val etaTime: @Composable (Modifier) -> Unit = { m ->
             Text(
                 SimpleDateFormat(if (use24h) "HH:mm" else "h:mm", Locale.getDefault()).format(Date(eta ?: 0)),
-                color = fg, fontSize = sp(n.e.toFloat()), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = sp(n.e.toFloat())
+                color = fg, fontSize = sp(n.e), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.em, modifier = m
             )
         }
         val statsText = listOfNotNull(
             route.distanceLeftM?.let { distanceText(it).let { (v, u) -> "$v $u" } }, route.timeLeftS?.let(::minutesText)
-        ).joinToString(" · ").takeIf { n.stats && it.isNotEmpty() }
+        ).joinToString(" · ").takeIf { n.t > 0 && it.isNotEmpty() }
         val stats: @Composable () -> Unit = {
-            statsText?.let { Text(it, color = sub, fontSize = sp(maxOf(11f, n.e * 0.4f)), maxLines = 1) }
+            statsText?.let { Text(it, color = sub, fontSize = sp(n.t), fontWeight = FontWeight.Bold, maxLines = 1) }
         }
 
-        if (w.toFloat() / h >= 1.2f) Row(
-            Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(dp(maxOf(12, n.a / 10)))
-        ) {
-            arrow()
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dp(maxOf(4, n.d / 8)))) {
-                distance(); street(); if (h > 1) lanes()
-            }
-            if (h == 1) lanes()
-            if (eta != null || statsText != null) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(dp(4))) {
-                if (eta != null) { etaLabel(); etaTime() }
-                stats()
-            }
-        } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(dp(12))) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dp(14))) { arrow(); distance() }
-            street()
-            lanes()
-            Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                if (eta != null) Column(verticalArrangement = Arrangement.spacedBy(dp(4))) { etaLabel(); etaTime() } else Spacer(Modifier)
-                stats()
+        val (needW, needH) = navRouteNeed(w, h, dist?.let(::distanceText))
+        ShrinkToFit(needW * k / BOARD_TEXT_SCALE, needH * k / BOARD_TEXT_SCALE) {
+            if (sideBySide(w, h)) Row(
+                Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(dp(14))
+            ) {
+                arrow()
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(dp(8))) {
+                    distance(); street(); if (h > 1) lanes()
+                }
+                if (h == 1) lanes()
+                if (eta != null || statsText != null) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(dp(6))) {
+                    if (eta != null) { etaLabel(Modifier); etaTime(Modifier) }
+                    stats()
+                }
+            } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(dp(if (w == 1 && h == 1) 8 else 10))) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dp(14))) { arrow(); distance() }
+                street()
+                lanes()
+                Spacer(Modifier.weight(1f))
+                when {
+                    // 1×1: one line, "ETA 17:48 · 18 min"; no distance left
+                    w == 1 && h == 1 -> if (eta != null) Row(horizontalArrangement = Arrangement.spacedBy(dp(8))) {
+                        etaLabel(Modifier.alignByBaseline()); etaTime(Modifier.alignByBaseline())
+                        route.timeLeftS?.let {
+                            Text(timeLeftText(it), color = sub, fontSize = sp(18), fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.alignByBaseline())
+                        }
+                    }
+                    // 1 wide: the stats on their own line
+                    w == 1 -> Column(verticalArrangement = Arrangement.spacedBy(dp(6))) {
+                        if (eta != null) { etaLabel(Modifier); etaTime(Modifier) }
+                        stats()
+                    }
+                    else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                        if (eta != null) Column(verticalArrangement = Arrangement.spacedBy(dp(6))) { etaLabel(Modifier); etaTime(Modifier) } else Spacer(Modifier)
+                        stats()
+                    }
+                }
             }
         }
     }
