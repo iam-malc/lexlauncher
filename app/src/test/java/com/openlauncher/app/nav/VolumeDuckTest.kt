@@ -44,7 +44,7 @@ class VolumeDuckTest {
         assertEquals(listOf(6), levels); assertEquals(50, pill)
         assertTrue("duck 50%: base=12 -> 6" in logs)
         clock += 300; report(6)                       // echo
-        assertTrue("ignored echo 6" in logs)
+        assertTrue(logs.any { it.startsWith("ignored echo 6") })
         assertEquals(listOf(6), levels)
         duck.tap(50)
         assertEquals(listOf(6, 12), levels); assertEquals(0, pill)
@@ -110,5 +110,16 @@ class VolumeDuckTest {
         report(9, muted = true)
         duck.toggleMute(); assertEquals(listOf(true, false), mutes)
         assertEquals(emptyList<Int>(), levels)
+    }
+
+    @Test fun aFirmwareRampAfterOurSetIsNotAnOwnerChange() {
+        report(12)
+        duck.tap(50)                                   // asks for 6
+        for (l in listOf(11, 10, 9, 8, 7, 6)) { clock += 40; report(l) }
+        assertEquals(listOf(6), levels)                // no restore fired mid-ramp
+        assertEquals(50, pill)
+        clock += 5_000; report(7)                      // a real press later still restores
+        assertEquals(listOf(6, 12), levels)
+        assertEquals(0, pill)
     }
 }

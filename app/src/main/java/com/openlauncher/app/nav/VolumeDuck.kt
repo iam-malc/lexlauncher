@@ -40,6 +40,7 @@ class VolumeDuck(
     private var base = 0      // level from before the first duck tap; 0 = not lowered
     private var target = 0    // the lowered level we asked for
     private var sentLevel = -1
+    private var sentFrom = -1  // the level when we sent: TopWay may ramp from here to [sentLevel]
     private var sentAt = 0L
 
     fun onReport(v: TwVolume) {
@@ -48,7 +49,12 @@ class VolumeDuck(
         if (base > 0) {
             val prev = s.level   // fresh: a duck needs one
             when {
-                v.level == sentLevel && now() - sentAt <= ECHO_MS -> log("ignored echo ${v.level}")
+                now() - sentAt <= ECHO_MS && v.level in minOf(sentFrom, sentLevel)..maxOf(sentFrom, sentLevel) -> {
+                    // our own set arriving, possibly as a firmware ramp (30–50 ms per step in the
+                    // 9 Dec logs); each step keeps the window open
+                    sentAt = now()
+                    log("ignored echo ${v.level} (our set $sentFrom->$sentLevel)")
+                }
                 v.level == target -> log("ignored ${v.level}: already the lowered level")
                 v.level == prev -> log("ignored re-send ${v.level} (unchanged)")
                 else -> {
@@ -93,7 +99,7 @@ class VolumeDuck(
     private fun send(n: Int, ceiling: Int) {
         if (n < 1 || n > ceiling) { log("BLOCKED volumeValue($n): outside 1..$ceiling"); return }
         log("send volumeValue($n)")
-        sentLevel = n; sentAt = now()
+        sentFrom = _state.value.level; sentLevel = n; sentAt = now()
         setLevel(n)
     }
 
