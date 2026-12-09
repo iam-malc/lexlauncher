@@ -73,6 +73,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_SCREEN_OFF_BUTTON = booleanPreferencesKey("show_screen_off_button")
         val COMPASS_APP_PACKAGE   = stringPreferencesKey("compass_app_package")
         val BACK_AS_HOME_APPS     = stringSetPreferencesKey("back_as_home_apps")
+        val NAV_FAVOURITES_JSON   = stringPreferencesKey("nav_favourites_json")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
@@ -162,7 +163,8 @@ class SettingsRepository(private val context: Context) {
                 headerLogoPath   = prefs[Keys.HEADER_LOGO_PATH] ?: defaults.headerLogoPath,
                 recordLogs       = prefs[Keys.RECORD_LOGS] ?: defaults.recordLogs,
                 systemLogs       = prefs[Keys.SYSTEM_LOGS] ?: defaults.systemLogs,
-                backAsHomeApps   = prefs[Keys.BACK_AS_HOME_APPS] ?: defaults.backAsHomeApps
+                backAsHomeApps   = prefs[Keys.BACK_AS_HOME_APPS] ?: defaults.backAsHomeApps,
+                navFavourites    = prefs[Keys.NAV_FAVOURITES_JSON]?.let(::decodeNavFavourites) ?: defaults.navFavourites
             )
     }
 
@@ -232,6 +234,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.RECORD_LOGS]        = s.recordLogs
             prefs[Keys.SYSTEM_LOGS]        = s.systemLogs
             prefs[Keys.BACK_AS_HOME_APPS]  = s.backAsHomeApps
+            prefs[Keys.NAV_FAVOURITES_JSON] = encodeNavFavourites(s.navFavourites)
     }
 
     suspend fun resetToDefaults() {
@@ -338,3 +341,16 @@ internal fun decodePrefs(json: String): List<Preferences.Pair<*>> =
             else -> throw IllegalArgumentException("$k: unknown type $t")
         }
     }
+
+/** Navigate tile favourites as JSON: [{"name":..,"lat":..,"lon":..}]. */
+internal fun encodeNavFavourites(list: List<NavFavourite>): String = com.google.gson.Gson().toJson(list)
+
+/** Tree API, so a hand-edited or damaged entry is dropped (not a null name); an unreadable list is empty. */
+internal fun decodeNavFavourites(json: String): List<NavFavourite> = runCatching {
+    com.google.gson.JsonParser.parseString(json).asJsonArray.mapNotNull { e ->
+        runCatching {
+            val o = e.asJsonObject
+            NavFavourite(o["name"].asString, o["lat"].asDouble, o["lon"].asDouble)
+        }.getOrNull()?.takeIf { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }
+    }
+}.getOrDefault(emptyList())

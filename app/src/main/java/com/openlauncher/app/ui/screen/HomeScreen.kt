@@ -41,6 +41,7 @@ import com.openlauncher.app.data.ClockStyle
 import com.openlauncher.app.data.computeWidgetMove
 import com.openlauncher.app.data.gridCols
 import com.openlauncher.app.data.gridRows
+import com.openlauncher.app.data.showNavigate
 import com.openlauncher.app.data.WidgetConfig
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
@@ -97,7 +98,8 @@ private val ALL_WIDGET_TYPES = listOf(
     WidgetTypeInfo("SPEEDOMETER", "SPEED",       Icons.Default.Speed,         "GPS speed"),
     WidgetTypeInfo("VITALS",      "VITALS",      Icons.Default.Dns,           "Head Unit Health / Vitals"),
     WidgetTypeInfo("TRIP_TRACKER", "TRIP TRACKER", Icons.Default.Map,          "Trip logs & stats"),
-    WidgetTypeInfo("SOUNDBOARD",  "SOUNDBOARD",  Icons.Default.Piano,         "Custom sound pads")
+    WidgetTypeInfo("SOUNDBOARD",  "SOUNDBOARD",  Icons.Default.Piano,         "Custom sound pads"),
+    WidgetTypeInfo("NAVIGATE",    "NAVIGATE",    Icons.Default.Navigation,    "OsmAnd+ search, map & favourites")
 )
 
 private fun canAddWidget(settings: com.openlauncher.app.data.AppSettings): Boolean {
@@ -111,6 +113,7 @@ private fun canAddWidget(settings: com.openlauncher.app.data.AppSettings): Boole
         if (settings.showVitals) add("VITALS")
         if (settings.showTripTracker) add("TRIP_TRACKER")
         if (settings.showSoundboard) add("SOUNDBOARD")
+        if (settings.showNavigate) add("NAVIGATE")
     }
     val activeWidgets = settings.widgetLayout.filter { it.enabled && it.id in visibleIds }
     val occupied = buildSet<Pair<Int, Int>> {
@@ -336,6 +339,7 @@ fun HomeScreen(
                 if (settings.showVitals) add("VITALS")
                 if (settings.showTripTracker) add("TRIP_TRACKER")
                 if (settings.showSoundboard) add("SOUNDBOARD")
+                if (settings.showNavigate) add("NAVIGATE")
             }
 
             // Keep only visible widgets exactly as configured in settings, allowing explicit resizing to dictate layout
@@ -580,6 +584,14 @@ fun HomeScreen(
                             isEditing = editMode,
                             onUpdatePad = onUpdateSoundPad,
                             modifier  = Modifier.fillMaxSize()
+                        )
+                        "NAVIGATE" -> NavigateWidget(
+                            spanX      = w.spanX,
+                            spanY      = w.spanY,
+                            favourites = settings.navFavourites,
+                            isDayMode  = isDayMode,
+                            enabled    = !editMode && movingId == null,
+                            modifier   = Modifier.fillMaxSize()
                         )
                     }
 
@@ -997,6 +1009,7 @@ private fun WidgetLibraryDialog(
         if (settings.showVitals) add("VITALS")
         if (settings.showTripTracker) add("TRIP_TRACKER")
         if (settings.showSoundboard) add("SOUNDBOARD")
+        if (settings.showNavigate) add("NAVIGATE")
     }
     val canAdd = canAddWidget(settings)
 

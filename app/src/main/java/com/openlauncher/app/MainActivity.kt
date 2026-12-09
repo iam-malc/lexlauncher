@@ -301,7 +301,11 @@ class MainActivity : ComponentActivity() {
                                         onUpdateWidget      = { id, sx, sy -> vm.updateWidgetConfig(id, sx, sy) },
                                         onMoveWidget        = { id, gx, gy -> vm.moveWidgetConfig(id, gx, gy) },
                                         onAddWidget         = { id -> vm.addWidget(id) },
-                                        onRemoveWidget      = { id -> vm.removeWidget(id) },
+                                        onRemoveWidget      = { id ->
+                                            // NAVIGATE has no show flag for vm.removeWidget to clear (AppSettings.showNavigate)
+                                            if (id == "NAVIGATE") vm.updateSettings { copy(widgetLayout = widgetLayout.map { if (it.id == id) it.copy(enabled = false) else it }) }
+                                            else vm.removeWidget(id)
+                                        },
                                         onSetClockStyle     = { style -> vm.updateSettings { copy(clockStyle = style) } },
                                         onSetVitalsAsBars   = { asBars -> vm.updateSettings { copy(vitalsAsBars = asBars) } },
                                         onSetSpeedometerDigitalOnly = { digital -> vm.updateSettings { copy(speedometerDigitalOnly = digital) } },
