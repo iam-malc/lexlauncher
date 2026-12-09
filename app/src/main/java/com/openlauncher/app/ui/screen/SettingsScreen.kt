@@ -1506,7 +1506,7 @@ private fun fontDisplayName(font: AppFont): String = when (font) {
 
 // ── Launcher-style dialog (same look as the tile-size dialog on Home) ─────────
 
-private class DialogColors(day: Boolean) {
+internal class DialogColors(day: Boolean) {
     val bg       = if (day) Color(0xFFFFFFFF) else Color(0xFF0C0C0C)
     val border   = if (day) Color(0xFFDDE1E5) else Color(0xFF1E1E1E)
     val fg       = if (day) Color(0xFF111111) else Color(0xFFE6E6E6)
@@ -1519,7 +1519,7 @@ private class DialogColors(day: Boolean) {
 }
 
 @Composable
-private fun LexDialog(
+internal fun LexDialog(
     isDayMode: Boolean,
     title: String,
     body: String,
@@ -1547,15 +1547,17 @@ private fun LexDialog(
 }
 
 @Composable
-private fun DialogText(text: String, color: Color, onClick: () -> Unit) {
+internal fun DialogText(text: String, color: Color, onClick: () -> Unit) {
     TextButton(onClick = onClick) { Text(text, color = color, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
-private fun DialogSolid(text: String, c: DialogColors, onClick: () -> Unit) {
+internal fun DialogSolid(text: String, c: DialogColors, enabled: Boolean = true, onClick: () -> Unit) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         shape   = RoundedCornerShape(6.dp),
-        colors  = ButtonDefaults.buttonColors(containerColor = c.solid, contentColor = c.onSolid)
+        colors  = ButtonDefaults.buttonColors(containerColor = c.solid, contentColor = c.onSolid,
+            disabledContainerColor = c.muted.copy(alpha = 0.25f), disabledContentColor = c.muted)
     ) { Text(text, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
 }

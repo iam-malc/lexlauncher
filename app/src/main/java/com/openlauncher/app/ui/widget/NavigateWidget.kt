@@ -1,6 +1,5 @@
 package com.openlauncher.app.ui.widget
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,7 +11,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import com.openlauncher.app.ui.screen.DialogColors
+import com.openlauncher.app.ui.screen.DialogSolid
+import com.openlauncher.app.ui.screen.DialogText
+import com.openlauncher.app.ui.screen.LexDialog
+import com.openlauncher.app.ui.screen.widgetLongPress
+import com.openlauncher.app.util.LocationData
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,9 +88,13 @@ fun NavigateWidget(
     favourites: List<NavFavourite>,
     isDayMode: Boolean,
     enabled: Boolean,
+    location: LocationData?,
+    onSetFavourites: (List<NavFavourite>) -> Unit,
+    onTileMenu: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    var dialog by remember { mutableStateOf<FavDialog?>(null) }
     // Board F tokens; the card itself (bg #141414 / #FFFFFF, border) is HomeScreen's
     val fg    = if (isDayMode) Color(0xFF111111) else Color(0xFFE6E6E6)
     val sub   = if (isDayMode) Color(0xFF666666) else Color(0xFF8A8A8A)
@@ -89,7 +108,18 @@ fun NavigateWidget(
     val gap   = 8.dp
     val layout = remember(spanX, spanY) { navTileLayout(spanX, spanY) }
 
-    Box(modifier) {
+    val density = LocalDensity.current
+    // Favourite cells in px within the tile (slot index), filled by the layout below for the long-press
+    val favCells = remember { mutableListOf<Pair<Rect, Int>>() }
+    val onLong = rememberUpdatedState { pos: Offset ->
+        val i = favCells.firstOrNull { it.first.contains(pos) }?.second
+        if (i != null && i < favourites.size) dialog = FavDialog(i, manage = true) else onTileMenu()
+    }
+    // a stable lambda: widgetLongPress restarts its gesture when the lambda changes (GPS recomposes 1/s)
+    val longPress = remember { { pos: Offset -> onLong.value(pos) } }
+    // Stands in for HomeScreen's tile long-press (off for this tile), so that a long-press on a
+    // set favourite edits it (board J) and anywhere else still opens the tile menu (Resize, Move…)
+    Box(modifier.widgetLongPress(enabled, longPress)) {
         Text(
             "OSMAND+", style = MaterialTheme.typography.labelSmall, color = label, letterSpacing = 2.sp, fontSize = 8.sp,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 7.dp)
@@ -98,6 +128,7 @@ fun NavigateWidget(
             val cw = (maxWidth - gap * (layout.cols - 1)) / layout.cols
             val ch = (maxHeight - gap * (layout.rows - 1)) / layout.rows
             var slot = 0
+            favCells.clear()
             layout.cells.forEach { c ->
                 val m = Modifier
                     .absoluteOffset((cw + gap) * c.x, (ch + gap) * c.y)
@@ -125,7 +156,12 @@ fun NavigateWidget(
                         }
                     }
                     else -> {
-                        val place = favourites.getOrNull(slot++)
+                        val index = slot++
+                        val place = favourites.getOrNull(index)
+                        with(density) {
+                            val x = 10.dp.toPx() + ((cw + gap) * c.x).toPx(); val y = 24.dp.toPx() + ((ch + gap) * c.y).toPx()
+                            favCells += Rect(x, y, x + (cw * c.w + gap * (c.w - 1)).toPx(), y + (ch * c.h + gap * (c.h - 1)).toPx()) to index
+                        }
                         Box(
                             (if (place != null) m.background(fav) else m.drawBehind {
                                 drawRoundRect(
@@ -133,9 +169,8 @@ fun NavigateWidget(
                                     style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
                                 )
                             }).clickable(enabled = enabled) {
-                                // ponytail: the add-favourite UI isn't approved yet (owner, 2026-12-09)
                                 if (place != null) OsmAnd.navigate(context, place)
-                                else Toast.makeText(context, "Adding favourites comes next", Toast.LENGTH_SHORT).show()
+                                else dialog = FavDialog(favourites.size)
                             }.padding(horizontal = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -147,4 +182,85 @@ fun NavigateWidget(
             }
         }
     }
+
+    dialog?.let { d ->
+        FavouriteDialog(d, favourites, location, isDayMode, onSet = onSetFavourites, onChange = { dialog = it })
+    }
 }
+
+/** Board J: [index] == favourites.size adds one; else [manage] (Rename / Move here / Delete) or rename it. */
+private data class FavDialog(val index: Int, val manage: Boolean = false)
+
+@Composable
+private fun FavouriteDialog(
+    d: FavDialog,
+    favourites: List<NavFavourite>,
+    location: LocationData?,
+    isDayMode: Boolean,
+    onSet: (List<NavFavourite>) -> Unit,
+    onChange: (FavDialog?) -> Unit
+) {
+    val place = favourites.getOrNull(d.index)
+    val close = { onChange(null) }
+    val here = location?.let { "${latLonText(it.latitude, it.longitude)} · ${if (it.gps) "GPS" else "Network"} ±${it.accuracy.roundToInt()} m" }
+    val update = { f: NavFavourite? ->
+        onSet(if (f == null) favourites.filterIndexed { i, _ -> i != d.index }
+              else if (place == null) favourites + f
+              else favourites.mapIndexed { i, old -> if (i == d.index) f else old })
+        close()
+    }
+    if (place != null && d.manage) {
+        LexDialog(isDayMode, place.name, latLonText(place.lat, place.lon), onDismiss = close, content = { c ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FavAction("Rename", c.fg, c) { onChange(d.copy(manage = false)) }
+                FavAction("Move here (where the car is now)", c.fg, c, enabled = location != null) {
+                    update(place.copy(lat = location!!.latitude, lon = location.longitude))
+                }
+                FavAction("Delete", c.red, c) { update(null) }
+            }
+        }) { c -> Spacer(Modifier.weight(1f)); DialogText("CANCEL", c.muted, close) }
+        return
+    }
+    // Add (place == null) or Rename
+    var name by remember(d) { mutableStateOf(place?.name.orEmpty()) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(d) { focus.requestFocus() }   // opens the on-screen keyboard
+    val canSave = name.isNotBlank() && (place != null || location != null)
+    LexDialog(
+        isDayMode, if (place == null) "Save this place" else "Rename",
+        body = if (place != null) latLonText(place.lat, place.lon)
+               else here?.let { "Where the car is now: $it" } ?: "Waiting for GPS… Save turns on once the car's position is known.",
+        onDismiss = close,
+        content = { c ->
+            OutlinedTextField(
+                name, { name = it }, label = { Text("Name") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = c.fg, unfocusedTextColor = c.fg, cursorColor = c.fg,
+                    focusedBorderColor = c.fg, unfocusedBorderColor = c.border,
+                    focusedLabelColor = c.sub, unfocusedLabelColor = c.sub
+                )
+            )
+        }
+    ) { c ->
+        DialogText("CANCEL", c.muted, close)
+        Spacer(Modifier.weight(1f))
+        DialogSolid("SAVE", c, enabled = canSave) {
+            val n = name.trim()
+            update(place?.copy(name = n) ?: NavFavourite(n, location!!.latitude, location.longitude))
+        }
+    }
+}
+
+@Composable
+private fun FavAction(text: String, color: Color, c: DialogColors, enabled: Boolean = true, onClick: () -> Unit) =
+    Text(
+        text, color = if (enabled) color else c.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(c.selected)
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp)
+    )
+
+/** "26.1076° S, 28.0567° E" (board J). */
+internal fun latLonText(lat: Double, lon: Double): String = String.format(
+    Locale.US, "%.4f° %s, %.4f° %s", abs(lat), if (lat < 0) "S" else "N", abs(lon), if (lon < 0) "W" else "E"
+)

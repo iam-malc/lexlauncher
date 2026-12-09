@@ -59,7 +59,7 @@ private val WIDGET_RADIUS = RoundedCornerShape(10.dp)   // matches the mockup
  * combinedClickable see a long-press, so their menu (Resize, Move…) was unreachable.
  * After firing, the rest of the gesture is consumed so the child doesn't also get a tap.
  */
-private fun Modifier.widgetLongPress(enabled: Boolean, onLongPress: () -> Unit): Modifier =
+internal fun Modifier.widgetLongPress(enabled: Boolean, onLongPress: (Offset) -> Unit): Modifier =
     if (!enabled) this else pointerInput(onLongPress) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -73,7 +73,7 @@ private fun Modifier.widgetLongPress(enabled: Boolean, onLongPress: () -> Unit):
                 true
             }
             if (endedEarly == null) {
-                onLongPress()
+                onLongPress(down.position)
                 do {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     event.changes.forEach { it.consume() }
@@ -141,6 +141,7 @@ fun HomeScreen(
     isDayMode: Boolean = false,
     onScreenOff: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onSetNavFavourites: (List<com.openlauncher.app.data.NavFavourite>) -> Unit = {},
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
@@ -447,7 +448,8 @@ fun HomeScreen(
                             },
                             shape = WIDGET_RADIUS
                         )
-                        .widgetLongPress(enabled = !editMode && movingId == null) { contextMenuId = w.id }
+                        // NAVIGATE runs its own (NavigateWidget): a long-press on a favourite edits that favourite
+                        .widgetLongPress(enabled = !editMode && movingId == null && w.id != "NAVIGATE") { contextMenuId = w.id }
                         .combinedClickable(
                             indication        = null,
                             interactionSource = remember { MutableInteractionSource() },
@@ -594,6 +596,9 @@ fun HomeScreen(
                             favourites = settings.navFavourites,
                             isDayMode  = isDayMode,
                             enabled    = !editMode && movingId == null,
+                            location   = location,
+                            onSetFavourites = onSetNavFavourites,
+                            onTileMenu = { contextMenuId = w.id },
                             modifier   = Modifier.fillMaxSize()
                         )
                     }

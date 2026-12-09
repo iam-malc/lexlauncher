@@ -282,6 +282,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         },
                                         onOpenSettings      = { navigateTo(NavDestination.SETTINGS) },
+                                        onSetNavFavourites  = { favs -> vm.updateSettings { copy(navFavourites = favs) } },
                                         onPlayPause         = vm::playPause,
                                         onNext              = vm::skipNext,
                                         onPrev              = vm::skipPrev,
