@@ -200,6 +200,12 @@ class MainActivity : ComponentActivity() {
                         val isBottomBar    = settings.sidebarPosition == SidebarPosition.BOTTOM
                         val layoutDivColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
 
+                        val navigateTo: (NavDestination) -> Unit = { dest ->
+                            vm.cancelShortcutPicker()
+                            vm.cancelCarPlayPicker()
+                            vm.exitRearrangeMode()
+                            vm.navigate(dest)
+                        }
                         // ponytail: sidebar follows UI Scale fully (upstream damped it to 35%, which left
                         // the most-pressed buttons tiny on a 160 dpi head unit). Its shortcut list scrolls,
                         // so a larger sidebar can't overflow.
@@ -213,15 +219,11 @@ class MainActivity : ComponentActivity() {
                                     // Weather tile off the grid: the bar shows it (mockup 2026-12-06)
                                     barWeather    = weather.takeIf { !settings.showWeather },
                                     onTapWeather  = { vm.openWeatherApp() },
+                                    onOpenNav     = { com.openlauncher.app.nav.OsmAnd.open(this@MainActivity) },
                                     installedIconFor = { pkg ->
                                         apps.find { it.packageName == pkg }?.icon
                                     },
-                                    onNavigate    = { dest ->
-                                        vm.cancelShortcutPicker()
-                                        vm.cancelCarPlayPicker()
-                                        vm.exitRearrangeMode()
-                                        vm.navigate(dest)
-                                    },
+                                    onNavigate    = navigateTo,
                                     onShortcutClick = { slot ->
                                         val shortcut = settings.shortcuts[slot]
                                         // Unassigned default slots used to do nothing on tap. Use the
@@ -279,6 +281,7 @@ class MainActivity : ComponentActivity() {
                                                 else android.widget.Toast.makeText(this@MainActivity, "Screen off isn't available on this unit", android.widget.Toast.LENGTH_SHORT).show()
                                             }
                                         },
+                                        onOpenSettings      = { navigateTo(NavDestination.SETTINGS) },
                                         onPlayPause         = vm::playPause,
                                         onNext              = vm::skipNext,
                                         onPrev              = vm::skipPrev,

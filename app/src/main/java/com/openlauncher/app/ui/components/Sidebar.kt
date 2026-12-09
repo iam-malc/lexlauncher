@@ -62,6 +62,9 @@ fun Sidebar(
     isData: Boolean = false,
     barWeather: com.openlauncher.app.model.WeatherState? = null,
     onTapWeather: () -> Unit = {},
+    onOpenNav: () -> Unit = {},
+    // ponytail: phase 2 (OsmAnd+ route updates) drives this; nothing sets it yet
+    routeActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val metric = settings.unitSystem.name == "METRIC"
@@ -135,6 +138,12 @@ fun Sidebar(
         }
     }
 
+    // Nav (NAV-4) took Settings' place; Settings is in the Home header now. OsmAnd+ is
+    // another app, so the button is never "active"; a running route turns it red instead.
+    val osmButton: @Composable () -> Unit = {
+        NavButton(Icons.Default.Navigation, "Nav", false, accent, iconInactive, isHorizontal, alert = routeActive, onClick = onOpenNav)
+    }
+
     val navButtons: @Composable () -> Unit = {
         NavButton(
             icon         = Icons.Default.Apps,
@@ -145,15 +154,7 @@ fun Sidebar(
             isHorizontal = isHorizontal,
             onClick      = { onNavigate(NavDestination.APP_LIBRARY) }
         )
-        NavButton(
-            icon         = Icons.Default.Settings,
-            label        = "Settings",
-            isActive     = currentDest == NavDestination.SETTINGS,
-            accent       = accent,
-            iconInactive = iconInactive,
-            isHorizontal = isHorizontal,
-            onClick      = { onNavigate(NavDestination.SETTINGS) }
-        )
+        osmButton()
         NavButton(
             icon         = Icons.Default.Home,
             label        = "Home",
@@ -204,11 +205,11 @@ fun Sidebar(
             ) {
                 if (!settings.bottomBarShortcutsRight) {
                     NavButton(Icons.Default.Home,     "Home",     currentDest == NavDestination.HOME,        accent, iconInactive, true) { onNavigate(NavDestination.HOME) }
-                    NavButton(Icons.Default.Settings, "Settings", currentDest == NavDestination.SETTINGS,    accent, iconInactive, true) { onNavigate(NavDestination.SETTINGS) }
+                    osmButton()
                     NavButton(Icons.Default.Apps,     "Apps",     currentDest == NavDestination.APP_LIBRARY, accent, iconInactive, true) { onNavigate(NavDestination.APP_LIBRARY) }
                 } else {
                     NavButton(Icons.Default.Apps,     "Apps",     currentDest == NavDestination.APP_LIBRARY, accent, iconInactive, true) { onNavigate(NavDestination.APP_LIBRARY) }
-                    NavButton(Icons.Default.Settings, "Settings", currentDest == NavDestination.SETTINGS,    accent, iconInactive, true) { onNavigate(NavDestination.SETTINGS) }
+                    osmButton()
                     NavButton(Icons.Default.Home,     "Home",     currentDest == NavDestination.HOME,        accent, iconInactive, true) { onNavigate(NavDestination.HOME) }
                 }
             }
@@ -583,10 +584,12 @@ private fun NavButton(
     accent: Color,
     iconInactive: Color,
     isHorizontal: Boolean = false,
+    alert: Boolean = false,   // red icon + dot (board I-NavButton: route running)
     onClick: () -> Unit
 ) {
     val isDayMode = LocalDayMode.current
     val activeIconColor = if (isDayMode) Color(0xFF111111) else Color.White
+    val alertColor = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
     val activeBg = if (isDayMode) Color(0xFF000000).copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f)
     Box(
         contentAlignment = Alignment.Center,
@@ -601,8 +604,12 @@ private fun NavButton(
         Icon(
             imageVector        = icon,
             contentDescription = label,
-            tint               = if (isActive) activeIconColor else iconInactive,
+            tint               = if (alert) alertColor else if (isActive) activeIconColor else iconInactive,
             modifier           = Modifier.size(ICON_SIZE)
+        )
+        if (alert) Box(
+            Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)
+                .size(8.dp).clip(RoundedCornerShape(4.dp)).background(alertColor)
         )
     }
 }

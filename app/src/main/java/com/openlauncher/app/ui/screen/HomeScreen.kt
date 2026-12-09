@@ -137,6 +137,7 @@ fun HomeScreen(
     isData: Boolean,
     isDayMode: Boolean = false,
     onScreenOff: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
@@ -286,12 +287,18 @@ fun HomeScreen(
                     )
                 }
             }
-            // Screen off sits at the outer edge, set apart by a divider so it isn't hit by accident.
+            // Settings and screen off sit at the outer edge, set apart by a divider so they aren't
+            // hit by accident (board I-NavButton: … pencil | Settings • Off). This is the only way
+            // into Settings now; the bar's Settings button became Nav.
+            Spacer(Modifier.width(14.dp))
+            Box(Modifier.width(1.dp).height(18.dp).background(if (isDayMode) Color(0xFFCCCCCC) else Color(0x1CFFFFFF)))
+            Spacer(Modifier.width(8.dp))
+            IconButton(onClick = onOpenSettings, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Default.Settings, "Settings", tint = if (isDayMode) Color(0xFF111111) else Color(0xFFE6E6E6), modifier = Modifier.size(16.dp))
+            }
             // TopWay's own backlight-off command; MainActivity's black layer wakes it.
             if (settings.showScreenOffButton) {
-                Spacer(Modifier.width(14.dp))
-                Box(Modifier.width(1.dp).height(18.dp).background(if (isDayMode) Color(0xFFCCCCCC) else Color(0x1CFFFFFF)))
-                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(4.dp).clip(RoundedCornerShape(2.dp)).background(controlIconColor))
                 IconButton(onClick = onScreenOff, modifier = Modifier.size(28.dp)) {
                     Icon(Icons.Default.PowerSettingsNew, "Turn screen off", tint = controlIconColor, modifier = Modifier.size(15.dp))
                 }
