@@ -25,7 +25,9 @@ fun parseTwVolume(arg1: Int, arg2: Int) = TwVolume(arg1 and 0x7fffffff, arg2 and
  */
 object TwVolumeWatch {
     private const val TAG = "LexVol"
-    private val CHANNELS = intArrayOf(16, 1)
+    // ponytail: ch16 only. Termux (an ordinary app) got every 0x203 there, and ch1 is already
+    // opened in this process by TopwayRadio; a second ch1 TWUtil here has no precedent. Add 1 if 16 stays silent.
+    private val CHANNELS = intArrayOf(16)
     private const val SAME_VALUES_GAP_MS = 200L   // same values at most ~5×/s per channel
 
     private val open = mutableMapOf<Int, Any>()
