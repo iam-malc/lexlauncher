@@ -31,6 +31,7 @@ import com.openlauncher.app.ui.theme.OpenLauncherTheme
 import com.openlauncher.app.ui.theme.accentFor
 import com.openlauncher.app.viewmodel.LauncherViewModel
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private companion object { var latest: java.lang.ref.WeakReference<MainActivity>? = null }
@@ -74,6 +75,12 @@ class MainActivity : ComponentActivity() {
         }
         latest = java.lang.ref.WeakReference(this)
         if (savedInstanceState == null) com.openlauncher.app.nav.OsmAnd.logVersion(this)
+        // Read-only volume log (nav/TwVolumeWatch). ponytail: 15 s later, so it doesn't subscribe while
+        // the ViewModel's radio/trip readers do (their crash markers assume one subscribe at a time)
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(15_000)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.openlauncher.app.nav.TwVolumeWatch.open(applicationContext) }
+        }
         // Manifest theme is *.Fullscreen; clear its flag so the bars can be shown on demand
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -408,6 +415,12 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         vm.stopLocationUpdates()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // an older screen closed for a newer one leaves the watch to the newer one
+        if (latest?.get() === this) com.openlauncher.app.nav.TwVolumeWatch.close()
     }
 
     override fun onStart() {
