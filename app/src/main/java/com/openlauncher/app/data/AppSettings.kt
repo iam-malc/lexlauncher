@@ -139,10 +139,7 @@ data class AppSettings(
     val navFavourites: List<NavFavourite> = emptyList()
 )
 
-/**
- * The Navigate tile has no show flag: LauncherViewModel's add/remove switch (withWidgetShown)
- * belongs to another session, so the tile is on the grid exactly while its layout entry is enabled.
- */
+/** The Navigate tile has no show flag: it is on the grid exactly while its layout entry is enabled (withWidgetShown). */
 val AppSettings.showNavigate: Boolean get() = widgetLayout.any { it.id == "NAVIGATE" && it.enabled }
 
 fun defaultShortcuts() = listOf(
@@ -266,8 +263,7 @@ fun reflowLayout(
             else -> firstFreeGridPos(w.spanX, w.spanY, occupied, cols, rows)?.let { w.copy(gridX = it.first, gridY = it.second) }
                 ?: firstFreeGridPos(1, 1, occupied, cols, rows)?.let { w.copy(gridX = it.first, gridY = it.second, spanX = 1, spanY = 1) }
         }
-        // disabled too, for a tile with no show flag to clear (NAVIGATE); addWidget re-enables it
-        if (resolved == null) { removed += w.id; placed += w.copy(enabled = false); continue }
+        if (resolved == null) { removed += w.id; placed += w; continue }
         placed += resolved
         occupied += buildOccupied(listOf(resolved))
     }
