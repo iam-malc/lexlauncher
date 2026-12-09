@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
             val isDayMode = if (settings.dayNightMode == DayNightMode.SYSTEM) !systemIsDark else isDayModeVM
             val pickerSlot      by vm.shortcutPickerSlot.collectAsStateWithLifecycle()
             val backups         by vm.backups.collectAsStateWithLifecycle()
+            val navRoute        by com.openlauncher.app.nav.OsmAndLink.route.collectAsStateWithLifecycle()
 
             // Launcher-only brightness: applies to this window, not the system setting
             val brightness = if (isDayMode) settings.dayBrightness else settings.nightBrightness
@@ -284,6 +285,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onOpenSettings      = { navigateTo(NavDestination.SETTINGS) },
                                         onSetNavFavourites  = { favs -> vm.updateSettings { copy(navFavourites = favs) } },
+                                        navRoute            = navRoute,
                                         onPlayPause         = vm::playPause,
                                         onNext              = vm::skipNext,
                                         onPrev              = vm::skipPrev,

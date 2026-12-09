@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openlauncher.app.data.NavFavourite
 import com.openlauncher.app.data.firstFreeGridPos
+import com.openlauncher.app.nav.NavRoute
 import com.openlauncher.app.nav.OsmAnd
 
 /** One button of the tile: S search, M map, A a favourite slot; placed at [x],[y] spanning [w]×[h]. */
@@ -77,7 +78,8 @@ internal fun navTileLayout(spanX: Int, spanY: Int): NavTileLayout {
 }
 
 /**
- * Navigate tile, no route (NAV-2). Search and Map open OsmAnd+ (Map = the bar's Nav button);
+ * Navigate tile: no route (NAV-2), or the next turn while OsmAnd+ runs one ([route], NAV-3).
+ * No route: Search and Map open OsmAnd+ (Map = the bar's Nav button);
  * from 2×1 up the "+ Add" slots hold favourites, a tap starts that route.
  * [enabled] false (edit/move mode) leaves taps to the grid.
  */
@@ -91,6 +93,8 @@ fun NavigateWidget(
     location: LocationData?,
     onSetFavourites: (List<NavFavourite>) -> Unit,
     onTileMenu: () -> Unit,
+    route: NavRoute? = null,
+    use24h: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -113,7 +117,7 @@ fun NavigateWidget(
     val favCells = remember { mutableListOf<Pair<Rect, Int>>() }
     val onLong = rememberUpdatedState { pos: Offset ->
         val i = favCells.firstOrNull { it.first.contains(pos) }?.second
-        if (i != null && i < favourites.size) dialog = FavDialog(i, manage = true) else onTileMenu()
+        if (route == null && i != null && i < favourites.size) dialog = FavDialog(i, manage = true) else onTileMenu()
     }
     // a stable lambda: widgetLongPress restarts its gesture when the lambda changes (GPS recomposes 1/s)
     val longPress = remember { { pos: Offset -> onLong.value(pos) } }
@@ -124,7 +128,12 @@ fun NavigateWidget(
             "OSMAND+", style = MaterialTheme.typography.labelSmall, color = label, letterSpacing = 2.sp, fontSize = 8.sp,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 7.dp)
         )
-        BoxWithConstraints(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 24.dp, bottom = 10.dp)) {
+        // Route running (NAV-3): the whole tile opens OsmAnd+; the long-press above still opens the tile menu
+        if (route != null) NavRouteTile(
+            route, spanX, spanY, isDayMode, use24h,
+            Modifier.fillMaxSize().clickable(enabled = enabled) { OsmAnd.open(context) }
+                .padding(start = 14.dp, end = 14.dp, top = 24.dp, bottom = 12.dp)
+        ) else BoxWithConstraints(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 24.dp, bottom = 10.dp)) {
             val cw = (maxWidth - gap * (layout.cols - 1)) / layout.cols
             val ch = (maxHeight - gap * (layout.rows - 1)) / layout.rows
             var slot = 0

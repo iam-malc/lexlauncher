@@ -142,6 +142,7 @@ fun HomeScreen(
     onScreenOff: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onSetNavFavourites: (List<com.openlauncher.app.data.NavFavourite>) -> Unit = {},
+    navRoute: com.openlauncher.app.nav.NavRoute? = null,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
@@ -599,6 +600,8 @@ fun HomeScreen(
                             location   = location,
                             onSetFavourites = onSetNavFavourites,
                             onTileMenu = { contextMenuId = w.id },
+                            route      = navRoute,
+                            use24h     = settings.use24HourClock,
                             modifier   = Modifier.fillMaxSize()
                         )
                     }
