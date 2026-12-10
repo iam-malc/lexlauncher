@@ -3,13 +3,19 @@ package com.openlauncher.app.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -24,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openlauncher.app.ui.theme.LexColors
+import com.openlauncher.app.ui.theme.LexShape
 import com.openlauncher.app.ui.theme.LocalColors
 
 /** The launcher's one dialog look (owner 2026-12-10: one of each part). Colours come from the role table. */
@@ -55,9 +62,9 @@ fun LexDialog(
         Column(
             Modifier
                 .widthIn(max = 420.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(LexShape.Dialog)
                 .background(c.bg)
-                .border(x.borderWidth, c.border, RoundedCornerShape(14.dp))
+                .border(x.borderWidth, c.border, LexShape.Dialog)
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -79,8 +86,40 @@ fun DialogSolid(text: String, c: DialogColors, enabled: Boolean = true, onClick:
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape   = RoundedCornerShape(6.dp),
+        shape   = LexShape.Inset,
         colors  = ButtonDefaults.buttonColors(containerColor = c.solid, contentColor = c.onSolid,
             disabledContainerColor = c.muted.copy(alpha = 0.25f), disabledContentColor = c.muted)
     ) { Text(text, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
+}
+
+/**
+ * The launcher's one menu: a short list of actions in the dialog look (tile menu, shortcut menu, ...).
+ * Rows are [MenuRow]s; each row after the first draws its own divider.
+ */
+@Composable
+fun LexMenu(onDismiss: () -> Unit, rows: @Composable ColumnScope.() -> Unit) {
+    val x = LocalColors.current
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.width(220.dp).clip(LexShape.Dialog).background(x.surface)
+                .border(x.borderWidth, x.border, LexShape.Dialog).padding(vertical = 4.dp),
+            content = rows
+        )
+    }
+}
+
+/** One menu action. [on]: the row is the current choice (accent); [danger]: destructive (red). */
+@Composable
+fun MenuRow(label: String, icon: ImageVector, first: Boolean = false, on: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+    val x = LocalColors.current
+    val tint = when { danger -> x.red; on -> x.accent; else -> x.icon }
+    if (!first) HorizontalDivider(color = x.line)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
+        Text(label, color = tint, fontSize = 10.sp, letterSpacing = 1.sp)
+    }
 }
