@@ -1,5 +1,6 @@
 package com.openlauncher.app.nav
 
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LexShape
 import android.content.Context
 import android.graphics.PixelFormat
@@ -275,7 +276,7 @@ private fun CornerSquare(
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Text(
                     song ?: "Nothing playing", color = if (song != null) t.fg else t.sub,
-                    fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                    fontSize = LexText.Title, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                     modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),   // scrolls only when too long
                 )
             }
@@ -302,7 +303,7 @@ private fun CornerSquare(
                 Box(
                     Modifier.weight(1f).height(44.dp).background(if (on) t.sel else Color.Transparent).clickable(enabled = vol.fresh) { onDuck(pct) },
                     contentAlignment = Alignment.Center,
-                ) { Text("$pct%", color = if (on) t.selFg else t.lab, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("$pct%", color = if (on) t.selFg else t.lab, fontSize = LexText.Title, fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -334,7 +335,7 @@ private fun CornerTab(np: NowPlayingState?, vol: CornerVolume, day: Boolean, pre
             muted -> Icon(Icons.AutoMirrored.Filled.VolumeOff, "Muted. Show the music controls", tint = Color.White, modifier = Modifier.size(26.dp))   // fixed: white on the red mute fill
             vol.duck != 0 -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icon(Icons.Default.MusicNote, "Volume lowered. Show the music controls", tint = t.icon, modifier = Modifier.size(20.dp))
-                Text("${vol.duck}%", color = t.selFg, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                Text("${vol.duck}%", color = t.selFg, fontSize = LexText.Body, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clip(LexShape.Pill).background(t.sel).padding(horizontal = 6.dp, vertical = 1.dp))
             }
             else -> Icon(Icons.Default.MusicNote, "Show the music controls", tint = t.icon, modifier = Modifier.size(26.dp))

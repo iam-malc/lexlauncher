@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LexShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -108,7 +109,7 @@ fun NavigateWidget(
     val dash  = c.divider   // + Add outline
     val dashW = c.borderWidth
     val tall  = spanY >= 3
-    val f     = if (spanY == 1) 13 else 16
+    val f     = if (spanY == 1) LexText.Title else LexText.Heading   // Search/Map row label and favourite names
     val shape = LexShape.Tile
     val gap   = 8.dp
     val layout = remember(spanX, spanY) { navTileLayout(spanX, spanY) }
@@ -158,14 +159,14 @@ fun NavigateWidget(
                         }
                         if (c.h > 1) Column(bm.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
                             Icon(icon, desc, tint = ico, modifier = Modifier.size(if (tall) 48.dp else 40.dp))
-                            Text(text, color = fg, fontSize = if (tall) 30.sp else 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(text, color = fg, fontSize = if (tall) LexText.Big else LexText.Value, fontWeight = FontWeight.Bold, maxLines = 1)
                         } else Row(
                             bm.padding(horizontal = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(icon, desc, tint = ico, modifier = Modifier.size(18.dp))
-                            Text(text, color = fg, fontSize = (f + 1).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(text, color = fg, fontSize = f, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                     else -> {
@@ -188,8 +189,8 @@ fun NavigateWidget(
                             }.padding(horizontal = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (place != null) Text(place.name, color = fg, fontSize = f.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            else Text("+ Add", color = sub, fontSize = (f - 1).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            if (place != null) Text(place.name, color = fg, fontSize = f, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            else Text("+ Add", color = sub, fontSize = if (spanY == 1) LexText.Body else f, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
@@ -269,7 +270,7 @@ private fun FavouriteDialog(
 @Composable
 private fun FavAction(text: String, color: Color, c: DialogColors, enabled: Boolean = true, onClick: () -> Unit) =
     Text(
-        text, color = if (enabled) color else c.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        text, color = if (enabled) color else c.muted, fontSize = LexText.Title, fontWeight = FontWeight.Bold,
         modifier = Modifier.fillMaxWidth().clip(LexShape.Inset).background(c.selected)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp)
     )
