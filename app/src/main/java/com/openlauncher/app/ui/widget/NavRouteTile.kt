@@ -1,6 +1,5 @@
 package com.openlauncher.app.ui.widget
 
-import com.openlauncher.app.ui.theme.or
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -134,16 +133,16 @@ internal fun minutesText(s: Int): String {
  * to just the arrow and distance. The NAVIGATE / OSMAND+ header is NavigateWidget's.
  */
 @Composable
-internal fun NavRouteTile(route: NavRoute, spanX: Int, spanY: Int, isDayMode: Boolean, use24h: Boolean, modifier: Modifier) {
+internal fun NavRouteTile(route: NavRoute, spanX: Int, spanY: Int, use24h: Boolean, modifier: Modifier) {
     val w = spanX.coerceIn(1, 3); val h = spanY.coerceIn(1, 3)
     val n = NAV.getValue(w to h)
-    // Style preset at night as NavigateWidget (Black = today's look); the red arrow box stays red
-    val st  = com.openlauncher.app.ui.theme.LocalStyle.current
-    val fg  = if (isDayMode) Color(0xFF111111) else st.fg or Color(0xFFE6E6E6)
-    val sub = if (isDayMode) Color(0xFF666666) else st.sub or Color(0xFF8A8A8A)
-    val box = if (isDayMode) Color(0xFFEDEDED) else st.line or Color(0xFF1E1E1E)
-    val bg  = if (isDayMode) Color(0xFFFFFFFF) else st.tile or Color(0xFF141414)
-    val red = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
+    // Shared roles (ui/theme/LexColors), as NavigateWidget; the near-turn arrow box is red
+    val c   = com.openlauncher.app.ui.theme.LocalColors.current
+    val fg  = c.fg
+    val sub = c.sub
+    val box = c.btn
+    val bg  = c.surface
+    val red = c.red
 
     BoxWithConstraints(modifier) {
         // the board's tile minus its 14/12 px padding, 20 px header and 10 px gap, to the space here
@@ -157,7 +156,7 @@ internal fun NavRouteTile(route: NavRoute, spanX: Int, spanY: Int, isDayMode: Bo
             Box(
                 Modifier.size(dp(n.a)).background(if (near) red else box, RoundedCornerShape(dp(10))),
                 contentAlignment = Alignment.Center
-            ) { NavArrowIcon(navArrow(route.turnType), if (near) Color.White else fg, dp((n.a * 0.68f).roundToInt())) }
+            ) { NavArrowIcon(navArrow(route.turnType), if (near) Color.White else fg, dp((n.a * 0.68f).roundToInt())) }   // fixed: white on the red near-turn box, as the mute button
         }
         val distance: @Composable () -> Unit = {
             if (dist != null) {
