@@ -1,6 +1,7 @@
 package com.openlauncher.app.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import com.openlauncher.app.ui.theme.StylePreset
 import com.openlauncher.app.ui.theme.colorsFor
 import org.junit.Assert.assertTrue
@@ -19,7 +20,8 @@ class LexColorsTest {
         fun check(name: String, a: Color, b: Color, min: Double) { if (cr(a, b) < min) bad += "$name ${"%.2f".format(cr(a, b))} < $min" }
         for (p in StylePreset.entries) for (day in listOf(false, true)) {
             val c = colorsFor(p, day); val n = "$p ${if (day) "day" else "night"}"
-            for ((sn, s) in listOf("surface" to c.surface, "bg" to c.bg, "surfaceDim" to c.surfaceDim)) {
+            for ((sn, s) in listOf("surface" to c.surface, "bg" to c.bg, "surfaceDim" to c.surfaceDim,
+                    "tile over bg" to c.tile.compositeOver(c.bg), "tile over bgEnd" to c.tile.compositeOver(c.bgEnd))) {
                 check("$n fg on $sn", c.fg, s, 4.5)
                 check("$n sub on $sn", c.sub, s, 4.5)
                 check("$n muted on $sn", c.muted, s, 3.0)

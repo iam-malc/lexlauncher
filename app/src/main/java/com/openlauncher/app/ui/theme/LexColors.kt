@@ -24,6 +24,8 @@ data class LexColors(
     val surface: Color,       // tiles, cards, dialogs, sheets
     val surfaceDim: Color,    // inset panels, text fields, pads, pressed rows
     val btn: Color,           // round / icon button fill
+    val tile: Color,          // home tile fill; may be see-through (Black at night lets the bg glow show)
+    val tileBorder: Color,    // home tile outline
     // lines
     val line: Color,          // hairlines: header/bar lines, tile inner splits
     val divider: Color,       // list dividers, slider/switch tracks off
@@ -61,8 +63,9 @@ val BASE_NIGHT = LexColors(
     day = false,
     bg = c(0x000000), bgEnd = c(0x000000), radial = false,
     surface = c(0x141414), surfaceDim = c(0x0C0C0C), btn = c(0x1E1E1E),
+    tile = Color.White.copy(alpha = 0.08f), tileBorder = Color.White.copy(alpha = 0.11f),   // #141414 / #1C1C1C over black
     line = c(0x1E1E1E), divider = c(0x2A2A2A), border = c(0x2A2A2A), borderWidth = 1.dp,
-    fg = c(0xFFFFFF), sub = c(0x999999), muted = c(0x777777), icon = c(0x666666), ctl = c(0x444444),
+    fg = c(0xFFFFFF), sub = c(0xAAAAAA), muted = c(0x888888), icon = c(0x666666), ctl = c(0x444444),
     accent = c(0xFFFFFF), onAccent = c(0x000000), sel = c(0xFFFFFF), selFg = c(0x111111),
     red = c(0xFF5A52), redDim = c(0x3A1414), green = c(0x44AA44), amber = c(0xE6A23C),
     low = c(0x2A2A2A), mid = c(0x888888), gauge = c(0xFFFFFF),
@@ -73,6 +76,7 @@ val BASE_DAY = LexColors(
     day = true,
     bg = c(0xEEEEEE), bgEnd = c(0xEEEEEE), radial = false,
     surface = c(0xFFFFFF), surfaceDim = c(0xF0F0F0), btn = c(0xE6E6E6),
+    tile = c(0xFFFFFF), tileBorder = c(0xCCCCCC),
     line = c(0xDDDDDD), divider = c(0xCCCCCC), border = c(0xDDE1E5), borderWidth = 1.dp,
     fg = c(0x111111), sub = c(0x666666), muted = c(0x888888), icon = c(0x777777), ctl = c(0x888888),
     accent = c(0x111111), onAccent = c(0xFFFFFF), sel = c(0x111111), selFg = c(0xFFFFFF),
@@ -89,6 +93,7 @@ fun colorsFor(preset: StylePreset, day: Boolean): LexColors {
     return b.copy(
         bg = bg, bgEnd = t.bgEnd or bg, radial = t.radial,
         // presets' btn is their darkest panel tone, so insets take it too (Nav 2026-12-10: Factory blue insets stayed #0C0C0C)
+        tile = t.tile or b.tile, tileBorder = t.border or b.tileBorder,
         surface = t.tile or b.surface, surfaceDim = t.btn or b.surfaceDim, btn = t.btn or b.btn,
         line = t.line or b.line, divider = t.divider or b.divider,
         border = t.border or b.border, borderWidth = if (t.border != Color.Unspecified) t.borderWidth else b.borderWidth,

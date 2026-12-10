@@ -156,8 +156,7 @@ class MainActivity : ComponentActivity() {
             androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { screenOff = false }
             val appPickerTarget by vm.appPickerTarget.collectAsStateWithLifecycle()
 
-            // Style preset (owner 2026-12-10): BLACK's tokens are unspecified apart from its night glow, so `or` keeps today's values
-            val style          = com.openlauncher.app.ui.theme.tokensFor(settings.stylePreset, isDayMode)
+            // Style preset (owner 2026-12-10): every element reads the role table (LocalColors)
             val colors         = com.openlauncher.app.ui.theme.colorsFor(settings.stylePreset, isDayMode)
             val accent         = colors.accent
             val bg             = colors.bg
@@ -181,7 +180,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                 if (!settingsLoaded) {
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) // fixed: blank screen before settings load
-                } else CompositionLocalProvider(com.openlauncher.app.ui.theme.LocalStyle provides style, com.openlauncher.app.ui.theme.LocalColors provides colors) { OpenLauncherTheme(
+                } else CompositionLocalProvider(com.openlauncher.app.ui.theme.LocalColors provides colors) { OpenLauncherTheme(
                     colors     = colors,
                     fontBold   = settings.fontBold,
                     textScale  = 1f,

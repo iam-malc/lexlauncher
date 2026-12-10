@@ -1,6 +1,5 @@
 package com.openlauncher.app.ui.theme
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -79,4 +78,3 @@ private val DAY_TOKENS = mapOf(
     StylePreset.WARM to StyleTokens(accent = c(0x9A5210), border = c(0xDCC0A0), borderWidth = W15, sel = c(0xF1E4D4), selFg = c(0x1A1410)),
 )
 
-val LocalStyle = staticCompositionLocalOf { StyleTokens() }

@@ -187,8 +187,8 @@ fun HomeScreen(
     val gap          = 6.dp
     val hasWallpaper = settings.wallpaperUri.isNotEmpty()
     val nightWallpaper = hasWallpaper && !c.day
-    val widgetBg     = if (nightWallpaper) Color.Black.copy(alpha = 0.45f) else c.surface // fixed: darkening scrim so night cards read over a photo
-    val widgetBorder = if (nightWallpaper) c.fg.copy(alpha = 0.13f) else c.border
+    val widgetBg     = if (nightWallpaper) Color.Black.copy(alpha = 0.45f) else c.tile // fixed: darkening scrim so night cards read over a photo
+    val widgetBorder = if (nightWallpaper) c.fg.copy(alpha = 0.13f) else c.tileBorder
     val headerTextColor   = accent
     val statusIconColor   = c.icon
     val controlIconColor  = c.ctl
