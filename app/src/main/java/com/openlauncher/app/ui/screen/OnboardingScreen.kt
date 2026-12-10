@@ -11,7 +11,6 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -34,6 +33,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.openlauncher.app.data.AppSettings
+import com.openlauncher.app.ui.theme.LexShape
 import com.openlauncher.app.ui.theme.LocalColors
 
 @OptIn(ExperimentalAnimationApi::class)
@@ -228,7 +228,7 @@ fun OnboardingScreen(
                     if (currentStep > 0) {
                         TextButton(
                             onClick = { currentStep-- },
-                            shape = RoundedCornerShape(4.dp),
+                            shape = LexShape.Chip,
                             modifier = Modifier.height(44.dp)
                         ) {
                             Icon(Icons.Default.ArrowBack, null, tint = c.muted, modifier = Modifier.size(16.dp))
@@ -267,7 +267,7 @@ fun OnboardingScreen(
                                     onComplete()
                                 }
                             },
-                            shape = RoundedCornerShape(4.dp),
+                            shape = LexShape.Chip,
                             colors = ButtonDefaults.buttonColors(containerColor = c.accent),
                             modifier = Modifier.height(44.dp)
                         ) {
@@ -280,8 +280,8 @@ fun OnboardingScreen(
                             onClick = {
                                 currentStep++
                             },
-                            shape = RoundedCornerShape(4.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, c.accent.copy(alpha = 0.5f)),
+                            shape = LexShape.Chip,
+                            border = androidx.compose.foundation.BorderStroke(c.borderWidth, c.accent.copy(alpha = 0.5f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = c.fg),
                             modifier = Modifier.height(44.dp)
                         ) {
@@ -314,14 +314,14 @@ private fun StepItem(stepIndex: Int, title: String, currentStep: Int) {
         Box(
             modifier = Modifier
                 .size(16.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(LexShape.Pill)
                 .background(tint.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
                     .size(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(LexShape.Pill)
                     .background(tint)
             )
         }
@@ -388,7 +388,7 @@ private fun LocationStep(isGranted: Boolean, onGrant: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(4.dp))
+                .clip(LexShape.Chip)
                 .background(if (isGranted) c.green.copy(alpha = 0.12f) else c.redDim)
                 .padding(16.dp)
         ) {
@@ -422,7 +422,7 @@ private fun LocationStep(isGranted: Boolean, onGrant: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = onGrant,
-                shape = RoundedCornerShape(4.dp),
+                shape = LexShape.Chip,
                 colors = ButtonDefaults.buttonColors(containerColor = c.accent),
                 modifier = Modifier.height(44.dp)
             ) {
@@ -458,7 +458,7 @@ private fun MediaStep(isGranted: Boolean, onGrant: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(4.dp))
+                .clip(LexShape.Chip)
                 .background(if (isGranted) c.green.copy(alpha = 0.12f) else c.redDim)
                 .padding(16.dp)
         ) {
@@ -492,7 +492,7 @@ private fun MediaStep(isGranted: Boolean, onGrant: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = onGrant,
-                shape = RoundedCornerShape(4.dp),
+                shape = LexShape.Chip,
                 colors = ButtonDefaults.buttonColors(containerColor = c.accent),
                 modifier = Modifier.height(44.dp)
             ) {
@@ -527,7 +527,7 @@ private fun FinalStep(onSetDefault: () -> Unit) {
 
         Button(
             onClick = onSetDefault,
-            shape = RoundedCornerShape(4.dp),
+            shape = LexShape.Chip,
             colors = ButtonDefaults.buttonColors(containerColor = c.btn),
             modifier = Modifier.height(44.dp)
         ) {

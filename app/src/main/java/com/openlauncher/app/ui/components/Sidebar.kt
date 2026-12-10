@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -32,13 +31,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.core.graphics.drawable.toBitmap
 import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.data.DefaultShortcutIcon
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.model.NavDestination
+import com.openlauncher.app.ui.theme.LexShape
 import com.openlauncher.app.ui.theme.LocalColors
 import kotlin.math.roundToInt
 
@@ -250,7 +249,6 @@ fun Sidebar(
     // ── Action sheet dialog ──────────────────────────────────────────────────
     actionSheetSlot?.let { slot ->
         ShortcutActionDialog(
-            accent      = accent,
             onChangeApp = {
                 actionSheetSlot = null
                 onShortcutLongPress(slot)
@@ -400,43 +398,15 @@ private fun ShortcutSlot(
 
 @Composable
 private fun ShortcutActionDialog(
-    accent: Color,
     onChangeApp: () -> Unit,
     onCustomizeIcon: () -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = LocalColors.current
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .clip(DIALOG_SHAPE)
-                .background(c.surface)
-                .border(c.borderWidth, c.border, DIALOG_SHAPE)
-                .padding(vertical = 4.dp)
-                .width(180.dp)
-        ) {
-            ActionRow("CHANGE APP",     Icons.Default.SwapHoriz, accent, onChangeApp)
-            HorizontalDivider(color = c.line)
-            ActionRow("CUSTOMIZE ICON", Icons.Default.Palette,   accent, onCustomizeIcon)
-            HorizontalDivider(color = c.line)
-            ActionRow("REMOVE",         Icons.Default.Delete,     c.red, onRemove)
-        }
-    }
-}
-
-@Composable
-private fun ActionRow(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-        Text(label, color = tint, fontSize = 10.sp, letterSpacing = 1.sp)
+    LexMenu(onDismiss) {
+        MenuRow("CHANGE APP",     Icons.Default.SwapHoriz, first = true, onClick = onChangeApp)
+        MenuRow("CUSTOMIZE ICON", Icons.Default.Palette,   onClick = onCustomizeIcon)
+        MenuRow("REMOVE",         Icons.Default.Delete,    danger = true, onClick = onRemove)
     }
 }
 
@@ -451,27 +421,13 @@ private fun IconPickerDialog(
     val vectorOptions = DefaultShortcutIcon.entries.filter { it != DefaultShortcutIcon.NONE }
 
     val c = LocalColors.current
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .clip(DIALOG_SHAPE)
-                .background(c.surface)
-                .border(c.borderWidth, c.border, DIALOG_SHAPE)
-                .padding(12.dp)
-        ) {
-            Text(
-                "CHOOSE ICON",
-                color         = c.sub,
-                fontSize      = 9.sp,
-                letterSpacing = 2.sp,
-                modifier      = Modifier.padding(bottom = 10.dp)
-            )
-
+    LexDialog(isDayMode = c.day, title = "CHOOSE ICON", body = "", onDismiss = onDismiss, content = {
+        Column {
             if (hasNativeIcon) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(LexShape.Chip)
                         .background(if (currentOverride == null) accent.copy(alpha = 0.15f) else Color.Transparent)
                         .clickable { onPick(null) }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -501,7 +457,7 @@ private fun IconPickerDialog(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(LexShape.Chip)
                             .background(if (isSelected) accent.copy(alpha = 0.18f) else c.btn)
                             .clickable { onPick(iconOption) }
                     ) {
@@ -515,6 +471,9 @@ private fun IconPickerDialog(
                 }
             }
         }
+    }) { d ->
+        Spacer(Modifier.weight(1f))
+        DialogText("CLOSE", d.sub, onDismiss)
     }
 }
 
@@ -548,7 +507,7 @@ private fun BarStatus(
     val weatherChip: @Composable (Boolean) -> Unit = { small ->
         weather?.let { w ->
             Row(
-                Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onTapWeather).padding(horizontal = 6.dp, vertical = 4.dp),
+                Modifier.clip(LexShape.Pill).clickable(onClick = onTapWeather).padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -611,13 +570,10 @@ private fun NavButton(
         )
         if (alert) Box(
             Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)
-                .size(8.dp).clip(RoundedCornerShape(4.dp)).background(alertColor)
+                .size(8.dp).clip(LexShape.Pill).background(alertColor)
         )
     }
 }
-
-/** The shared dialog corner (LexDialog). */
-private val DIALOG_SHAPE = RoundedCornerShape(14.dp)
 
 fun DefaultShortcutIcon.toIcon(): ImageVector = when (this) {
     // Navigation & vehicle

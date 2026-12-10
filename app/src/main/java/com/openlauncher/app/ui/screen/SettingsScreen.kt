@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -42,6 +41,7 @@ import com.openlauncher.app.data.gridCols
 import com.openlauncher.app.data.gridRows
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
+import com.openlauncher.app.ui.theme.LexShape
 import com.openlauncher.app.ui.theme.LocalColors
 import com.openlauncher.app.ui.components.DialogSolid
 import com.openlauncher.app.ui.components.DialogText
@@ -622,9 +622,9 @@ fun SettingsScreen(
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(LexShape.Inset)
                                 .background(t.surface)
-                                .border(2.dp, t.accent, RoundedCornerShape(8.dp))
+                                .border(2.dp, t.accent, LexShape.Inset)   // fixed: the swatch ring is the preset's accent sample, not an object outline
                                 .clickable { onUpdate { copy(stylePreset = p) } }
                                 .semantics { contentDescription = p.label },
                             contentAlignment = Alignment.Center
@@ -1075,7 +1075,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick  = { resetStep = 1 },
-                shape    = RoundedCornerShape(4.dp),
+                shape    = LexShape.Chip,
                 colors   = ButtonDefaults.buttonColors(containerColor = c.redDim),
                 modifier = Modifier.fillMaxWidth().height(44.dp)
             ) {
@@ -1140,7 +1140,7 @@ fun SettingsScreen(
                         val on = b == picked
                         Row(
                             Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(LexShape.Inset)
                                 .background(if (on) d.selected else Color.Transparent)
                                 .clickable { restorePick = b }
                                 .padding(horizontal = 8.dp, vertical = 7.dp),
@@ -1148,7 +1148,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Box(
-                                Modifier.size(12.dp).border(1.5.dp, if (on) d.solid else d.muted, CircleShape),
+                                Modifier.size(12.dp).border(1.5.dp, if (on) d.solid else d.muted, CircleShape),   // fixed: radio-button ring
                                 contentAlignment = Alignment.Center
                             ) { if (on) Box(Modifier.size(6.dp).clip(CircleShape).background(d.solid)) }
                             Text(backupDay(b), color = d.fg, fontSize = 11.sp)
