@@ -9,7 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
+import com.openlauncher.app.ui.theme.LexShape
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -237,7 +237,7 @@ fun TelemetryWidget(
     Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
         repeat(2) { i ->
             Box(
-                Modifier.padding(horizontal = 2.5.dp).size(5.dp).clip(CircleShape)
+                Modifier.padding(horizontal = 2.5.dp).size(5.dp).clip(LexShape.Pill)
                     .background(if (i == pager.currentPage) contentColor.copy(alpha = 0.8f) else contentColor.copy(alpha = 0.2f))
             )
         }
@@ -375,7 +375,7 @@ fun HeaderHeading(location: LocationData?, bearing: Float, fg: Color, dim: Color
     if (shown == null) return
     val c = if (live) fg else dim
     Row(
-        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClick = onTap).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.clip(com.openlauncher.app.ui.theme.LexShape.Dialog).clickable(onClick = onTap).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {

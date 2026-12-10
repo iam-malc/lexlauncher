@@ -9,8 +9,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.openlauncher.app.ui.components.LexMenu
+import com.openlauncher.app.ui.components.MenuRow
+import com.openlauncher.app.ui.theme.LexShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.MoreVert
@@ -91,7 +92,7 @@ fun NowPlayingWidget(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(4.dp))
+            .clip(LexShape.Chip)
     ) {
         // 1. CONDITIONAL VIEW TOGGLE
         if (selectedSource == "FM/AM Radio") {
@@ -157,29 +158,15 @@ fun NowPlayingWidget(
                     modifier = Modifier.size(16.dp)
                 )
             }
-            val dropdownBg   = x.surface
-            val dropdownText = x.fg
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-                modifier = Modifier.background(dropdownBg)
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Any Player", color = dropdownText, fontSize = 11.sp) },
-                    onClick = {
-                        selectedSource = "Any Player"
-                        menuExpanded = false
-                    },
-                    leadingIcon = { Icon(Icons.Default.MusicNote, null, tint = accent, modifier = Modifier.size(14.dp)) }
-                )
-                DropdownMenuItem(
-                    text = { Text("FM/AM Radio", color = dropdownText, fontSize = 11.sp) },
-                    onClick = {
-                        selectedSource = "FM/AM Radio"
-                        menuExpanded = false
-                    },
-                    leadingIcon = { Icon(Icons.Default.Radio, null, tint = accent, modifier = Modifier.size(14.dp)) }
-                )
+            if (menuExpanded) LexMenu(onDismiss = { menuExpanded = false }) {
+                MenuRow("Any Player", Icons.Default.MusicNote, first = true, on = selectedSource == "Any Player") {
+                    selectedSource = "Any Player"
+                    menuExpanded = false
+                }
+                MenuRow("FM/AM Radio", Icons.Default.Radio, on = selectedSource == "FM/AM Radio") {
+                    selectedSource = "FM/AM Radio"
+                    menuExpanded = false
+                }
             }
         }
     }
@@ -286,9 +273,9 @@ private fun RadioDeck(
                         Box(
                             modifier = Modifier
                                 .height(22.dp)
-                                .clip(RoundedCornerShape(3.dp))
+                                .clip(LexShape.Chip)
                                 .background(if (active) chipActiveBg else chipInactiveBg)
-                                .border(1.dp, if (active) borderColor else borderColor.copy(alpha = 0.5f), RoundedCornerShape(3.dp))
+                                .border(x.borderWidth, if (active) borderColor else borderColor.copy(alpha = 0.5f), LexShape.Chip)
                                 .clickable { if (b == "AM") onRadioSwitchAm() else onRadioCycleFm() }
                                 .padding(horizontal = 8.dp),
                             contentAlignment = Alignment.Center
@@ -307,9 +294,9 @@ private fun RadioDeck(
                 Box(
                     modifier = Modifier
                         .height(22.dp)
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(LexShape.Chip)
                         .background(chipActiveBg)
-                        .border(1.dp, borderColor, RoundedCornerShape(3.dp))
+                        .border(x.borderWidth, borderColor, LexShape.Chip)
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -325,9 +312,9 @@ private fun RadioDeck(
             if (hardwareRadio.canSeek) Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .clip(CircleShape)
+                    .clip(LexShape.Pill)
                     .background(if (powerOn) chipActiveBg else chipInactiveBg)
-                    .border(1.5.dp, borderColor, CircleShape)
+                    .border(x.borderWidth, borderColor, LexShape.Pill)
                     .clickable {
                         if (powerOn) { onStopHardwareRadio(); isManuallyOff = true }
                         else { onLaunchHardwareRadio(); isManuallyOff = false }
@@ -366,7 +353,7 @@ private fun RadioDeck(
                     letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (powerOn) {
-                    Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(accent))
+                    Box(modifier = Modifier.size(5.dp).clip(LexShape.Pill).background(accent))
                 }
             }
         }
@@ -416,8 +403,8 @@ private fun RadioDeck(
                         modifier = Modifier
                             .weight(1f)
                             .height(28.dp)
-                            .border(1.dp, presetBorderColor, RoundedCornerShape(2.dp))
-                            .clip(RoundedCornerShape(2.dp))
+                            .border(x.borderWidth, presetBorderColor, LexShape.Bar)
+                            .clip(LexShape.Bar)
                             .background(presetBg)
                             .combinedClickable(
                                 enabled = powerOn,
@@ -465,8 +452,8 @@ private fun RadioFlatButton(
     Box(
         modifier = modifier
             .height(28.dp)
-            .border(1.dp, if (active) accent else borderColor, RoundedCornerShape(3.dp))
-            .clip(RoundedCornerShape(3.dp))
+            .border(LocalColors.current.borderWidth, if (active) accent else borderColor, LexShape.Chip)
+            .clip(LexShape.Chip)
             .background(if (active) accent.copy(alpha = 0.15f) else Color.Transparent)
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
@@ -709,7 +696,7 @@ private fun StandardMinimalPlayer(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(42.dp)
-                                .clip(CircleShape)
+                                .clip(LexShape.Pill)
                                 .background(currentPlayBgColor)
                         ) {
                             IconButton(onClick = { if (!isEditing) onPlayPause() }, modifier = Modifier.size(42.dp)) {
@@ -746,8 +733,8 @@ private fun RadioDeckButton(label: String, accent: Color, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .height(26.dp)
-            .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
-            .clip(RoundedCornerShape(3.dp))
+            .border(LocalColors.current.borderWidth, accent.copy(alpha = 0.6f), LexShape.Chip)
+            .clip(LexShape.Chip)
             .clickable { onClick() }
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
