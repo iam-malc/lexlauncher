@@ -49,9 +49,10 @@ class VolumeDuck(
         if (base > 0) {
             val prev = s.level   // fresh: a duck needs one
             when {
-                now() - sentAt <= ECHO_MS && v.level in minOf(sentFrom, sentLevel)..maxOf(sentFrom, sentLevel) -> {
-                    // our own set arriving, possibly as a firmware ramp (30–50 ms per step in the
-                    // 9 Dec logs); each step keeps the window open
+                !v.popup && now() - sentAt <= ECHO_MS && v.level in minOf(sentFrom, sentLevel)..maxOf(sentFrom, sentLevel) -> {
+                    // our own set arriving (possibly as a firmware ramp); each step keeps the window open.
+                    // A popup report (arg2 bit31 clear) is always the owner's steering wheel, never an
+                    // echo: lexus.64 ate a wheel UP 1.1 s after a 25% tap as "echo" (10 Dec).
                     sentAt = now()
                     log("ignored echo ${v.level} (our set $sentFrom->$sentLevel)")
                 }

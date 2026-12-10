@@ -8,10 +8,12 @@ import android.os.SystemClock
 import android.util.Log
 
 /** TopWay's volume as the MCU reports it in TWUtil 0x203 (plans/volume-notes.md, section 2). */
-data class TwVolume(val level: Int, val max: Int, val muted: Boolean)
+data class TwVolume(val level: Int, val max: Int, val muted: Boolean, val popup: Boolean = false)
 
 /** arg1 bits 0-30 = level, bit 31 = muted; arg2 bits 0-30 = max (bit 31 = "don't pop the panel"). */
-fun parseTwVolume(arg1: Int, arg2: Int) = TwVolume(arg1 and 0x7fffffff, arg2 and 0x7fffffff, arg1 < 0)
+// popup = arg2 bit31 clear: TopWay shows its volume panel. In the 10 Dec logs that's every
+// steering-wheel step and never an echo of our volumeValue / getVolume / mute (those all have it set).
+fun parseTwVolume(arg1: Int, arg2: Int) = TwVolume(arg1 and 0x7fffffff, arg2 and 0x7fffffff, arg1 < 0, arg2 >= 0)
 
 /**
  * Diagnostic, read-only: logs every TopWay volume change (0x203) under tag "LexVol" so

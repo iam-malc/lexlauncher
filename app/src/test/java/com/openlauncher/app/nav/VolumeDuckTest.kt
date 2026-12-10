@@ -13,6 +13,8 @@ class VolumeDuckTest {
     private val duck = VolumeDuck({ levels += it }, { mutes += it }, { clock }, { logs += it })
 
     private fun report(level: Int, muted: Boolean = false) = duck.onReport(TwVolume(level, 30, muted))
+    private fun wheel(level: Int) = duck.onReport(parseTwVolume(level, 0x0000001e))      // raw2 as logged 10 Dec
+    private fun echo(level: Int) = duck.onReport(parseTwVolume(level, 0x8000001e.toInt()))
     private val pill get() = duck.state.value.duck
 
     @Test fun nothingIsSentBeforeAFresh0x203() {
@@ -132,5 +134,21 @@ class VolumeDuckTest {
         clock += 5_000; report(7)                      // a real press later still restores
         assertEquals(listOf(6, 12), levels)
         assertEquals(0, pill)
+    }
+
+    // lexus.64, 10 Dec 09:27:31: 25% from 6 -> echo 2 (bit31 set), wheel UP to 3 after 1.1 s (bit31 clear)
+    @Test fun wheelUpInsideTheEchoWindowStillRestores() {
+        echo(6); duck.tap(25); echo(2)
+        clock += 1_100; wheel(3)
+        assertEquals(listOf(2, 6), levels); assertEquals(0, pill)
+        assertTrue(logs.any { it.startsWith("owner up 2->3") })
+    }
+
+    @Test fun wheelDownInsideTheEchoWindowStaysLowered() {
+        echo(6); duck.tap(50); echo(3)
+        clock += 300; wheel(2)
+        assertEquals(listOf(3), levels); assertEquals(50, pill)
+        clock += 300; wheel(3)
+        assertEquals(listOf(3, 6), levels); assertEquals(0, pill)
     }
 }
