@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.openlauncher.app.model.AppInfo
-import com.openlauncher.app.ui.theme.LocalDayMode
+import com.openlauncher.app.ui.theme.LocalColors
 
 // Tab order on screen: All | System | Installed
 private enum class AppFilter { ALL, SYSTEM, USER }
@@ -60,14 +60,14 @@ fun AppLibraryScreen(
     onCarPlaySelect: (AppInfo) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDayMode     = LocalDayMode.current
-    val screenBg      = MaterialTheme.colorScheme.background
-    val headerColor   = MaterialTheme.colorScheme.onBackground
-    val placeholderC  = if (isDayMode) Color(0xFF999999) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-    val dividerColor  = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f)
-    val emptyColor    = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
-    val fieldTextC    = MaterialTheme.colorScheme.onBackground
-    val fieldBorderU  = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
+    val c             = LocalColors.current
+    val screenBg      = c.bg
+    val headerColor   = c.fg
+    val placeholderC  = c.muted
+    val dividerColor  = c.line
+    val emptyColor    = c.sub
+    val fieldTextC    = c.fg
+    val fieldBorderU  = c.divider
 
     val anyPickerMode = isPickerMode || isCarPlayPickerMode
     var query     by remember { mutableStateOf("") }
@@ -128,7 +128,7 @@ fun AppLibraryScreen(
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = accent,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
+                                selectedLabelColor     = c.onAccent,
                                 labelColor             = placeholderC
                             )
                         )
@@ -215,9 +215,9 @@ private fun AppTile(
     accent: Color,
     onClick: () -> Unit
 ) {
-    val isDayMode  = LocalDayMode.current
-    val tileBg     = if (isDayMode) Color(0xFFFFFFFF) else Color(0xFF0B0B0B)
-    val tileBorder = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
+    val c          = LocalColors.current
+    val tileBg     = c.surface
+    val tileBorder = c.border
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -247,7 +247,7 @@ private fun AppTile(
         Text(
             text          = app.appName.uppercase(),
             style         = MaterialTheme.typography.labelSmall,
-            color         = if (isDayMode) Color(0xFF666666) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            color         = c.sub,
             maxLines      = 1,
             overflow      = TextOverflow.Ellipsis,
             textAlign     = TextAlign.Center,

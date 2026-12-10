@@ -39,9 +39,7 @@ import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.data.DefaultShortcutIcon
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.model.NavDestination
-import com.openlauncher.app.ui.theme.LocalDayMode
-import com.openlauncher.app.ui.theme.LocalStyle
-import com.openlauncher.app.ui.theme.or
+import com.openlauncher.app.ui.theme.LocalColors
 import kotlin.math.roundToInt
 
 private val ICON_SIZE   = 22.dp
@@ -73,12 +71,11 @@ fun Sidebar(
     // carries the clock and connection icons: opposite the nav buttons when at the
     // bottom, at the top of the rail when at the side
     val showStatus   = currentDest != NavDestination.HOME
-    val isDayMode    = LocalDayMode.current
-    val accent       = MaterialTheme.colorScheme.primary   // the Style preset's (MainActivity)
-    val style        = LocalStyle.current
-    val sidebarBg    = if (isDayMode) Color(0xFFE0E0E0) else Color.Black.copy(alpha = 0.4f)
-    val iconInactive = if (isDayMode) Color(0xFF777777) else style.icon or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
-    val dividerColor = if (isDayMode) Color(0xFFCCCCCC) else style.line or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+    val c            = LocalColors.current
+    val accent       = c.accent
+    val sidebarBg    = Color.Black.copy(alpha = if (c.day) 0.06f else 0.4f) // fixed: darkening shade over the screen bg (#EEE → #E0E0E0 by day)
+    val iconInactive = c.ctl
+    val dividerColor = c.line
     val density      = LocalDensity.current
     val slotSizePx   = with(density) { SLOT_SIZE.toPx() }
 
@@ -358,7 +355,8 @@ private fun ShortcutSlot(
                 )
             }
     ) {
-        val iconInactive = if (LocalDayMode.current) Color(0xFF777777) else Color(0xFF3A3A3A)
+        val c = LocalColors.current
+        val iconInactive = c.ctl
         val override = shortcut.customIconOverride
         when {
             override != null && override != DefaultShortcutIcon.NONE -> {
@@ -392,7 +390,7 @@ private fun ShortcutSlot(
                 Icon(
                     imageVector        = Icons.Default.Add,
                     contentDescription = "Add shortcut",
-                    tint               = if (LocalDayMode.current) Color(0xFFBBBBBB) else Color(0xFF252525),
+                    tint               = c.ctl.copy(alpha = 0.5f),
                     modifier           = Modifier.size(ICON_SIZE)
                 )
             }
@@ -408,20 +406,21 @@ private fun ShortcutActionDialog(
     onRemove: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val c = LocalColors.current
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .background(Color(0xFF111111))
-                .border(1.dp, Color(0xFF1E1E1E), RoundedCornerShape(4.dp))
+                .clip(DIALOG_SHAPE)
+                .background(c.surface)
+                .border(c.borderWidth, c.border, DIALOG_SHAPE)
                 .padding(vertical = 4.dp)
                 .width(180.dp)
         ) {
             ActionRow("CHANGE APP",     Icons.Default.SwapHoriz, accent, onChangeApp)
-            HorizontalDivider(color = Color(0xFF1A1A1A))
+            HorizontalDivider(color = c.line)
             ActionRow("CUSTOMIZE ICON", Icons.Default.Palette,   accent, onCustomizeIcon)
-            HorizontalDivider(color = Color(0xFF1A1A1A))
-            ActionRow("REMOVE",         Icons.Default.Delete,     Color(0xFF993333), onRemove)
+            HorizontalDivider(color = c.line)
+            ActionRow("REMOVE",         Icons.Default.Delete,     c.red, onRemove)
         }
     }
 }
@@ -451,17 +450,18 @@ private fun IconPickerDialog(
 ) {
     val vectorOptions = DefaultShortcutIcon.entries.filter { it != DefaultShortcutIcon.NONE }
 
+    val c = LocalColors.current
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .background(Color(0xFF111111))
-                .border(1.dp, Color(0xFF1E1E1E), RoundedCornerShape(4.dp))
+                .clip(DIALOG_SHAPE)
+                .background(c.surface)
+                .border(c.borderWidth, c.border, DIALOG_SHAPE)
                 .padding(12.dp)
         ) {
             Text(
                 "CHOOSE ICON",
-                color         = Color(0xFF888888),
+                color         = c.sub,
                 fontSize      = 9.sp,
                 letterSpacing = 2.sp,
                 modifier      = Modifier.padding(bottom = 10.dp)
@@ -478,15 +478,15 @@ private fun IconPickerDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.Apps, null, tint = if (currentOverride == null) accent else Color(0xFF666666), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Apps, null, tint = if (currentOverride == null) accent else c.icon, modifier = Modifier.size(18.dp))
                     Text(
                         "NATIVE APP ICON",
-                        color         = if (currentOverride == null) accent else Color(0xFF888888),
+                        color         = if (currentOverride == null) accent else c.sub,
                         fontSize      = 9.sp,
                         letterSpacing = 1.sp
                     )
                 }
-                HorizontalDivider(color = Color(0xFF1A1A1A), modifier = Modifier.padding(vertical = 6.dp))
+                HorizontalDivider(color = c.line, modifier = Modifier.padding(vertical = 6.dp))
             }
 
             LazyVerticalGrid(
@@ -502,13 +502,13 @@ private fun IconPickerDialog(
                         modifier = Modifier
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(if (isSelected) accent.copy(alpha = 0.18f) else Color(0xFF1A1A1A))
+                            .background(if (isSelected) accent.copy(alpha = 0.18f) else c.btn)
                             .clickable { onPick(iconOption) }
                     ) {
                         Icon(
                             imageVector        = iconOption.toIcon(),
                             contentDescription = iconOption.name,
-                            tint               = if (isSelected) accent else Color(0xFF888888),
+                            tint               = if (isSelected) accent else c.sub,
                             modifier           = Modifier.size(20.dp)
                         )
                     }
@@ -535,9 +535,9 @@ private fun BarStatus(
             now = System.currentTimeMillis()
         }
     }
-    val dayMode = LocalDayMode.current
-    val fg      = if (dayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val iconCol = if (dayMode) Color(0xFF555555) else Color(0xFF888888)
+    val c       = LocalColors.current
+    val fg      = c.fg
+    val iconCol = c.sub
     val time    = java.text.SimpleDateFormat(if (use24Hour) "HH:mm" else "h:mm", java.util.Locale.getDefault()).format(java.util.Date(now))
     val ampm    = if (use24Hour) "" else java.text.SimpleDateFormat("a", java.util.Locale.getDefault()).format(java.util.Date(now))
     val icons: @Composable () -> Unit = {
@@ -589,11 +589,10 @@ private fun NavButton(
     alert: Boolean = false,   // red icon + dot (board I-NavButton: route running)
     onClick: () -> Unit
 ) {
-    val isDayMode = LocalDayMode.current
-    val style = LocalStyle.current
-    val activeIconColor = style.selFg or (if (isDayMode) Color(0xFF111111) else Color.White)
-    val alertColor = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
-    val activeBg = style.sel or (if (isDayMode) Color(0xFF000000).copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f))
+    val c = LocalColors.current
+    val activeIconColor = c.selFg
+    val alertColor = c.red
+    val activeBg = c.sel
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -616,6 +615,9 @@ private fun NavButton(
         )
     }
 }
+
+/** The shared dialog corner (LexDialog). */
+private val DIALOG_SHAPE = RoundedCornerShape(14.dp)
 
 fun DefaultShortcutIcon.toIcon(): ImageVector = when (this) {
     // Navigation & vehicle

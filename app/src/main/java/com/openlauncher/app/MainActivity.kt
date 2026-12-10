@@ -27,7 +27,6 @@ import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.ui.components.Sidebar
 import com.openlauncher.app.ui.screen.*
 import com.openlauncher.app.ui.theme.OpenLauncherTheme
-import com.openlauncher.app.ui.theme.or
 import com.openlauncher.app.viewmodel.LauncherViewModel
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.map
@@ -160,12 +159,11 @@ class MainActivity : ComponentActivity() {
             // Style preset (owner 2026-12-10): BLACK's tokens are unspecified apart from its night glow, so `or` keeps today's values
             val style          = com.openlauncher.app.ui.theme.tokensFor(settings.stylePreset, isDayMode)
             val colors         = com.openlauncher.app.ui.theme.colorsFor(settings.stylePreset, isDayMode)
-            val accent         = style.accent or (if (isDayMode) Color(0xFF111111) else Color.White)
-            val bg             = style.bg or (if (isDayMode) Color(0xFFEEEEEE) else Color.Black)
-            val textColor      = style.fg or (if (isDayMode) Color(0xFF111111) else Color.White)
-            val bgBrush        = if (style.bgEnd == Color.Unspecified) null
-                else if (style.radial) androidx.compose.ui.graphics.Brush.radialGradient(listOf(bg, style.bgEnd))
-                else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, style.bgEnd))
+            val accent         = colors.accent
+            val bg             = colors.bg
+            val bgBrush        = if (colors.radial) androidx.compose.ui.graphics.Brush.radialGradient(listOf(colors.bg, colors.bgEnd))
+                else if (colors.bgEnd != colors.bg) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(colors.bg, colors.bgEnd))
+                else null
 
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
@@ -182,11 +180,9 @@ class MainActivity : ComponentActivity() {
                     )
                 ) {
                 if (!settingsLoaded) {
-                    Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) // fixed: blank screen before settings load
                 } else CompositionLocalProvider(com.openlauncher.app.ui.theme.LocalStyle provides style, com.openlauncher.app.ui.theme.LocalColors provides colors) { OpenLauncherTheme(
-                    accent     = accent,
-                    background = bg,
-                    textColor  = textColor,
+                    colors     = colors,
                     fontBold   = settings.fontBold,
                     textScale  = 1f,
                     appFont    = settings.appFont,
@@ -214,11 +210,11 @@ class MainActivity : ComponentActivity() {
                                 modifier           = Modifier.fillMaxSize()
                             )
                             Box(modifier = Modifier.fillMaxSize()
-                                .background(Color.Black.copy(alpha = settings.wallpaperDim)))
+                                .background(Color.Black.copy(alpha = settings.wallpaperDim))) // fixed: wallpaper dim scrim
                         }
 
                         val isBottomBar    = settings.sidebarPosition == SidebarPosition.BOTTOM
-                        val layoutDivColor = if (isDayMode) Color(0xFFCCCCCC) else style.line or Color(0xFF1A1A1A)
+                        val layoutDivColor = colors.line
 
                         val navigateTo: (NavDestination) -> Unit = { dest ->
                             vm.cancelShortcutPicker()
@@ -409,7 +405,7 @@ class MainActivity : ComponentActivity() {
                 }
             } }
                 if (screenOff) Box(
-                    Modifier.fillMaxSize().background(Color.Black).clickable(
+                    Modifier.fillMaxSize().background(Color.Black).clickable( // fixed: screen-off layer is black by definition
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null
                     ) { com.openlauncher.app.util.TwCommand.send(this@MainActivity, com.openlauncher.app.util.TwCommand.OPEN_SCREEN) { screenOff = false } }
