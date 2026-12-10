@@ -32,8 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import com.openlauncher.app.ui.theme.StylePreset
-import com.openlauncher.app.ui.theme.or
-import com.openlauncher.app.ui.theme.tokensFor
+import com.openlauncher.app.ui.theme.colorsFor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -220,37 +219,28 @@ internal class CornerTokens(
     val col: Color, val colbd: Color, val bw: Dp, val pill: Color, val div: Color, val fg: Color, val lab: Color,
     val sub: Color, val icon: Color, val btn: Color, val sel: Color, val selFg: Color, val red: Color,
 )
-// Today's look = the Black preset (board K, mockups/gen_column.py M['day'] / M['night'])
-private val DAY = CornerTokens(Color(0xF0FFFFFF), Color(0xFFCCCCCC), 1.dp, Color(0xFF999999), Color(0xFFCCCCCC), Color(0xFF111111), Color(0xFF111111),
-    Color(0xFF666666), Color(0xFF111111), Color(0xFFE2E2E2), Color(0xFF111111), Color(0xFFFFFFFF), Color(0xFFD92D20))
-private val NIGHT = CornerTokens(Color(0xEB0C0C0C), Color(0xFF2A2A2A), 1.dp, Color(0xFF2A2A2A), Color(0xFF2A2A2A), Color(0xFFE6E6E6), Color(0xFFE6E6E6),
-    Color(0xFF8A8A8A), Color(0xFFE6E6E6), Color(0xFF2A2A2A), Color(0xFFE6E6E6), Color(0xFF0C0C0C), Color(0xFFFF5A52))
 // Board L option A (owner pick 10 Dec): with a cover, white on the cover dimmed 55%, day and night alike.
 // 55% keeps white text >= 4.5:1 even on a pure-white cover (the media tile's 45% gave 3.7:1).
 internal const val ART_DIM = 0.55f
 private const val DISABLED = 0.35f
 
 /**
- * Board L, "In each Style preset" (mockups/gen_cornerart.py toks/art_toks; its contrast asserts = CornerTokensTest).
- * Night: preset outline and width, sub labels, icon icons, btn fill, divider, pale sel. Day: preset outline, accent
- * labels/icons/pill outline, pale sel. Black sets no token, so it stays today's look. With a cover only the
- * outline and the lit half follow the preset.
+ * Roles from the shared table (ui/theme/LexColors, colorsFor): fill surface, outline border, song fg, button
+ * fill btn, icons and 50%/25% labels accent, pill outline sub, lit half sel/selFg, mute red. One role per part,
+ * day and night. With a cover the text stays white on the dimmed cover and the lit half takes the night row
+ * (the dimmed cover is dark by day too). Contrast: NavStyleContrastTest.
  */
 internal fun cornerTokens(preset: StylePreset, day: Boolean, art: Boolean): CornerTokens {
-    val s = tokensFor(preset, day)
-    val b = if (day) DAY else NIGHT
-    val t = CornerTokens(
-        col = if (day) b.col else s.tile or b.col, colbd = s.border or b.colbd, bw = s.borderWidth,
-        pill = (if (day) s.accent else s.border) or b.pill, div = s.divider or s.border or b.div,
-        fg = s.fg or b.fg, lab = s.sub or s.accent or b.lab, sub = s.sub or b.sub, icon = s.icon or s.accent or b.icon,
-        btn = s.btn or b.btn, sel = s.sel or b.sel, selFg = s.selFg or b.selFg, red = b.red,
+    val c = colorsFor(preset, day)
+    if (!art) return CornerTokens(
+        col = c.surface.copy(alpha = 0.94f), colbd = c.border, bw = c.borderWidth, pill = c.sub, div = c.divider,
+        fg = c.fg, lab = c.accent, sub = c.sub, icon = c.accent, btn = c.btn, sel = c.sel, selFg = c.selFg, red = c.red,
     )
-    if (!art) return t
-    val w = Color.White
+    val n = colorsFor(preset, day = false)
+    val w = Color.White   // fixed: white on the cover dimmed 55%, as the media tile
     return CornerTokens(
-        col = Color.Transparent, colbd = t.colbd, bw = t.bw, pill = s.sel or w, div = w.copy(alpha = 0.45f),
-        fg = w, lab = w, sub = w, icon = w, btn = w.copy(alpha = 0.20f), sel = s.sel or w, selFg = s.selFg or Color(0xFF111111),
-        red = Color(0xFFFF5A52),
+        col = Color.Transparent, colbd = c.border, bw = c.borderWidth, pill = n.sel, div = w.copy(alpha = 0.45f),
+        fg = w, lab = w, sub = w, icon = w, btn = w.copy(alpha = 0.20f), sel = n.sel, selFg = n.selFg, red = n.red,
     )
 }
 
@@ -263,7 +253,7 @@ private fun CornerSquare(
     val hasArt = np?.albumArt != null
     val t = cornerTokens(preset, day, hasArt)
     val shape = RoundedCornerShape(16.dp)
-    Box(Modifier.fillMaxSize().clip(shape).background(if (hasArt) Color.Black else t.col).border(t.bw, t.colbd, shape)) {
+    Box(Modifier.fillMaxSize().clip(shape).background(if (hasArt) Color.Black else t.col).border(t.bw, t.colbd, shape)) {   // fixed: black under the cover while it loads
     if (hasArt) {
         // Same source as the media tile (NowPlayingWidget): full-size URI first, the metadata bitmap if that fails
         coil.compose.AsyncImage(
@@ -273,7 +263,7 @@ private fun CornerSquare(
             error = np?.albumArt?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it.asImageBitmap()) },
             modifier = Modifier.fillMaxSize(),
         )
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ART_DIM)))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ART_DIM)))   // fixed: the cover dim
     }
     Column(
         Modifier.fillMaxSize().padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 12.dp),
@@ -301,7 +291,7 @@ private fun CornerSquare(
             val muted = vol.fresh && vol.muted
             RoundButton(
                 if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, if (muted) "Unmute" else "Mute",
-                if (muted) t.red else Color.Transparent, if (muted) Color.White else t.icon, vol.fresh, onMute,
+                if (muted) t.red else Color.Transparent, if (muted) Color.White else t.icon, vol.fresh, onMute,   // fixed: white on the red mute fill
             )
         }
         val pill = RoundedCornerShape(24.dp)
@@ -327,7 +317,7 @@ private fun CornerTab(np: NowPlayingState?, vol: CornerVolume, day: Boolean, pre
     val muted = vol.fresh && vol.muted
     val shape = RoundedCornerShape(16.dp)
     Box(
-        Modifier.fillMaxSize().clip(shape).background(if (muted) t.red else if (hasArt) Color.Black else t.col)
+        Modifier.fillMaxSize().clip(shape).background(if (muted) t.red else if (hasArt) Color.Black else t.col)   // fixed: black under the cover while it loads
             .border(t.bw, if (muted) t.red else t.colbd, shape).clickable(onClick = onExpand),
         contentAlignment = Alignment.Center,
     ) {
@@ -338,10 +328,10 @@ private fun CornerTab(np: NowPlayingState?, vol: CornerVolume, day: Boolean, pre
                 error = np?.albumArt?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it.asImageBitmap()) },
                 modifier = Modifier.fillMaxSize(),
             )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ART_DIM)))
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ART_DIM)))   // fixed: the cover dim
         }
         when {
-            muted -> Icon(Icons.AutoMirrored.Filled.VolumeOff, "Muted. Show the music controls", tint = Color.White, modifier = Modifier.size(26.dp))
+            muted -> Icon(Icons.AutoMirrored.Filled.VolumeOff, "Muted. Show the music controls", tint = Color.White, modifier = Modifier.size(26.dp))   // fixed: white on the red mute fill
             vol.duck != 0 -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icon(Icons.Default.MusicNote, "Volume lowered. Show the music controls", tint = t.icon, modifier = Modifier.size(20.dp))
                 Text("${vol.duck}%", color = t.selFg, fontSize = 12.sp, fontWeight = FontWeight.Bold,
