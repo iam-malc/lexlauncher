@@ -44,6 +44,7 @@ import com.openlauncher.app.data.WidgetConfig
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
 import com.openlauncher.app.ui.theme.LexShape
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import com.openlauncher.app.ui.components.DialogSolid
 import com.openlauncher.app.ui.components.DialogText
@@ -234,7 +235,7 @@ fun HomeScreen(
                 Text(
                     text     = "•",
                     color    = headerTextColor.copy(alpha = 0.5f),
-                    fontSize = 14.sp,
+                    fontSize = LexText.Title,
                     modifier = Modifier.padding(horizontal = 10.dp)
                 )
             }
@@ -244,7 +245,7 @@ fun HomeScreen(
                     style         = MaterialTheme.typography.titleLarge,
                     color         = headerTextColor,
                     letterSpacing = 3.sp,
-                    fontSize      = 14.sp
+                    fontSize      = LexText.Title
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -610,7 +611,7 @@ fun HomeScreen(
                         style         = MaterialTheme.typography.labelSmall,
                         color         = labelColor,
                         letterSpacing = 2.sp,
-                        fontSize      = 8.sp,
+                        fontSize      = LexText.Small,
                         modifier      = Modifier
                             .align(Alignment.TopStart)
                             .padding(start = 10.dp, top = 7.dp)
@@ -640,7 +641,7 @@ fun HomeScreen(
                         Text(
                             text          = if (isCurrent) "TAP TO CANCEL" else "MOVE HERE",
                             color         = accent,
-                            fontSize      = 9.sp,
+                            fontSize      = LexText.Small,
                             letterSpacing = 1.5.sp
                         )
                     }
@@ -814,7 +815,7 @@ private fun SpanRow(
         Text(
             text          = label,
             color         = dimColor,
-            fontSize      = 10.sp,
+            fontSize      = LexText.Small,
             letterSpacing = 1.sp,
             modifier      = Modifier.width(52.dp)
         )
@@ -831,7 +832,7 @@ private fun SpanRow(
         Text(
             text      = "$value",
             color     = textColor,
-            fontSize  = 16.sp,
+            fontSize  = LexText.Heading,
             textAlign = TextAlign.Center,
             modifier  = Modifier.width(24.dp)
         )
@@ -915,7 +916,7 @@ private fun WidgetLibraryDialog(
                 Text(
                     text          = "ALL ${settings.gridCols * settings.gridRows} CELLS OCCUPIED — REMOVE A WIDGET TO ADD MORE",
                     color         = c.red,
-                    fontSize      = 8.sp,
+                    fontSize      = LexText.Small,
                     letterSpacing = 1.sp,
                     modifier      = Modifier.fillMaxWidth(),
                     textAlign     = TextAlign.Center
@@ -960,7 +961,7 @@ private fun WidgetLibraryCard(
         Text(
             text          = info.label,
             color         = labelColor,
-            fontSize      = 7.sp,
+            fontSize      = LexText.Small,
             letterSpacing = 1.sp,
             textAlign     = TextAlign.Center,
             maxLines      = 2,
@@ -978,7 +979,7 @@ private fun WidgetLibraryCard(
                 !canAdd  -> c.divider
                 else     -> c.ctl
             },
-            fontSize      = 6.sp,
+            fontSize      = LexText.Small,
             letterSpacing = 1.sp,
             textAlign     = TextAlign.Center
         )
@@ -1021,7 +1022,7 @@ private fun SaveLogsButton(systemLogs: Boolean, recordLogs: Boolean, accent: Col
     }
     Spacer(Modifier.width(6.dp))
     if (label.isNotEmpty()) {
-        Text(label, color = tint, fontSize = 8.sp, letterSpacing = 1.5.sp, maxLines = 1)
+        Text(label, color = tint, fontSize = LexText.Small, letterSpacing = 1.5.sp, maxLines = 1)
         Spacer(Modifier.width(4.dp))
     }
     IconButton(
