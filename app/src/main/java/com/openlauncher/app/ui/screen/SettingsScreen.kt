@@ -275,6 +275,17 @@ fun SettingsScreen(
                     }
                 }
             )
+            // Owner 2026-12-10: no way back to one line once opened
+            if (isDefaultLauncher && isMediaConnected && backServiceOn && hasLocation) {
+                SettingsDivider()
+                SettingsButton(
+                    label    = "Hide permissions",
+                    sublabel = "Back to one line",
+                    icon     = Icons.Default.ExpandLess,
+                    accent   = accent,
+                    onClick  = { expanded = false }
+                )
+            }
             }   // end of the four permission rows
         }
 
@@ -368,6 +379,14 @@ fun SettingsScreen(
                     )
                 }
             }
+            SettingsDivider()
+            SettingsButton(
+                label    = "Done",
+                sublabel = "Back to one line",
+                icon     = Icons.Default.ExpandLess,
+                accent   = accent,
+                onClick  = { sidebarOpen = false }
+            )
             }
 
             SettingsDivider()
@@ -1370,7 +1389,9 @@ private fun SectionIndex(tracker: SectionTracker, accent: Color, isDayMode: Bool
                         .drawBehind { if (on) drawRect(onColor, size = size.copy(width = 2.dp.toPx())) }
                         .clickable {
                             tracker.tapped = title
-                            scope.launch { tracker.list.animateScrollToItem(SECTIONS.indexOf(title)) }
+                            // ponytail: instant jump. animateScrollToItem composed every section on the way
+                            // (one big item each), so long jumps stuttered; scrolling one by one was fine
+                            scope.launch { tracker.list.scrollToItem(SECTIONS.indexOf(title)) }
                         }
                         .padding(start = 20.dp, end = 8.dp, top = 13.dp, bottom = 13.dp)
                 )
