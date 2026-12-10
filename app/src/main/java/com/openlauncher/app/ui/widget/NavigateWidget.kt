@@ -19,10 +19,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
-import com.openlauncher.app.ui.screen.DialogColors
-import com.openlauncher.app.ui.screen.DialogSolid
-import com.openlauncher.app.ui.screen.DialogText
-import com.openlauncher.app.ui.screen.LexDialog
+import com.openlauncher.app.ui.components.DialogColors
+import com.openlauncher.app.ui.components.DialogSolid
+import com.openlauncher.app.ui.components.DialogText
+import com.openlauncher.app.ui.components.LexDialog
 import com.openlauncher.app.ui.screen.widgetLongPress
 import com.openlauncher.app.util.LocationData
 import java.util.Locale

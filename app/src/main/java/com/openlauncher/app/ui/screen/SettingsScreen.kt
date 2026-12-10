@@ -43,7 +43,9 @@ import com.openlauncher.app.data.gridRows
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.ui.theme.or
-import androidx.compose.ui.graphics.luminance
+import com.openlauncher.app.ui.components.DialogSolid
+import com.openlauncher.app.ui.components.DialogText
+import com.openlauncher.app.ui.components.LexDialog
 import com.openlauncher.app.ui.theme.LocalDayMode
 import com.openlauncher.app.util.SunriseSunset
 import kotlinx.coroutines.launch
@@ -1410,66 +1412,4 @@ private fun fontDisplayName(font: AppFont): String = when (font) {
     AppFont.SYSTEM          -> "System"
     AppFont.JETBRAINS_MONO  -> "JetBrains Mono"
     AppFont.SOURCE_CODE_PRO -> "Source Code Pro"
-}
-
-
-// ── Launcher-style dialog (same look as the tile-size dialog on Home) ─────────
-
-// Owner 2026-12-10: dialog buttons follow the Style preset (Black's tokens are unset = today's colours)
-internal class DialogColors(day: Boolean, st: com.openlauncher.app.ui.theme.StyleTokens = com.openlauncher.app.ui.theme.StyleTokens()) {
-    val bg       = if (day) Color(0xFFFFFFFF) else st.tile or Color(0xFF0C0C0C)
-    val border   = st.border or (if (day) Color(0xFFDDE1E5) else Color(0xFF1E1E1E))
-    val fg       = if (day) Color(0xFF111111) else st.fg or Color(0xFFE6E6E6)
-    val sub      = if (day) Color(0xFF495057) else st.sub or Color(0xFF8A8A8A)
-    val muted    = if (day) Color(0xFF6C757D) else st.sub or Color(0xFF777777)
-    val red      = if (day) Color(0xFFD92D20) else Color(0xFFFF5A52)
-    val solid    = st.accent or (if (day) Color(0xFF111111) else Color.White)
-    // same 0.179 split as Theme.kt's onPrimary
-    val onSolid  = if (solid.luminance() > 0.179f) Color.Black else Color.White
-    val selected = if (day) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.05f)
-}
-
-@Composable
-internal fun LexDialog(
-    isDayMode: Boolean,
-    title: String,
-    body: String,
-    onDismiss: () -> Unit,
-    content: @Composable (DialogColors) -> Unit = {},
-    buttons: @Composable RowScope.(DialogColors) -> Unit
-) {
-    val st = com.openlauncher.app.ui.theme.LocalStyle.current
-    val c = remember(isDayMode, st) { DialogColors(isDayMode, st) }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .widthIn(max = 420.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(c.bg)
-                .border(1.dp, c.border, RoundedCornerShape(14.dp))
-                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(title, color = c.fg, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-            Text(body, color = c.sub, fontSize = 10.sp, lineHeight = 16.sp)
-            content(c)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { buttons(c) }
-        }
-    }
-}
-
-@Composable
-internal fun DialogText(text: String, color: Color, onClick: () -> Unit) {
-    TextButton(onClick = onClick) { Text(text, color = color, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
-}
-
-@Composable
-internal fun DialogSolid(text: String, c: DialogColors, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape   = RoundedCornerShape(6.dp),
-        colors  = ButtonDefaults.buttonColors(containerColor = c.solid, contentColor = c.onSolid,
-            disabledContainerColor = c.muted.copy(alpha = 0.25f), disabledContentColor = c.muted)
-    ) { Text(text, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
 }
