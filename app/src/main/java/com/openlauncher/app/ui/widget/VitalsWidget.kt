@@ -1,7 +1,6 @@
 package com.openlauncher.app.ui.widget
 
-import com.openlauncher.app.ui.theme.LocalStyle
-import com.openlauncher.app.ui.theme.or
+import com.openlauncher.app.ui.theme.LocalColors
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -38,7 +37,7 @@ fun VitalsWidget(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val labelColor = if (isDayMode) Color(0xFF666666) else LocalStyle.current.sub or androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.53f)
+    val x = LocalColors.current
 
     var cpuUsage by remember { mutableFloatStateOf(20f) }
     var ramUsedPercent by remember { mutableFloatStateOf(45f) }
@@ -166,9 +165,9 @@ fun VitalsWidget(
     }
 
     // Warning colors for diagnostics
-    val cpuColor = if (cpuUsage > 85f) Color(0xFFDD5555) else if (cpuUsage > 65f) Color(0xFFE6A23C) else accent
-    val ramColor = if (ramUsedPercent > 90f) Color(0xFFDD5555) else if (ramUsedPercent > 75f) Color(0xFFE6A23C) else accent
-    val tempColor = if (temperature > 75f) Color(0xFFDD5555) else if (temperature > 60f) Color(0xFFE6A23C) else accent
+    val cpuColor = if (cpuUsage > 85f) x.red else if (cpuUsage > 65f) x.amber else x.gauge
+    val ramColor = if (ramUsedPercent > 90f) x.red else if (ramUsedPercent > 75f) x.amber else x.gauge
+    val tempColor = if (temperature > 75f) x.red else if (temperature > 60f) x.amber else x.gauge
 
     Column(
         modifier = modifier.padding(start = 14.dp, end = 14.dp, top = 22.dp, bottom = 8.dp),
@@ -184,7 +183,6 @@ fun VitalsWidget(
                     label = "CPU",
                     displayValue = "%.0f%%".format(cpuUsage),
                     activeColor = cpuColor,
-                    isDayMode = isDayMode,
                     modifier = Modifier.fillMaxWidth()
                 )
                 BarGauge(
@@ -192,7 +190,6 @@ fun VitalsWidget(
                     label = "RAM",
                     displayValue = ramDisplayGb,
                     activeColor = ramColor,
-                    isDayMode = isDayMode,
                     modifier = Modifier.fillMaxWidth()
                 )
                 BarGauge(
@@ -200,7 +197,6 @@ fun VitalsWidget(
                     label = "TEMP",
                     displayValue = "%.0f°".format(temperature),
                     activeColor = tempColor,
-                    isDayMode = isDayMode,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -215,7 +211,6 @@ fun VitalsWidget(
                     label = "CPU",
                     displayValue = "%.0f%%".format(cpuUsage),
                     activeColor = cpuColor,
-                    isDayMode = isDayMode,
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
 
@@ -224,7 +219,6 @@ fun VitalsWidget(
                     label = "RAM",
                     displayValue = ramDisplayGb,
                     activeColor = ramColor,
-                    isDayMode = isDayMode,
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
 
@@ -233,7 +227,6 @@ fun VitalsWidget(
                     label = "TEMP",
                     displayValue = "%.0f°".format(temperature),
                     activeColor = tempColor,
-                    isDayMode = isDayMode,
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
@@ -247,12 +240,12 @@ private fun BarGauge(
     label: String,
     displayValue: String,
     activeColor: Color,
-    isDayMode: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val trackColor = if (isDayMode) Color(0xFFD6D6D6) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
-    val contentColor = if (isDayMode) Color(0xFF111111) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground
-    val labelColor = if (isDayMode) Color(0xFF666666) else LocalStyle.current.sub or androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.53f)
+    val x = LocalColors.current
+    val trackColor = x.low
+    val contentColor = x.fg
+    val labelColor = x.sub
 
     Column(
         modifier = modifier,
@@ -278,7 +271,7 @@ private fun BarGauge(
             )
         }
         Spacer(Modifier.height(3.dp))
-        val barBorder = if (isDayMode) Modifier.border(0.5.dp, Color.Black.copy(alpha = 0.08f), RoundedCornerShape(2.dp)) else Modifier
+        val barBorder = if (x.day) Modifier.border(0.5.dp, x.fg.copy(alpha = 0.08f), RoundedCornerShape(2.dp)) else Modifier
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -303,12 +296,12 @@ private fun DialGauge(
     label: String,
     displayValue: String,
     activeColor: Color,
-    isDayMode: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val trackColor = if (isDayMode) Color(0xFFD6D6D6) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
-    val contentColor = if (isDayMode) Color(0xFF111111) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground
-    val labelColor = if (isDayMode) Color(0xFF666666) else LocalStyle.current.sub or androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.53f)
+    val x = LocalColors.current
+    val trackColor = x.low
+    val contentColor = x.fg
+    val labelColor = x.sub
 
     BoxWithConstraints(
         modifier = modifier,
@@ -325,9 +318,9 @@ private fun DialGauge(
                 val sw = strokeWidth.toPx()
 
                 // Background track flat outline (light mode)
-                if (isDayMode) {
+                if (x.day) {
                     drawArc(
-                        color = Color.Black.copy(alpha = 0.16f),
+                        color = x.fg.copy(alpha = 0.16f),
                         startAngle = 148f,
                         sweepAngle = 244f,
                         useCenter = false,
@@ -345,10 +338,10 @@ private fun DialGauge(
                 )
 
                 // Active Value flat outline (light mode)
-                if (isDayMode && value > 0f) {
+                if (x.day && value > 0f) {
                     val sweep = 240f * (value / 100f).coerceIn(0f, 1f)
                     drawArc(
-                        color = Color.Black.copy(alpha = 0.22f),
+                        color = x.fg.copy(alpha = 0.22f),
                         startAngle = 149f,
                         sweepAngle = sweep + 2f,
                         useCenter = false,

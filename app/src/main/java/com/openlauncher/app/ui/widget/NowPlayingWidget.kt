@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import com.openlauncher.app.ui.theme.LocalColors
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -103,7 +103,6 @@ fun NowPlayingWidget(
             ) {
                 RadioDeck(
                     accent = accent,
-                    isDayMode = isDayMode,
                     hardwareRadio = hardwareRadio,
                     onLaunchHardwareRadio = onLaunchHardwareRadio,
                     onStopHardwareRadio = onStopHardwareRadio,
@@ -124,7 +123,6 @@ fun NowPlayingWidget(
                 accent = accent,
                 hasContent = hasContent,
                 isEditing = isEditing,
-                isDayMode = isDayMode,
                 isConnected = isConnected,
                 hasCarPlay = hasCarPlay,
                 hasAutoApp = hasAutoApp,
@@ -140,7 +138,8 @@ fun NowPlayingWidget(
 
         // 2. FLOATING MULTI-SOURCE SELECTOR (Top-Right, always overlayed)
         var menuExpanded by remember { mutableStateOf(false) }
-        val selectorIconColor = if (isDayMode) Color.Black.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+        val x = LocalColors.current
+        val selectorIconColor = x.fg.copy(alpha = 0.4f)
         
         Box(
             modifier = Modifier
@@ -158,8 +157,8 @@ fun NowPlayingWidget(
                     modifier = Modifier.size(16.dp)
                 )
             }
-            val dropdownBg   = if (isDayMode) Color(0xFFF0F0F0) else MaterialTheme.colorScheme.background
-            val dropdownText = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
+            val dropdownBg   = x.surface
+            val dropdownText = x.fg
             DropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
@@ -197,7 +196,6 @@ fun NowPlayingWidget(
 @Composable
 private fun RadioDeck(
     accent: Color,
-    isDayMode: Boolean,
     hardwareRadio: com.openlauncher.app.viewmodel.LauncherViewModel.HardwareRadioState?,
     onLaunchHardwareRadio: () -> Unit,
     onStopHardwareRadio: () -> Unit,
@@ -210,9 +208,10 @@ private fun RadioDeck(
     radioLinked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val dimColor     = if (isDayMode) Color(0xFF444444) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-    val borderColor  = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f)
+    val x = LocalColors.current
+    val contentColor = x.fg
+    val dimColor     = x.sub
+    val borderColor  = x.ctl
 
     val topwayStatus by com.openlauncher.app.util.TopwayRadio.status.collectAsState()
     if (hardwareRadio == null) {
@@ -264,9 +263,9 @@ private fun RadioDeck(
     val displayFreq = freqClean.ifEmpty { hardwareRadio.freq }
     val displayUnit = if (hardwareRadio.isAm) "kHz" else "MHz"
 
-    val chipInactiveBg = if (isDayMode) Color(0xFFE0E0E0) else Color(0xFF1A1A1A)
-    val chipActiveBg   = if (isDayMode) Color(0xFF222222) else Color(0xFFDDDDDD)
-    val chipActiveText = if (isDayMode) Color.White else Color(0xFF111111)
+    val chipInactiveBg = x.btn
+    val chipActiveBg   = x.sel
+    val chipActiveText = x.selFg
 
     Column(
         modifier = modifier
@@ -409,29 +408,10 @@ private fun RadioDeck(
                 for (pIdx in 0 until 6) {
                     val presetFreq = currentPresets[pIdx]
                     val isTuned    = freqFloat != null && abs(freqFloat - presetFreq) < tolerance
-                    val presetBg = when {
-                        isTuned && isDayMode -> Color(0xFF222222)
-                        isTuned              -> accent.copy(alpha = 0.12f)
-                        else                 -> Color.Transparent
-                    }
-                    val presetBorderColor = when {
-                        isTuned && isDayMode -> Color(0xFF222222)
-                        isTuned              -> accent
-                        isDayMode            -> Color(0xFFCCCCCC)
-                        else                 -> Color(0xFF1D2024)
-                    }
-                    val presetNumColor = when {
-                        isTuned && isDayMode -> Color.White
-                        isTuned              -> accent
-                        isDayMode            -> Color(0xFF444444)
-                        else                 -> Color(0xFF777777)
-                    }
-                    val presetFreqColor = when {
-                        isTuned && isDayMode -> Color.White.copy(alpha = 0.9f)
-                        isTuned              -> accent.copy(alpha = 0.9f)
-                        isDayMode            -> Color(0xFF666666)
-                        else                 -> Color(0xFF777777).copy(alpha = 0.7f)
-                    }
+                    val presetBg          = if (isTuned) accent.copy(alpha = 0.12f) else Color.Transparent
+                    val presetBorderColor = if (isTuned) accent else x.line
+                    val presetNumColor    = if (isTuned) accent else x.muted
+                    val presetFreqColor   = if (isTuned) accent.copy(alpha = 0.9f) else x.muted.copy(alpha = 0.7f)
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -512,7 +492,6 @@ private fun StandardMinimalPlayer(
     accent: Color,
     hasContent: Boolean,
     isEditing: Boolean,
-    isDayMode: Boolean,
     isConnected: Boolean,
     hasCarPlay: Boolean,
     hasAutoApp: Boolean,
@@ -527,10 +506,9 @@ private fun StandardMinimalPlayer(
     val context = LocalContext.current
     
     // UI Theme colors
-    val idleIconColor = if (isDayMode) Color(0xFF555555) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.30f)
-    val idleTextColor = if (isDayMode) Color(0xFF555555) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.30f)
-    val contentTextColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val subTextColor = if (isDayMode) Color(0xFF666666) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.30f)
+    val x = LocalColors.current
+    val idleIconColor = x.icon
+    val idleTextColor = x.muted
 
     Box(modifier = modifier) {
         if (!hasContent) {
@@ -564,7 +542,7 @@ private fun StandardMinimalPlayer(
                         if (hasCarPlay && hasAutoApp) {
                             androidx.compose.material3.VerticalDivider(
                                 modifier = Modifier.fillMaxHeight().padding(vertical = 16.dp),
-                                color = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF1E1E1E)
+                                color = x.divider
                             )
                         }
                         if (hasAutoApp) {
@@ -635,17 +613,16 @@ private fun StandardMinimalPlayer(
 
             // Draw Album Art as background with smooth blur overlay if present
             val hasAlbumArt = nonNullState.albumArt != null
-            val useDarkTheme = hasAlbumArt || !isDayMode
+            val onArt = Color.White // fixed: text over the 55%-darkened album art stays white on any cover
 
-            val currentTextColor = if (hasAlbumArt) Color.White else if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-            val currentSubTextColor = if (hasAlbumArt) Color.White.copy(alpha = 0.6f) else if (isDayMode) Color(0xFF666666) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
-            val currentProgressColor = if (useDarkTheme) accent else if (isDayMode) Color(0xFF111111) else accent
+            val currentTextColor = if (hasAlbumArt) onArt else x.fg
+            val currentSubTextColor = (if (hasAlbumArt) onArt else x.fg).copy(alpha = 0.6f)
+            val currentProgressColor = x.accent
             val currentProgressTrack = currentTextColor.copy(alpha = 0.15f)
             val currentIconColor = currentTextColor.copy(alpha = 0.75f)
-            val currentPlayBgColor = if (useDarkTheme) accent.copy(alpha = 0.9f) else if (isDayMode) Color(0xFF111111) else accent.copy(alpha = 0.9f)
-            // Contrast with the circle, not the theme: day mode turns a white accent into #111111, and
-            // the old "dark theme → black icon" drew black on black over album art (lexus.46 photo).
-            val currentPlayIconColor = if (currentPlayBgColor.luminance() > 0.5f) Color.Black else Color.White
+            val currentPlayBgColor = x.accent.copy(alpha = 0.9f)
+            // Contrast with the circle, not the theme (the old "dark theme → black icon" drew black on black over album art, lexus.46 photo)
+            val currentPlayIconColor = x.on(currentPlayBgColor)
 
             if (hasAlbumArt) {
                 // Prefer the full-resolution art URI when the source app provides
@@ -667,7 +644,7 @@ private fun StandardMinimalPlayer(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.55f))
+                        .background(Color.Black.copy(alpha = 0.55f)) // fixed: album-art scrim, 55% keeps white text >= 4.5:1 on any cover
                 )
             }
 

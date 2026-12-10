@@ -1,7 +1,6 @@
 package com.openlauncher.app.ui.widget
 
-import com.openlauncher.app.ui.theme.LocalStyle
-import com.openlauncher.app.ui.theme.or
+import com.openlauncher.app.ui.theme.LocalColors
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -69,19 +68,20 @@ fun SpeedometerWidget(
     val journey by TripMeter.journey.collectAsState()
     val warmth by TripMeter.warmth.collectAsState()
 
-    val fg = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
+    val x = LocalColors.current
+    val fg = x.fg
     val c = Cols(
         fg = fg,
-        sub = if (isDayMode) Color(0xFF666666) else LocalStyle.current.sub or fg.copy(alpha = 0.55f),
-        track = fg.copy(alpha = if (isDayMode) 0.12f else 0.10f),
-        tick = fg.copy(alpha = if (isDayMode) 0.55f else 0.40f),
-        tickMin = fg.copy(alpha = if (isDayMode) 0.28f else 0.20f),
-        accent = accent,
-        red = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
+        sub = x.sub,
+        track = x.low,
+        tick = x.mid,
+        tickMin = x.mid.copy(alpha = 0.5f),
+        accent = x.gauge,
+        red = x.red
     )
     // Engine warm-up (TripMeter.WarmUp): the revs are blue while cold, fading to normal (owner, 2026-12-07)
-    val blue = if (isDayMode) Color(0xFF1F6FEB) else Color(0xFF58A6FF)
-    val revCol = lerp(blue, accent, warmth.toFloat())
+    val blue = if (x.day) Color(0xFF1F6FEB) else Color(0xFF58A6FF) // fixed: cold-engine blue means "cold" in every style
+    val revCol = lerp(blue, x.gauge, warmth.toFloat())
     val speedText = speed?.let { "%.0f".format(it) } ?: "—"
 
     val v = Vals(

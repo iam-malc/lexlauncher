@@ -1,7 +1,6 @@
 package com.openlauncher.app.ui.widget
 
-import com.openlauncher.app.ui.theme.LocalStyle
-import com.openlauncher.app.ui.theme.or
+import com.openlauncher.app.ui.theme.LocalColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,7 +9,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -50,15 +48,16 @@ fun TripTrackerWidget(
     isEditing: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val fg = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
+    val x = LocalColors.current
+    val fg = x.fg
     val c = LcdColors(
         fg = fg,
         ghost = fg.copy(alpha = 0.08f),
-        label = if (isDayMode) Color(0xFF888888) else LocalStyle.current.sub or fg.copy(alpha = 0.53f),
-        border = if (isDayMode) Color(0xFFCCCCCC) else fg.copy(alpha = 0.12f),
-        accent = accent
+        label = x.sub,
+        border = x.divider,
+        accent = x.accent
     )
-    val red = Color(0xFFFF2D55)
+    val red = x.red
 
     val journey by TripMeter.journey.collectAsState()
     val total by TripMeter.total.collectAsState()
