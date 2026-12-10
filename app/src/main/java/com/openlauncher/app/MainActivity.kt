@@ -157,13 +157,14 @@ class MainActivity : ComponentActivity() {
             androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { screenOff = false }
             val appPickerTarget by vm.appPickerTarget.collectAsStateWithLifecycle()
 
-            // Style preset (owner 2026-12-10): BLACK's tokens are all unspecified, so `or` keeps today's values
+            // Style preset (owner 2026-12-10): BLACK's tokens are unspecified apart from its night glow, so `or` keeps today's values
             val style          = com.openlauncher.app.ui.theme.tokensFor(settings.stylePreset, isDayMode)
             val accent         = style.accent or (if (isDayMode) Color(0xFF111111) else Color.White)
             val bg             = style.bg or (if (isDayMode) Color(0xFFEEEEEE) else Color.Black)
             val textColor      = style.fg or (if (isDayMode) Color(0xFF111111) else Color.White)
-            val bgBrush        = if (style.bgEnd != Color.Unspecified)
-                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, style.bgEnd)) else null
+            val bgBrush        = if (style.bgEnd == Color.Unspecified) null
+                else if (style.radial) androidx.compose.ui.graphics.Brush.radialGradient(listOf(bg, style.bgEnd))
+                else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, style.bgEnd))
 
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(

@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
 
-/** Same rules as ~/headunit/mockups/gen_style.py. BLACK is today's look (all tokens unspecified), so it's skipped. */
+/** Same rules as ~/headunit/mockups/gen_style.py. BLACK is today's look (only its night glow is set), so it's skipped. */
 class StyleContrastTest {
     private fun lum(c: Color) = listOf(c.red, c.green, c.blue)
         .map { if (it <= 0.03928f) it / 12.92 else ((it + 0.055) / 1.055).pow(2.4) }
@@ -19,7 +19,8 @@ class StyleContrastTest {
         assertTrue("$name ${"%.2f".format(cr(a, b))} < $min", cr(a, b) >= min)
 
     @Test fun blackKeepsTodaysLook() {
-        assertEquals(tokensFor(StylePreset.BLACK, false), com.openlauncher.app.ui.theme.StyleTokens())
+        assertEquals(tokensFor(StylePreset.BLACK, false),
+            com.openlauncher.app.ui.theme.StyleTokens(bg = Color(0xFF262626), bgEnd = Color.Black, radial = true))
         assertEquals(tokensFor(StylePreset.BLACK, true), com.openlauncher.app.ui.theme.StyleTokens())
     }
 

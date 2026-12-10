@@ -11,13 +11,15 @@ enum class StylePreset(val label: String) {
 }
 
 /**
- * Colour.Unspecified = keep today's colour at that spot (`token or today`). BLACK is all Unspecified, so it
- * stays exactly today's look; by day only accent, border, borderWidth, sel and selFg change.
+ * Colour.Unspecified = keep today's colour at that spot (`token or today`). BLACK is all Unspecified except its
+ * night background (the owner's old #262626 → black radial glow), so it stays today's look; by day only accent,
+ * border, borderWidth, sel and selFg change.
  * ponytail: Unspecified-as-default keeps every call site's existing literal as the BLACK value.
  */
 data class StyleTokens(
     val bg: Color = Color.Unspecified,
-    val bgEnd: Color = Color.Unspecified,       // set = vertical gradient bg → bgEnd
+    val bgEnd: Color = Color.Unspecified,       // set = gradient bg → bgEnd (vertical, or radial if `radial`)
+    val radial: Boolean = false,
     val tile: Color = Color.Unspecified,
     val border: Color = Color.Unspecified,
     val borderWidth: Dp = 1.dp,
@@ -45,7 +47,8 @@ private fun c(hex: Long) = Color(0xFF000000 or hex)
 private val W15 = 1.5.dp
 
 private val NIGHT_TOKENS = mapOf(
-    StylePreset.BLACK to StyleTokens(),
+    // Owner 2026-12-10: keep their old night background (bg_color 0xff262626 → gradient_end black, RADIAL)
+    StylePreset.BLACK to StyleTokens(bg = c(0x262626), bgEnd = Color.Black, radial = true),
     StylePreset.GRAPHITE to StyleTokens(
         bg = c(0x181B1F), bgEnd = c(0x23282E), tile = c(0x1F2429), border = c(0x6F8AA3), borderWidth = W15,
         fg = c(0xF0F2F4), sub = c(0xAEBBC8), icon = c(0x8FA3B6), ctl = c(0x7F93A6), line = c(0x2E353D),
