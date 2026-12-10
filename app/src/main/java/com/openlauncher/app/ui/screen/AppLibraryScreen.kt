@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.openlauncher.app.model.AppInfo
+import com.openlauncher.app.ui.theme.LexShape
 import com.openlauncher.app.ui.theme.LocalColors
 
 // Tab order on screen: All | System | Installed
@@ -43,8 +43,6 @@ private val HIDDEN_FROM_LIBRARY = setOf(
     "com.android.inputmethod.latin",
     "com.google.android.gms"
 )
-
-private val TILE_RADIUS = RoundedCornerShape(4.dp)
 
 @Composable
 fun AppLibraryScreen(
@@ -142,8 +140,8 @@ fun AppLibraryScreen(
                 modifier = Modifier
                     .width(200.dp)
                     .height(36.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .border(1.dp, if (searchFocused) accent else fieldBorderU, RoundedCornerShape(4.dp))
+                    .clip(LexShape.Chip)
+                    .border(c.borderWidth, if (searchFocused) accent else fieldBorderU, LexShape.Chip)
                     .padding(horizontal = 10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -223,9 +221,9 @@ private fun AppTile(
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .aspectRatio(1f)
-            .clip(TILE_RADIUS)
+            .clip(LexShape.Chip)
             .background(tileBg)
-            .border(1.dp, tileBorder, TILE_RADIUS)
+            .border(c.borderWidth, tileBorder, LexShape.Chip)
             .clickable(onClick = onClick)
             .padding(7.dp)
     ) {

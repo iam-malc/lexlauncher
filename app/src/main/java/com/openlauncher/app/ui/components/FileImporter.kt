@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.openlauncher.app.ui.theme.LocalColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,36 +77,35 @@ fun rememberFileImporter(
     if (showList) {
         var files by remember { mutableStateOf<List<File>?>(null) }
         LaunchedEffect(Unit) { files = withContext(Dispatchers.IO) { candidateFiles(extensions) } }
-        AlertDialog(
-            onDismissRequest = { showList = false },
-            title = { Text("Choose a file", fontSize = 14.sp) },
-            text = {
-                val list = files
-                when {
-                    list == null -> Text("Looking on the USB stick…", fontSize = 12.sp)
-                    list.isEmpty() -> Text(
-                        "No ${extensions.joinToString("/")} files found on the USB stick or in Download, Pictures, Music or DCIM.",
-                        fontSize = 12.sp
-                    )
-                    else -> LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                        items(list) { f ->
-                            Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showList = false; import(f.name) { f.inputStream() } }
-                                    .padding(vertical = 10.dp)
-                            ) {
-                                Text(f.name, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(f.parent.orEmpty(), fontSize = 10.sp, maxLines = 1,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                            }
+        val list = files
+        LexDialog(
+            isDayMode = LocalColors.current.day,
+            title = "Choose a file",
+            body = when {
+                list == null -> "Looking on the USB stick…"
+                list.isEmpty() -> "No ${extensions.joinToString("/")} files found on the USB stick or in Download, Pictures, Music or DCIM."
+                else -> ""
+            },
+            onDismiss = { showList = false },
+            content = { d ->
+                if (!list.isNullOrEmpty()) LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(list) { f ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { showList = false; import(f.name) { f.inputStream() } }
+                                .padding(vertical = 10.dp)
+                        ) {
+                            Text(f.name, color = d.fg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(f.parent.orEmpty(), color = d.sub, fontSize = 10.sp, maxLines = 1)
                         }
                     }
                 }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { showList = false }) { Text("CANCEL") } }
-        )
+            }
+        ) { d ->
+            Spacer(Modifier.weight(1f))
+            DialogText("CANCEL", d.sub) { showList = false }
+        }
     }
 
     return {

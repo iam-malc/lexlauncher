@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -33,7 +32,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import com.openlauncher.app.data.AppSettings
@@ -45,16 +43,16 @@ import com.openlauncher.app.data.showNavigate
 import com.openlauncher.app.data.WidgetConfig
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
+import com.openlauncher.app.ui.theme.LexShape
 import com.openlauncher.app.ui.theme.LocalColors
 import com.openlauncher.app.ui.components.DialogSolid
 import com.openlauncher.app.ui.components.DialogText
 import com.openlauncher.app.ui.components.LexDialog
+import com.openlauncher.app.ui.components.LexMenu
+import com.openlauncher.app.ui.components.MenuRow
 import com.openlauncher.app.ui.widget.*
 import java.util.Calendar
 import com.openlauncher.app.util.LocationData
-
-private val WIDGET_RADIUS = RoundedCornerShape(10.dp)   // matches the mockup
-private val DIALOG_SHAPE  = RoundedCornerShape(14.dp)   // LexDialog's corner
 
 /**
  * Long-press seen in the Initial pass, i.e. before the widget's own children. Widgets made
@@ -374,7 +372,7 @@ fun HomeScreen(
                         .absoluteOffset(x = gX, y = gY)
                         .size(gW, gH)
                         .background(accent.copy(alpha = 0.08f))
-                        .border(1.dp, accent.copy(alpha = 0.5f), WIDGET_RADIUS)
+                        .border(c.borderWidth, accent.copy(alpha = 0.5f), LexShape.Tile)
                 )
             }
 
@@ -393,7 +391,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .absoluteOffset(x = dX, y = dY)
                                     .size(dW, dH)
-                                    .border(1.dp, c.fg.copy(alpha = 0.25f), WIDGET_RADIUS)
+                                    .border(c.borderWidth, c.fg.copy(alpha = 0.25f), LexShape.Tile)
                             )
                         }
                     }
@@ -432,16 +430,16 @@ fun HomeScreen(
                         .absoluteOffset(x = xOff + dragDpX, y = yOff + dragDpY)
                         .size(width, height)
                         .zIndex(if (isDragging) 1f else 0f)
-                        .clip(WIDGET_RADIUS)
+                        .clip(LexShape.Tile)
                         .background(if (isGhost) Color.Transparent else widgetBg)
                         .border(
-                            width = if (editMode) 1.5.dp else if (nightWallpaper) 1.dp else c.borderWidth,
+                            width = c.borderWidth,
                             color = when {
                                 editMode -> accent.copy(alpha = 0.45f)
                                 isGhost  -> Color.Transparent
                                 else     -> widgetBorder
                             },
-                            shape = WIDGET_RADIUS
+                            shape = LexShape.Tile
                         )
                         // NAVIGATE runs its own (NavigateWidget): a long-press on a favourite edits that favourite
                         .widgetLongPress(enabled = !editMode && movingId == null && w.id != "NAVIGATE") { contextMenuId = w.id }
@@ -632,7 +630,7 @@ fun HomeScreen(
                             .absoluteOffset(x = (cellW + gap) * c, y = (cellH + gap) * r)
                             .size(cellW, cellH)
                             .background(accent.copy(alpha = if (isCurrent) 0.25f else 0.10f))
-                            .border(1.dp, accent.copy(alpha = 0.6f), WIDGET_RADIUS)
+                            .border(LocalColors.current.borderWidth, accent.copy(alpha = 0.6f), LexShape.Tile)
                             .clickable {
                                 movingId = null
                                 if (!isCurrent) onMoveWidget(mid, c, r)
@@ -655,7 +653,6 @@ fun HomeScreen(
     contextMenuId?.let { id ->
         WidgetContextMenu(
             widgetId            = id,
-            accent              = accent,
             clockStyle          = settings.clockStyle,
             vitalsAsBars        = settings.vitalsAsBars,
             speedometerDigitalOnly = settings.speedometerDigitalOnly,
@@ -713,7 +710,6 @@ fun HomeScreen(
 @Composable
 private fun WidgetContextMenu(
     widgetId: String,
-    accent: Color,
     clockStyle: ClockStyle,
     vitalsAsBars: Boolean,
     speedometerDigitalOnly: Boolean,
@@ -736,113 +732,31 @@ private fun WidgetContextMenu(
     onSetSpeedometerDigitalOnly: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = LocalColors.current
-    val menuDivider = c.line
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .clip(DIALOG_SHAPE)
-                .background(c.surface)
-                .border(c.borderWidth, c.border, DIALOG_SHAPE)
-                .padding(vertical = 4.dp)
-                .width(200.dp)
-        ) {
-            val inactiveMenuTint = c.icon
-            ContextRow("RESIZE", Icons.Default.AspectRatio, accent, onResize)
-            HorizontalDivider(color = menuDivider)
-            ContextRow("MOVE", Icons.Default.OpenWith, accent, onMove)
-            if (widgetId == "CLOCK") {
-                HorizontalDivider(color = menuDivider)
-                ContextRow(
-                    label   = "DIGITAL",
-                    icon    = Icons.Default.Schedule,
-                    tint    = if (clockStyle == ClockStyle.DIGITAL) accent else inactiveMenuTint,
-                    onClick = { onSetClockStyle(ClockStyle.DIGITAL); onDismiss() }
-                )
-                HorizontalDivider(color = menuDivider)
-                ContextRow(
-                    label   = "ANALOG",
-                    icon    = Icons.Default.Watch,
-                    tint    = if (clockStyle == ClockStyle.ANALOG) accent else inactiveMenuTint,
-                    onClick = { onSetClockStyle(ClockStyle.ANALOG); onDismiss() }
-                )
-            }
-            if (widgetId == "VITALS") {
-                HorizontalDivider(color = menuDivider)
-                ContextRow(
-                    label   = "DIAL GAUGES",
-                    icon    = Icons.Default.Adjust,
-                    tint    = if (!vitalsAsBars) accent else inactiveMenuTint,
-                    onClick = { onSetVitalsAsBars(false); onDismiss() }
-                )
-                HorizontalDivider(color = menuDivider)
-                ContextRow(
-                    label   = "BARS VIEW",
-                    icon    = Icons.Default.FormatAlignLeft,
-                    tint    = if (vitalsAsBars) accent else inactiveMenuTint,
-                    onClick = { onSetVitalsAsBars(true); onDismiss() }
-                )
-            }
-            if (widgetId == "SPEEDOMETER") {
-                HorizontalDivider(color = menuDivider)
-                ContextRow(
-                    label   = "DIAL TRACK",
-                    icon    = Icons.Default.Speed,
-                    tint    = if (!speedometerDigitalOnly) accent else inactiveMenuTint,
-                    onClick = { onSetSpeedometerDigitalOnly(false); onDismiss() }
-                )
-                HorizontalDivider(color = menuDivider)
-                ContextRow(
-                    label   = "DIGITAL ONLY",
-                    icon    = Icons.Default.Dialpad,
-                    tint    = if (speedometerDigitalOnly) accent else inactiveMenuTint,
-                    onClick = { onSetSpeedometerDigitalOnly(true); onDismiss() }
-                )
-            }
-            if (widgetId == "NOW_PLAYING") {
-                HorizontalDivider(color = menuDivider)
-                ContextRow("ASSIGN CARPLAY APP",      Icons.Default.PhoneAndroid,  accent, onAssignCarPlay)
-                if (carPlayPackage.isNotEmpty()) {
-                    HorizontalDivider(color = menuDivider)
-                    ContextRow("CLEAR CARPLAY APP", Icons.Default.PhoneAndroid, c.red, onClearCarPlay)
-                }
-                HorizontalDivider(color = menuDivider)
-                ContextRow("ASSIGN ANDROID AUTO APP", Icons.Default.DirectionsCar, accent, onAssignAndroidAuto)
-                if (androidAutoPackage.isNotEmpty()) {
-                    HorizontalDivider(color = menuDivider)
-                    ContextRow("CLEAR ANDROID AUTO APP", Icons.Default.DirectionsCar, c.red, onClearAndroidAuto)
-                }
-            }
-            if (widgetId == "TELEMETRY") {
-                HorizontalDivider(color = menuDivider)
-                ContextRow("ASSIGN COMPASS APP", Icons.Default.Explore, accent, onAssignCompass)
-                if (compassAppPackage.isNotEmpty()) {
-                    HorizontalDivider(color = menuDivider)
-                    ContextRow("CLEAR COMPASS APP", Icons.Default.Explore, c.red, onClearCompass)
-                }
-            }
-
+    LexMenu(onDismiss) {
+        MenuRow("RESIZE", Icons.Default.AspectRatio, first = true, onClick = onResize)
+        MenuRow("MOVE", Icons.Default.OpenWith, onClick = onMove)
+        if (widgetId == "CLOCK") {
+            MenuRow("DIGITAL", Icons.Default.Schedule, on = clockStyle == ClockStyle.DIGITAL) { onSetClockStyle(ClockStyle.DIGITAL); onDismiss() }
+            MenuRow("ANALOG", Icons.Default.Watch, on = clockStyle == ClockStyle.ANALOG) { onSetClockStyle(ClockStyle.ANALOG); onDismiss() }
         }
-    }
-}
-
-@Composable
-private fun ContextRow(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-        Text(label, color = tint, fontSize = 10.sp, letterSpacing = 1.sp)
+        if (widgetId == "VITALS") {
+            MenuRow("DIAL GAUGES", Icons.Default.Adjust, on = !vitalsAsBars) { onSetVitalsAsBars(false); onDismiss() }
+            MenuRow("BARS VIEW", Icons.Default.FormatAlignLeft, on = vitalsAsBars) { onSetVitalsAsBars(true); onDismiss() }
+        }
+        if (widgetId == "SPEEDOMETER") {
+            MenuRow("DIAL TRACK", Icons.Default.Speed, on = !speedometerDigitalOnly) { onSetSpeedometerDigitalOnly(false); onDismiss() }
+            MenuRow("DIGITAL ONLY", Icons.Default.Dialpad, on = speedometerDigitalOnly) { onSetSpeedometerDigitalOnly(true); onDismiss() }
+        }
+        if (widgetId == "NOW_PLAYING") {
+            MenuRow("ASSIGN CARPLAY APP", Icons.Default.PhoneAndroid, onClick = onAssignCarPlay)
+            if (carPlayPackage.isNotEmpty()) MenuRow("CLEAR CARPLAY APP", Icons.Default.PhoneAndroid, danger = true, onClick = onClearCarPlay)
+            MenuRow("ASSIGN ANDROID AUTO APP", Icons.Default.DirectionsCar, onClick = onAssignAndroidAuto)
+            if (androidAutoPackage.isNotEmpty()) MenuRow("CLEAR ANDROID AUTO APP", Icons.Default.DirectionsCar, danger = true, onClick = onClearAndroidAuto)
+        }
+        if (widgetId == "TELEMETRY") {
+            MenuRow("ASSIGN COMPASS APP", Icons.Default.Explore, onClick = onAssignCompass)
+            if (compassAppPackage.isNotEmpty()) MenuRow("CLEAR COMPASS APP", Icons.Default.Explore, danger = true, onClick = onClearCompass)
+        }
     }
 }
 
@@ -939,7 +853,7 @@ private fun SpanRow(
                         .size(width = 14.dp, height = 10.dp)
                         .background(
                             if (i < value) accent.copy(alpha = 0.7f) else inactiveBg,
-                            RoundedCornerShape(1.dp)
+                            LexShape.Bar
                         )
                 )
             }
@@ -958,8 +872,6 @@ private fun WidgetLibraryDialog(
     onDismiss: () -> Unit
 ) {
     val c           = LocalColors.current
-    val titleColor  = c.sub
-    val closeColor  = c.icon
 
     val activeIds = buildSet {
         if (settings.showClock) add("CLOCK")
@@ -975,31 +887,12 @@ private fun WidgetLibraryDialog(
     }
     val canAdd = canAddWidget(settings)
 
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .clip(DIALOG_SHAPE)
-                .background(c.surface)
-                .border(c.borderWidth, c.border, DIALOG_SHAPE)
-                .padding(16.dp)
-                .widthIn(min = 320.dp, max = 520.dp)
-        ) {
-            Row(
-                modifier          = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text          = "WIDGET LIBRARY",
-                    color         = titleColor,
-                    fontSize      = 9.sp,
-                    letterSpacing = 2.sp
-                )
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Default.Close, null, tint = closeColor, modifier = Modifier.size(14.dp))
-                }
-            }
-
+    LexDialog(
+        isDayMode = c.day,
+        title     = "WIDGET LIBRARY",
+        body      = "",
+        onDismiss = onDismiss,
+        content   = {
             LazyVerticalGrid(
                 columns               = GridCells.Fixed(4),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1019,7 +912,6 @@ private fun WidgetLibraryDialog(
             }
 
             if (!canAdd) {
-                Spacer(Modifier.height(10.dp))
                 Text(
                     text          = "ALL ${settings.gridCols * settings.gridRows} CELLS OCCUPIED — REMOVE A WIDGET TO ADD MORE",
                     color         = c.red,
@@ -1030,6 +922,9 @@ private fun WidgetLibraryDialog(
                 )
             }
         }
+    ) { d ->
+        Spacer(Modifier.weight(1f))
+        DialogText("CLOSE", d.sub, onDismiss)
     }
 }
 
@@ -1052,9 +947,9 @@ private fun WidgetLibraryCard(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(LexShape.Chip)
             .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(4.dp))
+            .border(c.borderWidth, cardBorder, LexShape.Chip)
             .clickable(enabled = enabled, onClick = onToggle)
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
