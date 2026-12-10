@@ -42,7 +42,7 @@ import com.openlauncher.app.data.gridCols
 import com.openlauncher.app.data.gridRows
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
-import com.openlauncher.app.ui.theme.or
+import com.openlauncher.app.ui.theme.LocalColors
 import com.openlauncher.app.ui.components.DialogSolid
 import com.openlauncher.app.ui.components.DialogText
 import com.openlauncher.app.ui.components.LexDialog
@@ -64,7 +64,7 @@ private val SECTIONS = listOf("Permissions", "Vehicle", "Sidebar", "Back Button"
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
-    accent: Color,
+    @Suppress("UNUSED_PARAMETER") accent: Color,   // kept for MainActivity; colours come from LocalColors
     onUpdate: (AppSettings.() -> AppSettings) -> Unit,
     onSetHomeGrid: (String) -> Unit,
     onReset: () -> Unit,
@@ -105,7 +105,8 @@ fun SettingsScreen(
     ) { f -> onUpdate { copy(headerLogoPath = f.path) } }
 
     val isDayMode = LocalDayMode.current
-    val screenBg  = MaterialTheme.colorScheme.background
+    val c         = LocalColors.current
+    val screenBg  = c.bg
 
     // Lazy (lexus.63): opening Settings composed every row at once, seconds on the unit (owner, 2026-12-09)
     val list    = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -123,7 +124,7 @@ fun SettingsScreen(
     ) {
     // Section list on the left (tap to jump, follows the scroll); settings on the right
     Row(Modifier.fillMaxSize()) {
-    SectionIndex(tracker, accent, isDayMode)
+    SectionIndex(tracker)
     androidx.compose.foundation.lazy.LazyColumn(
         state               = list,
         modifier            = Modifier.weight(1f).fillMaxHeight(),
@@ -178,7 +179,6 @@ fun SettingsScreen(
                 label    = "All permissions granted",
                 sublabel = "Default launcher, notification access, Back Button service, location · tap to see them",
                 icon     = Icons.Default.CheckCircle,
-                accent   = accent,
                 onClick  = { expanded = true }
             ) else {
             SettingsButton(
@@ -186,7 +186,6 @@ fun SettingsScreen(
                 sublabel = if (isDefaultLauncher) "Active — Open Launcher is the home app"
                            else "Required so the head unit boots into Open Launcher",
                 icon     = Icons.Default.Home,
-                accent   = if (isDefaultLauncher) accent else Color(0xFF993333),
                 onClick  = {
                     // Preferred: the system home-role dialog (API 29+). Vendor ROMs
                     // sometimes ship without it, so fall through to the home-settings
@@ -224,7 +223,6 @@ fun SettingsScreen(
                 label    = "Notification Access",
                 sublabel = if (isMediaConnected) "Granted — media controls active" else "Required for Now Playing widget",
                 icon     = if (isMediaConnected) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
-                accent   = if (isMediaConnected) accent else Color(0xFF993333),
                 onClick  = {
                     context.startActivity(
                         Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -238,7 +236,6 @@ fun SettingsScreen(
                 sublabel = if (backServiceOn) "On — Back acts as Home in the apps under Back Button"
                            else "Off — turn on \"Open Launcher Back Button\" in Accessibility",
                 icon     = Icons.Default.ArrowBack,
-                accent   = if (backServiceOn) accent else Color(0xFF993333),
                 onClick  = {
                     runCatching {
                         context.startActivity(
@@ -254,7 +251,6 @@ fun SettingsScreen(
                 label    = "Location Access",
                 sublabel = if (hasLocation) "Granted — GPS, compass & weather active" else "Required for compass, speed & weather",
                 icon     = if (hasLocation) Icons.Default.LocationOn else Icons.Default.LocationOff,
-                accent   = if (hasLocation) accent else Color(0xFF993333),
                 onClick  = {
                     if (!hasLocation) {
                         // Ask in-app first — previously the only grant path was the
@@ -282,7 +278,6 @@ fun SettingsScreen(
                     label    = "Hide permissions",
                     sublabel = "Back to one line",
                     icon     = Icons.Default.ExpandLess,
-                    accent   = accent,
                     onClick  = { expanded = false }
                 )
             }
@@ -301,15 +296,15 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value         = nameInput,
                         onValueChange = { nameInput = it },
-                        placeholder   = { Text("MY CAR", color = if (isDayMode) Color(0xFF999999) else Color(0xFF444444), fontSize = 12.sp) },
+                        placeholder   = { Text("MY CAR", color = c.muted, fontSize = 12.sp) },
                         singleLine    = true,
-                        textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp, color = if (isDayMode) Color(0xFF111111) else Color.White),
-                        colors        = outlinedFieldColors(accent),
+                        textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp, color = c.fg),
+                        colors        = outlinedFieldColors(),
                         modifier      = Modifier.width(140.dp)
                     )
                     if (nameInput != settings.vehicleName) {
                         IconButton(onClick = { onUpdate { copy(vehicleName = nameInput) } }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.Check, "Save", tint = accent, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Check, "Save", tint = c.accent, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -328,7 +323,6 @@ fun SettingsScreen(
                 label    = "Sidebar position: $sidebarSide",
                 sublabel = "Tap to change",
                 icon     = Icons.Default.SwapHoriz,
-                accent   = accent,
                 onClick  = { sidebarOpen = true }
             ) else {
             SettingsRow(
@@ -357,8 +351,8 @@ fun SettingsScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = accent,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
+                                selectedContainerColor = c.accent,
+                                selectedLabelColor     = c.onAccent
                             )
                         )
                     }
@@ -375,7 +369,7 @@ fun SettingsScreen(
                     Switch(
                         checked         = settings.bottomBarShortcutsRight,
                         onCheckedChange = { onUpdate { copy(bottomBarShortcutsRight = it) } },
-                        colors          = switchColors(accent)
+                        colors          = switchColors()
                     )
                 }
             }
@@ -384,7 +378,6 @@ fun SettingsScreen(
                 label    = "Done",
                 sublabel = "Back to one line",
                 icon     = Icons.Default.ExpandLess,
-                accent   = accent,
                 onClick  = { sidebarOpen = false }
             )
             }
@@ -399,7 +392,7 @@ fun SettingsScreen(
                 Switch(
                     checked         = settings.showSystemBars,
                     onCheckedChange = { onUpdate { copy(showSystemBars = it) } },
-                    colors          = switchColors(accent)
+                    colors          = switchColors()
                 )
             }
 
@@ -413,7 +406,7 @@ fun SettingsScreen(
                 Switch(
                     checked         = settings.lookupAlbumArt,
                     onCheckedChange = { onUpdate { copy(lookupAlbumArt = it) } },
-                    colors          = switchColors(accent)
+                    colors          = switchColors()
                 )
             }
 
@@ -441,7 +434,7 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.size(32.dp)
                         ) {
-                            Icon(Icons.Default.Close, null, tint = Color(0xFF993333), modifier = Modifier.size(14.dp))
+                            Icon(Icons.Default.Close, null, tint = c.red, modifier = Modifier.size(14.dp))
                         }
                     }
                 }
@@ -453,7 +446,6 @@ fun SettingsScreen(
                 label    = "Add Slot",
                 sublabel = "Append an empty shortcut to the sidebar",
                 icon     = Icons.Default.Add,
-                accent   = accent,
                 onClick  = { onUpdate { copy(shortcuts = shortcuts + ShortcutConfig()) } }
             )
         }
@@ -472,7 +464,6 @@ fun SettingsScreen(
                 label    = if (showAll) "Hide app list" else "Choose apps",
                 sublabel = "In these apps Back goes Home and leaves them running. Other apps keep normal Back.",
                 icon     = Icons.Default.Apps,
-                accent   = accent,
                 onClick  = { showAll = !showAll }
             )
             apps.filter { showAll || it.first in settings.backAsHomeApps }.forEach { (pkg, label) ->
@@ -483,7 +474,7 @@ fun SettingsScreen(
                         onCheckedChange = { on -> onUpdate {
                             copy(backAsHomeApps = if (on) backAsHomeApps + pkg else backAsHomeApps - pkg)
                         } },
-                        colors = switchColors(accent)
+                        colors = switchColors()
                     )
                 }
             }
@@ -525,8 +516,8 @@ fun SettingsScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = accent,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
+                                selectedContainerColor = c.accent,
+                                selectedLabelColor     = c.onAccent
                             )
                         )
                     }
@@ -555,8 +546,8 @@ fun SettingsScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = accent,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
+                                selectedContainerColor = c.accent,
+                                selectedLabelColor     = c.onAccent
                             )
                         )
                     }
@@ -572,7 +563,6 @@ fun SettingsScreen(
                 label    = "Brightness",
                 sublabel = "Day ${pct(settings.dayBrightness)} · Night ${pct(settings.nightBrightness)}",
                 icon     = Icons.Default.BrightnessMedium,
-                accent   = accent,
                 onClick  = { brightnessOpen = true }
             )
             if (brightnessOpen) LexDialog(
@@ -581,13 +571,13 @@ fun SettingsScreen(
                 body      = "Launcher screen only. Off = the unit's own brightness.",
                 onDismiss = { brightnessOpen = false },
                 content   = { _ -> Column {
-                    BrightnessSetting("Day Brightness", settings.dayBrightness, accent) { onUpdate { copy(dayBrightness = it) } }
+                    BrightnessSetting("Day Brightness", settings.dayBrightness) { onUpdate { copy(dayBrightness = it) } }
                     SettingsDivider()
-                    BrightnessSetting("Night Brightness", settings.nightBrightness, accent) { onUpdate { copy(nightBrightness = it) } }
+                    BrightnessSetting("Night Brightness", settings.nightBrightness) { onUpdate { copy(nightBrightness = it) } }
                 } }
-            ) { c ->
+            ) { d ->
                 Spacer(Modifier.weight(1f))
-                DialogSolid("DONE", c) { brightnessOpen = false }
+                DialogSolid("DONE", d) { brightnessOpen = false }
             }
 
             SettingsDivider()
@@ -600,7 +590,7 @@ fun SettingsScreen(
                 Switch(
                     checked         = settings.use24HourClock,
                     onCheckedChange = { onUpdate { copy(use24HourClock = it) } },
-                    colors          = switchColors(accent)
+                    colors          = switchColors()
                 )
             }
 
@@ -614,7 +604,7 @@ fun SettingsScreen(
                 Switch(
                     checked         = settings.showScreenOffButton,
                     onCheckedChange = { onUpdate { copy(showScreenOffButton = it) } },
-                    colors          = switchColors(accent)
+                    colors          = switchColors()
                 )
             }
 
@@ -628,19 +618,19 @@ fun SettingsScreen(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.openlauncher.app.ui.theme.StylePreset.entries.forEach { p ->
-                        val t = com.openlauncher.app.ui.theme.tokensFor(p, day = false)
+                        val t = com.openlauncher.app.ui.theme.colorsFor(p, day = false)
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(t.tile or Color(0xFF141414))
-                                .border(2.dp, t.accent or Color.White, RoundedCornerShape(8.dp))
+                                .background(t.surface)
+                                .border(2.dp, t.accent, RoundedCornerShape(8.dp))
                                 .clickable { onUpdate { copy(stylePreset = p) } }
                                 .semantics { contentDescription = p.label },
                             contentAlignment = Alignment.Center
                         ) {
                             if (settings.stylePreset == p) androidx.compose.material3.Icon(
-                                Icons.Default.Check, null, tint = t.accent or Color.White, modifier = Modifier.size(18.dp)
+                                Icons.Default.Check, null, tint = t.accent, modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -655,7 +645,6 @@ fun SettingsScreen(
                 sublabel = if (settings.headerLogoPath.isNotEmpty()) "Shown before the vehicle name — tap to change"
                            else "Choose an image to show before the vehicle name",
                 icon     = Icons.Default.Image,
-                accent   = accent,
                 onClick  = logoPicker
             )
             if (settings.headerLogoPath.isNotEmpty()) {
@@ -666,7 +655,7 @@ fun SettingsScreen(
                     },
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("REMOVE LOGO", color = Color(0xFF993333), fontSize = 9.sp, letterSpacing = 1.sp)
+                    Text("REMOVE LOGO", color = c.red, fontSize = 9.sp, letterSpacing = 1.sp)
                 }
             }
 
@@ -677,7 +666,6 @@ fun SettingsScreen(
                 label    = "Set Wallpaper",
                 sublabel = if (settings.wallpaperUri.isNotEmpty()) "Custom wallpaper active" else "Choose an image from the USB stick or gallery",
                 icon     = Icons.Default.Wallpaper,
-                accent   = accent,
                 onClick  = wallpaperPicker
             )
             if (settings.wallpaperUri.isNotEmpty()) {
@@ -692,7 +680,7 @@ fun SettingsScreen(
                         onValueChange = { onUpdate { copy(wallpaperDim = it) } },
                         valueRange    = 0f..0.95f,
                         steps         = 18,
-                        colors        = sliderColors(accent),
+                        colors        = sliderColors(),
                         modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                     )
                     Spacer(Modifier.height(4.dp))
@@ -703,7 +691,7 @@ fun SettingsScreen(
                         },
                         modifier = Modifier.align(Alignment.End)
                     ) {
-                        Text("REMOVE WALLPAPER", color = Color(0xFF993333), fontSize = 9.sp, letterSpacing = 1.sp)
+                        Text("REMOVE WALLPAPER", color = c.red, fontSize = 9.sp, letterSpacing = 1.sp)
                     }
                 }
             }
@@ -719,8 +707,8 @@ fun SettingsScreen(
                             onClick  = { onUpdate { copy(appFont = font) } },
                             label    = { Text(fontDisplayName(font), fontSize = 9.sp, letterSpacing = 0.5.sp) },
                             colors   = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = accent,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
+                                selectedContainerColor = c.accent,
+                                selectedLabelColor     = c.onAccent
                             )
                         )
                     }
@@ -733,7 +721,7 @@ fun SettingsScreen(
                 Switch(
                     checked         = settings.fontBold,
                     onCheckedChange = { onUpdate { copy(fontBold = it) } },
-                    colors          = switchColors(accent)
+                    colors          = switchColors()
                 )
             }
 
@@ -750,7 +738,7 @@ fun SettingsScreen(
                     onValueChange = { onUpdate { copy(textScale = it) } },
                     valueRange    = 0.8f..1.4f,
                     steps         = 5,
-                    colors        = sliderColors(accent),
+                    colors        = sliderColors(),
                     modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
@@ -768,7 +756,7 @@ fun SettingsScreen(
                     onValueChange = { onUpdate { copy(uiScale = it) } },
                     valueRange    = 0.7f..1.5f,
                     steps         = 7,
-                    colors        = sliderColors(accent),
+                    colors        = sliderColors(),
                     modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
@@ -802,7 +790,7 @@ fun SettingsScreen(
                             )
                         }
                     },
-                    colors          = switchColors(accent)
+                    colors          = switchColors()
                 )
             }
         }
@@ -887,7 +875,7 @@ fun SettingsScreen(
                 Switch(
                     checked         = keptAlive,
                     onCheckedChange = { keep(it) },
-                    colors          = switchColors(accent)
+                    colors          = switchColors()
                 )
             }
             SettingsDivider()
@@ -903,7 +891,7 @@ fun SettingsScreen(
                 Switch(
                     checked         = osmKept,
                     onCheckedChange = { keep(it, com.openlauncher.app.nav.OsmAnd.PACKAGE) },
-                    colors          = switchColors(accent)
+                    colors          = switchColors()
                 )
             }
             SettingsDivider()
@@ -913,7 +901,6 @@ fun SettingsScreen(
                 sublabel = (if (settings.recordLogs) "Recording · ${logBytes / 1_000_000} MB" else "Not recording") +
                            " · system logs " + (if (settings.systemLogs) "on" else "off"),
                 icon     = Icons.Default.Description,
-                accent   = accent,
                 onClick  = { logsOpen = true }
             )
             if (logsOpen) LexDialog(
@@ -930,7 +917,7 @@ fun SettingsScreen(
                         Switch(
                             checked         = settings.recordLogs,
                             onCheckedChange = { onUpdate { copy(recordLogs = it) } },
-                            colors          = switchColors(accent)
+                            colors          = switchColors()
                         )
                     }
 
@@ -954,7 +941,7 @@ fun SettingsScreen(
                                 if (!on || allowed) onUpdate { copy(systemLogs = on) }
                                 else termuxPermission.launch(diag.TERMUX_PERMISSION)
                             },
-                            colors          = switchColors(accent)
+                            colors          = switchColors()
                         )
                     }
 
@@ -973,7 +960,6 @@ fun SettingsScreen(
                             else                    -> "No stick · saves to the unit's Download folder for a Wi-Fi pull"
                         },
                         icon     = Icons.Default.Usb,
-                        accent   = accent,
                         onClick  = {
                             if (saving) return@SettingsButton
                             if (!storageOk) {
@@ -985,9 +971,9 @@ fun SettingsScreen(
                         }
                     )
                 } }
-            ) { c ->
+            ) { d ->
                 Spacer(Modifier.weight(1f))
-                DialogSolid("DONE", c) { logsOpen = false }
+                DialogSolid("DONE", d) { logsOpen = false }
             }
 
             SettingsDivider()
@@ -997,7 +983,6 @@ fun SettingsScreen(
                 label    = "Reset A-GPS Assistance Data",
                 sublabel = calibrationStatus ?: "Forces cold start to download fresh satellite orbits entirely offline",
                 icon     = Icons.Default.MyLocation,
-                accent   = accent,
                 onClick  = {
                     calibrationStatus = "Clearing A-GPS cache..."
                     val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
@@ -1034,7 +1019,6 @@ fun SettingsScreen(
                     "Guided sweep — Android self-calibrates the compass while you circle"
                 },
                 icon     = Icons.Default.Navigation,
-                accent   = if (isCalibratingCompass) Color.Green else accent,
                 onClick  = {
                     if (!isCalibratingCompass) {
                         isCalibratingCompass = true
@@ -1065,7 +1049,7 @@ fun SettingsScreen(
                     onValueChange = { onUpdate { copy(compassOffset = it) } },
                     valueRange    = -180f..180f,
                     steps         = 71, // 5 degree steps: 360 / 5 - 1 = 71 steps
-                    colors        = sliderColors(accent),
+                    colors        = sliderColors(),
                     modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
@@ -1077,7 +1061,6 @@ fun SettingsScreen(
                 label    = "Back up settings",
                 sublabel = backups.firstOrNull()?.let { "Last: ${backupWhen(it)}" } ?: "No backups yet",
                 icon     = Icons.Default.Save,
-                accent   = accent,
                 onClick  = onBackup
             )
             if (backups.isNotEmpty()) {
@@ -1086,7 +1069,6 @@ fun SettingsScreen(
                     label    = "Restore settings",
                     sublabel = "From ${backupWhen(backups.first())}" + if (backups.size > 1) " · ${backups.size} backups" else "",
                     icon     = Icons.Default.Restore,
-                    accent   = accent,
                     onClick  = { restorePick = backups.first() }
                 )
             }
@@ -1094,12 +1076,12 @@ fun SettingsScreen(
             Button(
                 onClick  = { resetStep = 1 },
                 shape    = RoundedCornerShape(4.dp),
-                colors   = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A0000)),
+                colors   = ButtonDefaults.buttonColors(containerColor = c.redDim),
                 modifier = Modifier.fillMaxWidth().height(44.dp)
             ) {
-                Icon(Icons.Default.RestartAlt, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.RestartAlt, null, tint = c.red, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Reset to Defaults", color = MaterialTheme.colorScheme.error, fontSize = 13.sp, letterSpacing = 1.sp)
+                Text("Reset to Defaults", color = c.red, fontSize = 13.sp, letterSpacing = 1.sp)
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -1107,7 +1089,7 @@ fun SettingsScreen(
         item(key = "footer") {
             Text(
                 text          = "v${com.openlauncher.app.BuildConfig.VERSION_NAME}  ·  Made by David Lam  ·  2026",
-                color         = if (isDayMode) Color(0xFFAAAAAA) else Color(0xFF666666),   // #2A2A2A was unreadable on black
+                color         = c.muted,   // #2A2A2A was unreadable on black
                 fontSize      = 10.sp,
                 letterSpacing = 1.sp,
                 textAlign     = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1131,17 +1113,17 @@ fun SettingsScreen(
             body      = if (resetStep == 1) "Home grid, tiles, shortcuts and display settings go back to how they were at install. Your current settings are backed up first."
                         else "Settings are backed up, then reset. Restore them any time from Settings › Maintenance.",
             onDismiss = { resetStep = 0 }
-        ) { c ->
+        ) { d ->
             if (resetStep == 1) {
-                DialogText("CANCEL", c.muted) { resetStep = 0 }
+                DialogText("CANCEL", d.muted) { resetStep = 0 }
                 Spacer(Modifier.weight(1f))
-                DialogText("BACK UP ONLY", c.fg) { resetStep = 0; onBackup() }
-                DialogText("RESET…", c.red) { resetStep = 2 }
+                DialogText("BACK UP ONLY", d.fg) { resetStep = 0; onBackup() }
+                DialogText("RESET…", d.red) { resetStep = 2 }
             } else {
                 // swapped sides: a second tap in the same spot lands on CANCEL
-                DialogText("YES, RESET", c.red) { resetStep = 0; onReset() }
+                DialogText("YES, RESET", d.red) { resetStep = 0; onReset() }
                 Spacer(Modifier.weight(1f))
-                DialogSolid("CANCEL", c) { resetStep = 0 }
+                DialogSolid("CANCEL", d) { resetStep = 0 }
             }
         }
     }
@@ -1152,33 +1134,33 @@ fun SettingsScreen(
             title     = "RESTORE SETTINGS",
             body      = "Pick a backup. What you've changed since then is replaced.",
             onDismiss = { restorePick = null },
-            content   = { c ->
+            content   = { d ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     backups.forEach { b ->
                         val on = b == picked
                         Row(
                             Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(if (on) c.selected else Color.Transparent)
+                                .background(if (on) d.selected else Color.Transparent)
                                 .clickable { restorePick = b }
                                 .padding(horizontal = 8.dp, vertical = 7.dp),
                             verticalAlignment     = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Box(
-                                Modifier.size(12.dp).border(1.5.dp, if (on) c.solid else c.muted, CircleShape),
+                                Modifier.size(12.dp).border(1.5.dp, if (on) d.solid else d.muted, CircleShape),
                                 contentAlignment = Alignment.Center
-                            ) { if (on) Box(Modifier.size(6.dp).clip(CircleShape).background(c.solid)) }
-                            Text(backupDay(b), color = c.fg, fontSize = 11.sp)
-                            Text(if (b.auto) "BEFORE RESET" else "MANUAL", color = c.muted, fontSize = 9.sp, letterSpacing = 1.sp)
+                            ) { if (on) Box(Modifier.size(6.dp).clip(CircleShape).background(d.solid)) }
+                            Text(backupDay(b), color = d.fg, fontSize = 11.sp)
+                            Text(if (b.auto) "BEFORE RESET" else "MANUAL", color = d.muted, fontSize = 9.sp, letterSpacing = 1.sp)
                         }
                     }
                 }
             }
-        ) { c ->
-            DialogText("CANCEL", c.muted) { restorePick = null }
+        ) { d ->
+            DialogText("CANCEL", d.muted) { restorePick = null }
             Spacer(Modifier.weight(1f))
-            DialogSolid("RESTORE", c) { restorePick = null; onRestore(picked) }
+            DialogSolid("RESTORE", d) { restorePick = null; onRestore(picked) }
         }
     }
 }
@@ -1191,7 +1173,8 @@ private class SectionTracker(val list: androidx.compose.foundation.lazy.LazyList
 }
 
 @Composable
-private fun SectionIndex(tracker: SectionTracker, accent: Color, isDayMode: Boolean) {
+private fun SectionIndex(tracker: SectionTracker) {
+    val c       = LocalColors.current
     val scope   = rememberCoroutineScope()
     val linePx  = with(LocalDensity.current) { 24.dp.toPx() }
     val sections = SECTIONS
@@ -1205,10 +1188,10 @@ private fun SectionIndex(tracker: SectionTracker, accent: Color, isDayMode: Bool
         // end, keep the one that was tapped highlighted
         if (tapped != null && !l.canScrollForward && SECTIONS.indexOf(tapped) > SECTIONS.indexOf(top)) tapped else top
     } }
-    val divider  = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
-    val onColor  = if (isDayMode) Color(0xFF111111) else Color.White
-    val offColor = if (isDayMode) Color(0xFF888888) else Color(0xFF666666)
-    val onBg     = if (isDayMode) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.05f)
+    val divider  = c.line
+    val onColor  = c.fg
+    val offColor = c.muted
+    val onBg     = c.fg.copy(alpha = 0.06f)
 
     Column(
         Modifier
@@ -1221,7 +1204,7 @@ private fun SectionIndex(tracker: SectionTracker, accent: Color, isDayMode: Bool
         Text(
             text          = "SETTINGS",
             style         = MaterialTheme.typography.titleLarge,
-            color         = if (isDayMode) Color(0xFF111111) else accent,
+            color         = c.accent,
             letterSpacing = 3.sp,
             fontSize      = 14.sp,
             modifier      = Modifier.padding(start = 20.dp, bottom = 12.dp)
@@ -1259,9 +1242,9 @@ private fun SettingsSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val isDayMode     = LocalDayMode.current
-    val sectionColor  = if (isDayMode) Color(0xFF888888) else Color(0xFF3A3A3A)
-    val dividerColor  = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
+    val c             = LocalColors.current
+    val sectionColor  = c.muted
+    val dividerColor  = c.line
     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Text(
             text          = title.uppercase(),
@@ -1278,7 +1261,7 @@ private fun SettingsSection(
 
 /** Launcher brightness for one theme: switch off = system default (-1), on = 5..100 %. */
 @Composable
-private fun BrightnessSetting(label: String, value: Int, accent: Color, onChange: (Int) -> Unit) {
+private fun BrightnessSetting(label: String, value: Int, onChange: (Int) -> Unit) {
     Column {
         SettingsRow(
             label    = label,
@@ -1288,7 +1271,7 @@ private fun BrightnessSetting(label: String, value: Int, accent: Color, onChange
             Switch(
                 checked         = value >= 0,
                 onCheckedChange = { onChange(if (it) 50 else -1) },
-                colors          = switchColors(accent)
+                colors          = switchColors()
             )
         }
         if (value >= 0) {
@@ -1297,7 +1280,7 @@ private fun BrightnessSetting(label: String, value: Int, accent: Color, onChange
                 onValueChange = { onChange(it.roundToInt()) },
                 valueRange    = 5f..100f,
                 steps         = 18,
-                colors        = sliderColors(accent),
+                colors        = sliderColors(),
                 modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             )
         }
@@ -1311,10 +1294,10 @@ private fun SettingsRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     content: @Composable RowScope.() -> Unit
 ) {
-    val isDayMode   = LocalDayMode.current
-    val labelColor  = if (isDayMode) Color(0xFF111111) else Color(0xFFDDDDDD)
-    val subColor    = if (isDayMode) Color(0xFF888888) else Color(0xFF444444)
-    val iconTint    = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    val c           = LocalColors.current
+    val labelColor  = c.fg
+    val subColor    = c.muted
+    val iconTint    = c.accent.copy(alpha = 0.55f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1337,14 +1320,13 @@ private fun ColumnScope.SettingsButton(
     label: String,
     sublabel: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    accent: Color,
     onClick: () -> Unit
 ) {
-    val isDayMode  = LocalDayMode.current
-    val labelColor = if (isDayMode) Color(0xFF111111) else Color(0xFFDDDDDD)
-    val subColor   = if (isDayMode) Color(0xFF888888) else Color(0xFF444444)
-    val chevronC   = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF2A2A2A)
-    val iconTint   = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    val c          = LocalColors.current
+    val labelColor = c.fg
+    val subColor   = c.muted
+    val chevronC   = c.divider
+    val iconTint   = c.accent.copy(alpha = 0.55f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1365,45 +1347,42 @@ private fun ColumnScope.SettingsButton(
 
 @Composable
 private fun ColumnScope.SettingsDivider() {
-    val isDayMode = LocalDayMode.current
-    HorizontalDivider(color = if (isDayMode) Color(0xFFDDDDDD) else Color(0xFF141414))
+    HorizontalDivider(color = LocalColors.current.line)
 }
 
 @Composable
-private fun outlinedFieldColors(accent: Color): androidx.compose.material3.TextFieldColors {
-    val isDayMode = LocalDayMode.current
-    val textColor = if (isDayMode) Color(0xFF111111) else Color.White
-    val borderU   = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2A2A2A)
+private fun outlinedFieldColors(): androidx.compose.material3.TextFieldColors {
+    val c = LocalColors.current
     return OutlinedTextFieldDefaults.colors(
-        focusedBorderColor   = accent,
-        unfocusedBorderColor = borderU,
-        focusedTextColor     = textColor,
-        unfocusedTextColor   = textColor,
-        cursorColor          = accent,
-        focusedLabelColor    = accent,
-        unfocusedLabelColor  = if (isDayMode) Color(0xFF888888) else Color(0xFF666666)
+        focusedBorderColor   = c.accent,
+        unfocusedBorderColor = c.divider,
+        focusedTextColor     = c.fg,
+        unfocusedTextColor   = c.fg,
+        cursorColor          = c.accent,
+        focusedLabelColor    = c.accent,
+        unfocusedLabelColor  = c.muted
     )
 }
 
 @Composable
-private fun switchColors(accent: Color): androidx.compose.material3.SwitchColors {
-    val isDayMode = LocalDayMode.current
+private fun switchColors(): androidx.compose.material3.SwitchColors {
+    val c = LocalColors.current
     return SwitchDefaults.colors(
-        checkedThumbColor    = if (isDayMode) Color.White else Color.Black,
-        checkedTrackColor    = accent,
-        uncheckedThumbColor  = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF888888),
-        uncheckedTrackColor  = if (isDayMode) Color(0xFFDDDDDD) else Color(0xFF1E1E1E),
-        uncheckedBorderColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF3A3A3A)
+        checkedThumbColor    = c.onAccent,
+        checkedTrackColor    = c.accent,
+        uncheckedThumbColor  = c.muted,
+        uncheckedTrackColor  = c.line,
+        uncheckedBorderColor = c.divider
     )
 }
 
 @Composable
-private fun sliderColors(accent: Color): androidx.compose.material3.SliderColors {
-    val isDayMode = LocalDayMode.current
+private fun sliderColors(): androidx.compose.material3.SliderColors {
+    val c = LocalColors.current
     return SliderDefaults.colors(
-        thumbColor         = accent,
-        activeTrackColor   = accent,
-        inactiveTrackColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2A2A2A)
+        thumbColor         = c.accent,
+        activeTrackColor   = c.accent,
+        inactiveTrackColor = c.divider
     )
 }
 
