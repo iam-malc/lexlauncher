@@ -45,14 +45,16 @@ import com.openlauncher.app.data.showNavigate
 import com.openlauncher.app.data.WidgetConfig
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
-import com.openlauncher.app.ui.theme.LocalDayMode
-import com.openlauncher.app.ui.theme.LocalStyle
-import com.openlauncher.app.ui.theme.or
+import com.openlauncher.app.ui.theme.LocalColors
+import com.openlauncher.app.ui.components.DialogSolid
+import com.openlauncher.app.ui.components.DialogText
+import com.openlauncher.app.ui.components.LexDialog
 import com.openlauncher.app.ui.widget.*
 import java.util.Calendar
 import com.openlauncher.app.util.LocationData
 
 private val WIDGET_RADIUS = RoundedCornerShape(10.dp)   // matches the mockup
+private val DIALOG_SHAPE  = RoundedCornerShape(14.dp)   // LexDialog's corner
 
 /**
  * Long-press seen in the Initial pass, i.e. before the widget's own children. Widgets made
@@ -180,26 +182,16 @@ fun HomeScreen(
     onClearCompass: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val accent       = MaterialTheme.colorScheme.primary   // the Style preset's (MainActivity)
-    val style        = LocalStyle.current
+    val c            = LocalColors.current
+    val accent       = c.accent
     val gap          = 6.dp
     val hasWallpaper = settings.wallpaperUri.isNotEmpty()
-    val widgetBg     = when {
-        isDayMode    -> Color(0xFFFFFFFF)
-        // Night cards were black-on-black (35 % black fill over a black screen = no fill),
-        // so only the 1 dp border showed and they read as outlines. A light tint gives
-        // #141414 over black (the mockup's card) and lets a gradient show through.
-        hasWallpaper -> Color.Black.copy(alpha = 0.45f)
-        else         -> style.tile or Color.White.copy(alpha = 0.08f)
-    }
-    val widgetBorder = when {
-        isDayMode    -> style.border or Color(0xFFCCCCCC)
-        hasWallpaper -> Color(0x22FFFFFF)
-        else         -> style.border or Color.White.copy(alpha = 0.11f)   // #1c1c1c over black, as in the mockup
-    }
-    val headerTextColor   = if (isDayMode) Color(0xFF111111) else accent
-    val statusIconColor   = if (isDayMode) Color(0xFF444444) else style.icon or Color(0xFF666666)
-    val controlIconColor  = if (isDayMode) Color(0xFF666666) else style.ctl or Color(0xFF444444)
+    val nightWallpaper = hasWallpaper && !c.day
+    val widgetBg     = if (nightWallpaper) Color.Black.copy(alpha = 0.45f) else c.surface // fixed: darkening scrim so night cards read over a photo
+    val widgetBorder = if (nightWallpaper) c.fg.copy(alpha = 0.13f) else c.border
+    val headerTextColor   = accent
+    val statusIconColor   = c.icon
+    val controlIconColor  = c.ctl
 
     var resizingId    by remember { mutableStateOf<String?>(null) }
     var contextMenuId by remember { mutableStateOf<String?>(null) }
@@ -218,7 +210,7 @@ fun HomeScreen(
         if (!settings.showTelemetry) com.openlauncher.app.ui.widget.HeaderHeading(
             location = location,
             bearing  = (bearing + settings.compassOffset + 360f) % 360f,
-            fg       = if (isDayMode) Color(0xFF111111) else style.fg or Color(0xFFE6E6E6),
+            fg       = c.fg,
             dim      = statusIconColor,
             onTap    = onTapCompass,
             modifier = Modifier.align(Alignment.Center)
@@ -265,7 +257,7 @@ fun HomeScreen(
             AnimatedVisibility(visible = isData, enter = fadeIn(), exit = fadeOut()) {
                 Icon(Icons.Default.SignalCellularAlt, "Data", tint = statusIconColor, modifier = Modifier.size(16.dp))
             }
-            SaveLogsButton(settings.systemLogs, settings.recordLogs, isDayMode, accent, controlIconColor)
+            SaveLogsButton(settings.systemLogs, settings.recordLogs, accent, controlIconColor)
             if (isLandscape) {
                 Spacer(Modifier.width(8.dp))
                 if (editMode) {
@@ -299,12 +291,12 @@ fun HomeScreen(
             // into Settings now; the bar's Settings button became Nav.
             val divider: @Composable () -> Unit = {
                 Spacer(Modifier.width(14.dp))
-                Box(Modifier.width(1.dp).height(18.dp).background(if (isDayMode) Color(0xFFCCCCCC) else style.divider or Color(0x1CFFFFFF)))
+                Box(Modifier.width(1.dp).height(18.dp).background(c.divider))
                 Spacer(Modifier.width(8.dp))
             }
             divider()
             IconButton(onClick = onOpenSettings, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Default.Settings, "Settings", tint = if (isDayMode) Color(0xFF111111) else style.fg or Color(0xFFE6E6E6), modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Settings, "Settings", tint = c.fg, modifier = Modifier.size(16.dp))
             }
             // TopWay's own backlight-off command; MainActivity's black layer wakes it.
             if (settings.showScreenOffButton) {
@@ -316,7 +308,7 @@ fun HomeScreen(
         }
         } // header Box
 
-        HorizontalDivider(color = if (isDayMode) Color(0xFFCCCCCC) else style.line or Color(0xFF141414))
+        HorizontalDivider(color = c.line)
 
         // ── Widget Grid ─────────────────────────────────────────────────────
         BoxWithConstraints(
@@ -401,7 +393,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .absoluteOffset(x = dX, y = dY)
                                     .size(dW, dH)
-                                    .border(1.dp, Color.White.copy(alpha = 0.25f), WIDGET_RADIUS)
+                                    .border(1.dp, c.fg.copy(alpha = 0.25f), WIDGET_RADIUS)
                             )
                         }
                     }
@@ -443,7 +435,7 @@ fun HomeScreen(
                         .clip(WIDGET_RADIUS)
                         .background(if (isGhost) Color.Transparent else widgetBg)
                         .border(
-                            width = if (editMode) 1.5.dp else if (hasWallpaper && !isDayMode) 1.dp else style.borderWidth,
+                            width = if (editMode) 1.5.dp else if (nightWallpaper) 1.dp else c.borderWidth,
                             color = when {
                                 editMode -> accent.copy(alpha = 0.45f)
                                 isGhost  -> Color.Transparent
@@ -612,8 +604,7 @@ fun HomeScreen(
                     val labelColor = when {
                         isGhost -> Color.Transparent
                         w.id == "NOW_PLAYING" && nowPlaying?.albumArt != null && nowPlaying.title.isNotEmpty() -> Color.Transparent
-                        isDayMode -> Color(0xFF999999)
-                        else      -> style.sub or Color(0xFF888888)
+                        else    -> c.sub
                     }
                     // NAVIGATE draws its own, bigger header (NavigateWidget, board F/G)
                     if (w.id != "NAVIGATE") Text(
@@ -674,7 +665,6 @@ fun HomeScreen(
             compassAppPackage   = settings.compassAppPackage,
             onAssignCompass     = { contextMenuId = null; onAssignCompass() },
             onClearCompass      = { contextMenuId = null; onClearCompass() },
-            isDayMode           = isDayMode,
             onResize            = { contextMenuId = null; resizingId = id },
             onMove              = { contextMenuId = null; movingId = id },
             onAssignCarPlay     = { contextMenuId = null; onAssignCarPlay() },
@@ -699,7 +689,6 @@ fun HomeScreen(
                 cols      = settings.gridCols,
                 rows      = settings.gridRows,
                 accent    = accent,
-                isDayMode = isDayMode,
                 onDismiss = { resizingId = null },
                 onConfirm = { sx, sy ->
                     onUpdateWidget(id, sx, sy)
@@ -714,7 +703,6 @@ fun HomeScreen(
         WidgetLibraryDialog(
             settings  = settings,
             accent    = accent,
-            isDayMode = isDayMode,
             onAdd     = { id -> onAddWidget(id) },
             onRemove  = { id -> onRemoveWidget(id) },
             onDismiss = { widgetLibraryOpen = false }
@@ -735,7 +723,6 @@ private fun WidgetContextMenu(
     compassAppPackage: String = "",
     onAssignCompass: () -> Unit = {},
     onClearCompass: () -> Unit = {},
-    isDayMode: Boolean,
     onResize: () -> Unit,
     onMove: () -> Unit,
     onAssignCarPlay: () -> Unit,
@@ -749,38 +736,35 @@ private fun WidgetContextMenu(
     onSetSpeedometerDigitalOnly: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val menuBg    = if (isDayMode) Color(0xFFFFFFFF) else Color(0xFF111111)
-    val menuBorder = if (isDayMode) Color(0xFFDDE1E5) else Color(0xFF1E1E1E)
-    val menuDivider = if (isDayMode) Color(0xFFF1F3F5) else Color(0xFF1A1A1A)
+    val c = LocalColors.current
+    val menuDivider = c.line
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .background(menuBg)
-                .border(1.dp, menuBorder, RoundedCornerShape(4.dp))
+                .clip(DIALOG_SHAPE)
+                .background(c.surface)
+                .border(c.borderWidth, c.border, DIALOG_SHAPE)
                 .padding(vertical = 4.dp)
                 .width(200.dp)
         ) {
-            val inactiveMenuTint = if (isDayMode) Color(0xFF777777) else Color(0xFF555555)
-            ContextRow("RESIZE", Icons.Default.AspectRatio, accent, onResize, isDayMode = isDayMode)
+            val inactiveMenuTint = c.icon
+            ContextRow("RESIZE", Icons.Default.AspectRatio, accent, onResize)
             HorizontalDivider(color = menuDivider)
-            ContextRow("MOVE", Icons.Default.OpenWith, accent, onMove, isDayMode = isDayMode)
+            ContextRow("MOVE", Icons.Default.OpenWith, accent, onMove)
             if (widgetId == "CLOCK") {
                 HorizontalDivider(color = menuDivider)
                 ContextRow(
                     label   = "DIGITAL",
                     icon    = Icons.Default.Schedule,
                     tint    = if (clockStyle == ClockStyle.DIGITAL) accent else inactiveMenuTint,
-                    onClick = { onSetClockStyle(ClockStyle.DIGITAL); onDismiss() },
-                    isDayMode = isDayMode
+                    onClick = { onSetClockStyle(ClockStyle.DIGITAL); onDismiss() }
                 )
                 HorizontalDivider(color = menuDivider)
                 ContextRow(
                     label   = "ANALOG",
                     icon    = Icons.Default.Watch,
                     tint    = if (clockStyle == ClockStyle.ANALOG) accent else inactiveMenuTint,
-                    onClick = { onSetClockStyle(ClockStyle.ANALOG); onDismiss() },
-                    isDayMode = isDayMode
+                    onClick = { onSetClockStyle(ClockStyle.ANALOG); onDismiss() }
                 )
             }
             if (widgetId == "VITALS") {
@@ -789,16 +773,14 @@ private fun WidgetContextMenu(
                     label   = "DIAL GAUGES",
                     icon    = Icons.Default.Adjust,
                     tint    = if (!vitalsAsBars) accent else inactiveMenuTint,
-                    onClick = { onSetVitalsAsBars(false); onDismiss() },
-                    isDayMode = isDayMode
+                    onClick = { onSetVitalsAsBars(false); onDismiss() }
                 )
                 HorizontalDivider(color = menuDivider)
                 ContextRow(
                     label   = "BARS VIEW",
                     icon    = Icons.Default.FormatAlignLeft,
                     tint    = if (vitalsAsBars) accent else inactiveMenuTint,
-                    onClick = { onSetVitalsAsBars(true); onDismiss() },
-                    isDayMode = isDayMode
+                    onClick = { onSetVitalsAsBars(true); onDismiss() }
                 )
             }
             if (widgetId == "SPEEDOMETER") {
@@ -807,38 +789,36 @@ private fun WidgetContextMenu(
                     label   = "DIAL TRACK",
                     icon    = Icons.Default.Speed,
                     tint    = if (!speedometerDigitalOnly) accent else inactiveMenuTint,
-                    onClick = { onSetSpeedometerDigitalOnly(false); onDismiss() },
-                    isDayMode = isDayMode
+                    onClick = { onSetSpeedometerDigitalOnly(false); onDismiss() }
                 )
                 HorizontalDivider(color = menuDivider)
                 ContextRow(
                     label   = "DIGITAL ONLY",
                     icon    = Icons.Default.Dialpad,
                     tint    = if (speedometerDigitalOnly) accent else inactiveMenuTint,
-                    onClick = { onSetSpeedometerDigitalOnly(true); onDismiss() },
-                    isDayMode = isDayMode
+                    onClick = { onSetSpeedometerDigitalOnly(true); onDismiss() }
                 )
             }
             if (widgetId == "NOW_PLAYING") {
                 HorizontalDivider(color = menuDivider)
-                ContextRow("ASSIGN CARPLAY APP",      Icons.Default.PhoneAndroid,  accent, onAssignCarPlay, isDayMode = isDayMode)
+                ContextRow("ASSIGN CARPLAY APP",      Icons.Default.PhoneAndroid,  accent, onAssignCarPlay)
                 if (carPlayPackage.isNotEmpty()) {
                     HorizontalDivider(color = menuDivider)
-                    ContextRow("CLEAR CARPLAY APP", Icons.Default.PhoneAndroid, Color(0xFF884444), onClearCarPlay, isDayMode = isDayMode)
+                    ContextRow("CLEAR CARPLAY APP", Icons.Default.PhoneAndroid, c.red, onClearCarPlay)
                 }
                 HorizontalDivider(color = menuDivider)
-                ContextRow("ASSIGN ANDROID AUTO APP", Icons.Default.DirectionsCar, accent, onAssignAndroidAuto, isDayMode = isDayMode)
+                ContextRow("ASSIGN ANDROID AUTO APP", Icons.Default.DirectionsCar, accent, onAssignAndroidAuto)
                 if (androidAutoPackage.isNotEmpty()) {
                     HorizontalDivider(color = menuDivider)
-                    ContextRow("CLEAR ANDROID AUTO APP", Icons.Default.DirectionsCar, Color(0xFF884444), onClearAndroidAuto, isDayMode = isDayMode)
+                    ContextRow("CLEAR ANDROID AUTO APP", Icons.Default.DirectionsCar, c.red, onClearAndroidAuto)
                 }
             }
             if (widgetId == "TELEMETRY") {
                 HorizontalDivider(color = menuDivider)
-                ContextRow("ASSIGN COMPASS APP", Icons.Default.Explore, accent, onAssignCompass, isDayMode = isDayMode)
+                ContextRow("ASSIGN COMPASS APP", Icons.Default.Explore, accent, onAssignCompass)
                 if (compassAppPackage.isNotEmpty()) {
                     HorizontalDivider(color = menuDivider)
-                    ContextRow("CLEAR COMPASS APP", Icons.Default.Explore, Color(0xFF884444), onClearCompass, isDayMode = isDayMode)
+                    ContextRow("CLEAR COMPASS APP", Icons.Default.Explore, c.red, onClearCompass)
                 }
             }
 
@@ -851,20 +831,8 @@ private fun ContextRow(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color,
-    onClick: () -> Unit,
-    isDayMode: Boolean = false
+    onClick: () -> Unit
 ) {
-    val finalTint = if (isDayMode) {
-        if (tint == Color(0xFF884444)) {
-            tint
-        } else if (tint == Color(0xFF777777)) {
-            Color(0xFF888888)
-        } else {
-            Color(0xFF111111)
-        }
-    } else {
-        tint
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -873,8 +841,8 @@ private fun ContextRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(icon, null, tint = finalTint, modifier = Modifier.size(16.dp))
-        Text(label, color = finalTint, fontSize = 10.sp, letterSpacing = 1.sp)
+        Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
+        Text(label, color = tint, fontSize = 10.sp, letterSpacing = 1.sp)
     }
 }
 
@@ -884,7 +852,6 @@ private fun WidgetResizeDialog(
     cols: Int,
     rows: Int,
     accent: Color,
-    isDayMode: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (spanX: Int, spanY: Int) -> Unit
 ) {
@@ -894,39 +861,22 @@ private fun WidgetResizeDialog(
     val maxSpanX = cols - config.gridX
     val maxSpanY = rows - config.gridY
 
-    val dialogBg     = if (isDayMode) Color(0xFFFFFFFF) else MaterialTheme.colorScheme.background
-    val dialogText   = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val cancelColor  = if (isDayMode) Color(0xFF6C757D) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text          = config.id.replace('_', ' '),
-                color         = dialogText,
-                fontSize      = 11.sp,
-                letterSpacing = 2.sp
-            )
-        },
-        text = {
+    LexDialog(
+        isDayMode = LocalColors.current.day,
+        title     = config.id.replace('_', ' '),
+        body      = "",
+        onDismiss = onDismiss,
+        content   = {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                SpanRow(label = "WIDTH",  value = spanX, min = 1, max = maxSpanX, accent = accent, isDayMode = isDayMode) { spanX = it }
-                SpanRow(label = "HEIGHT", value = spanY, min = 1, max = maxSpanY, accent = accent, isDayMode = isDayMode) { spanY = it }
+                SpanRow(label = "WIDTH",  value = spanX, min = 1, max = maxSpanX, accent = accent) { spanX = it }
+                SpanRow(label = "HEIGHT", value = spanY, min = 1, max = maxSpanY, accent = accent) { spanY = it }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(spanX, spanY) }) {
-                Text("APPLY", color = accent, fontSize = 11.sp, letterSpacing = 1.sp)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("CANCEL", color = cancelColor, fontSize = 11.sp, letterSpacing = 1.sp)
-            }
-        },
-        containerColor    = dialogBg,
-        titleContentColor = dialogText,
-        textContentColor  = dialogText
-    )
+        }
+    ) { d ->
+        Spacer(Modifier.weight(1f))
+        DialogText("CANCEL", d.sub, onDismiss)
+        DialogSolid("APPLY", d) { onConfirm(spanX, spanY) }
+    }
 }
 
 @Composable
@@ -936,13 +886,13 @@ private fun SpanRow(
     min: Int,
     max: Int,
     accent: Color,
-    isDayMode: Boolean,
     onChange: (Int) -> Unit
 ) {
-    val textColor   = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val dimColor    = if (isDayMode) Color(0xFF495057) else Color(0xFF666666)
-    val disabledC   = if (isDayMode) Color(0xFFCED4DA) else Color(0xFF333333)
-    val inactiveBg  = if (isDayMode) Color(0xFFE9ECEF) else Color(0xFF2A2A2A)
+    val c           = LocalColors.current
+    val textColor   = c.fg
+    val dimColor    = c.sub
+    val disabledC   = c.divider
+    val inactiveBg  = c.btn
     Row(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1003,15 +953,13 @@ private fun SpanRow(
 private fun WidgetLibraryDialog(
     settings: AppSettings,
     accent: Color,
-    isDayMode: Boolean,
     onAdd: (String) -> Unit,
     onRemove: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val dialogBg    = if (isDayMode) Color(0xFFEEEEEE) else Color(0xFF0C0C0C)
-    val dialogBorder = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
-    val titleColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF555555)
-    val closeColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF444444)
+    val c           = LocalColors.current
+    val titleColor  = c.sub
+    val closeColor  = c.icon
 
     val activeIds = buildSet {
         if (settings.showClock) add("CLOCK")
@@ -1030,9 +978,9 @@ private fun WidgetLibraryDialog(
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .background(dialogBg)
-                .border(1.dp, dialogBorder, RoundedCornerShape(4.dp))
+                .clip(DIALOG_SHAPE)
+                .background(c.surface)
+                .border(c.borderWidth, c.border, DIALOG_SHAPE)
                 .padding(16.dp)
                 .widthIn(min = 320.dp, max = 520.dp)
         ) {
@@ -1065,7 +1013,6 @@ private fun WidgetLibraryDialog(
                         isActive = isActive,
                         canAdd   = canAdd,
                         accent   = accent,
-                        isDayMode = isDayMode,
                         onToggle = { if (isActive) onRemove(info.id) else onAdd(info.id) }
                     )
                 }
@@ -1075,7 +1022,7 @@ private fun WidgetLibraryDialog(
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text          = "ALL ${settings.gridCols * settings.gridRows} CELLS OCCUPIED — REMOVE A WIDGET TO ADD MORE",
-                    color         = if (isDayMode) Color(0xFFE03131) else Color(0xFF3A3A3A),
+                    color         = c.red,
                     fontSize      = 8.sp,
                     letterSpacing = 1.sp,
                     modifier      = Modifier.fillMaxWidth(),
@@ -1092,14 +1039,14 @@ private fun WidgetLibraryCard(
     isActive: Boolean,
     canAdd: Boolean,
     accent: Color,
-    isDayMode: Boolean,
     onToggle: () -> Unit
 ) {
+    val c          = LocalColors.current
     val enabled    = isActive || canAdd
-    val cardBorder = if (isActive) accent else if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
-    val cardBg     = if (isActive) accent.copy(alpha = 0.15f) else if (isDayMode) Color(0xFFFFFFFF) else Color(0xFF0E0E0E)
-    val iconTint   = if (isActive) accent else if (isDayMode) Color(0xFF495057) else Color(0xFF333333)
-    val labelColor = if (isActive) accent else if (isDayMode) Color(0xFF212529) else Color(0xFF3A3A3A)
+    val cardBorder = if (isActive) accent else c.line
+    val cardBg     = if (isActive) accent.copy(alpha = 0.15f) else c.surfaceDim
+    val iconTint   = if (isActive) accent else c.ctl
+    val labelColor = if (isActive) accent else c.ctl
 
     Column(
         modifier = Modifier
@@ -1133,8 +1080,8 @@ private fun WidgetLibraryCard(
             },
             color         = when {
                 isActive -> accent.copy(alpha = 0.75f)
-                !canAdd  -> if (isDayMode) Color(0xFFADB5BD) else Color(0xFF282828)
-                else     -> if (isDayMode) Color(0xFF495057) else Color(0xFF3A3A3A)
+                !canAdd  -> c.divider
+                else     -> c.ctl
             },
             fontSize      = 6.sp,
             letterSpacing = 1.sp,
@@ -1150,7 +1097,7 @@ private fun WidgetLibraryCard(
  * tick, SAVE FAILED in red (tap shows why); back to the tray icon 10 s later.
  */
 @Composable
-private fun SaveLogsButton(systemLogs: Boolean, recordLogs: Boolean, isDayMode: Boolean, accent: Color, iconColor: Color) {
+private fun SaveLogsButton(systemLogs: Boolean, recordLogs: Boolean, accent: Color, iconColor: Color) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val diag = com.openlauncher.app.util.Diagnostics
     val state by diag.saveState.collectAsState()
@@ -1167,9 +1114,10 @@ private fun SaveLogsButton(systemLogs: Boolean, recordLogs: Boolean, isDayMode: 
     }
     if (!canSave && state == com.openlauncher.app.util.Diagnostics.SaveState.IDLE) return
 
-    val strong = if (isDayMode) Color(0xFF111111) else Color(0xFFECECEC)
-    val muted  = if (isDayMode) Color(0xFF555555) else Color(0xFF8A8A8A)
-    val red    = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
+    val c      = LocalColors.current
+    val strong = c.fg
+    val muted  = c.sub
+    val red    = c.red
     val (label, tint) = when (state) {
         com.openlauncher.app.util.Diagnostics.SaveState.SAVING -> "SAVING…" to muted
         com.openlauncher.app.util.Diagnostics.SaveState.SAVED  -> (if (diag.savedToStick) "SAFE TO REMOVE" else "SAVED") to strong
