@@ -663,11 +663,11 @@ private fun StandardMinimalPlayer(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
-                // 45% dimming so white text stays readable on bright covers (owner pick, 2026-12-04 mockup)
+                // 55% dimming: the lowest that keeps white text >= 4.5:1 even on a pure-white cover (owner 2026-12-10; was 45%)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.45f))
+                        .background(Color.Black.copy(alpha = 0.55f))
                 )
             }
 
