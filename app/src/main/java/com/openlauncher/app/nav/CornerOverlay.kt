@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -192,6 +193,10 @@ private class OverlayOwner : SavedStateRegistryOwner {
 private class Tokens(val col: Color, val colSolid: Color, val colbd: Color, val edge: Color, val fg: Color, val sub: Color, val btn: Color, val red: Color)
 private val DAY = Tokens(Color(0xF0FFFFFF), Color(0xFFFFFFFF), Color(0xFFCCCCCC), Color(0xFF999999), Color(0xFF111111), Color(0xFF666666), Color(0xFFE2E2E2), Color(0xFFD92D20))
 private val NIGHT = Tokens(Color(0xEB0C0C0C), Color(0xFF0C0C0C), Color(0xFF2A2A2A), Color(0xFF2A2A2A), Color(0xFFE6E6E6), Color(0xFF8A8A8A), Color(0xFF2A2A2A), Color(0xFFFF5A52))
+// Board L option A (owner pick 10 Dec): with a cover, white on the cover dimmed 55%, day and night alike.
+// 55% keeps white text >= 4.5:1 even on a pure-white cover (the media tile's 45% gives 3.7:1).
+private val ART = Tokens(Color.Transparent, Color(0xFF111111), Color.White.copy(alpha = 0.45f), Color.White, Color.White, Color.White, Color.White.copy(alpha = 0.20f), Color(0xFFFF5A52))
+private const val ART_DIM = 0.55f
 private const val DISABLED = 0.35f
 
 /** Sizes are board px (see CornerOverlay's density). Smallest target: a pill half, 69×44 board = 92×59 px. */
@@ -200,10 +205,24 @@ private fun CornerSquare(
     np: NowPlayingState?, vol: CornerVolume, day: Boolean,
     onPlayPause: () -> Unit, onMute: () -> Unit, onDuck: (Int) -> Unit,
 ) {
-    val t = if (day) DAY else NIGHT
+    val base = if (day) DAY else NIGHT
+    val hasArt = np?.albumArt != null
+    val t = if (hasArt) ART else base
     val shape = RoundedCornerShape(16.dp)
+    Box(Modifier.fillMaxSize().clip(shape).background(if (hasArt) Color.Black else base.col).border(1.dp, base.colbd, shape)) {
+    if (hasArt) {
+        // Same source as the media tile (NowPlayingWidget): full-size URI first, the metadata bitmap if that fails
+        coil.compose.AsyncImage(
+            model = np?.artUri ?: np?.albumArt, contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+            error = np?.albumArt?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it.asImageBitmap()) },
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ART_DIM)))
+    }
     Column(
-        Modifier.fillMaxSize().clip(shape).background(t.col).border(1.dp, t.colbd, shape).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -235,6 +254,7 @@ private fun CornerSquare(
                 ) { Text("$pct%", color = if (on) t.colSolid else t.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             }
         }
+    }
     }
 }
 
