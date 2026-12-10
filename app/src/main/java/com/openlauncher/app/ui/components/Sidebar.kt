@@ -590,9 +590,9 @@ private fun NavButton(
     onClick: () -> Unit
 ) {
     val c = LocalColors.current
-    val activeIconColor = c.selFg
+    val activeIconColor = c.railSelFg
     val alertColor = c.red
-    val activeBg = c.sel
+    val activeBg = c.railSel
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

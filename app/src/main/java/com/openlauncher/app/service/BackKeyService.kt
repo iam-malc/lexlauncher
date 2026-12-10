@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -54,9 +55,33 @@ class BackKeyService : AccessibilityService() {
                 // popups and systemui fire this event too. A dialog inside a picked app therefore
                 // still counts as that app, so Back there goes Home rather than closing the dialog.
                 val isActivity = runCatching { packageManager.getActivityInfo(ComponentName(pkg, cls), 0) }.isSuccess
-                if (isActivity && pkg != fg) { fg = pkg; foreground.value = pkg; Log.i(TAG, "fg: $pkg/$cls") }
+                if (isActivity && pkg != fg) {
+                    fg = pkg; foreground.value = pkg; Log.i(TAG, "fg: $pkg/$cls")
+                    if (pkg == MUSIC) musicOpened()
+                }
                 update()
             }
+        }
+    }
+
+    /**
+     * TopWay reopens its Music app full screen at every switch-on to resume playback (TWService reads
+     * /data/tw/music_name and starts it). Owner 2026-12-10: "It can start, but it doesn't need to take over".
+     * Once per switch-on: wait until Music is playing (going Home earlier may stop the resume), then Home.
+     * Skipped when the owner opened Music from the launcher (a touch on it in the last 2 s).
+     */
+    private fun musicOpened() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val since = now - carOnAt
+        if (carOnAt == 0L || since > BOUNCE_WINDOW_MS) return
+        carOnAt = 0L
+        if (now - touchAt < 2_000) { Log.i(TAG, "music: opened from the launcher, left in front"); return }
+        Log.i(TAG, "music: opened ${since / 1000}s after switch-on, Home once it plays")
+        scope.launch {
+            val playing = kotlinx.coroutines.withTimeoutOrNull(4_000) {
+                MediaListenerService.nowPlaying.first { it?.isPlaying == true && it.controller?.packageName == MUSIC }
+            } != null
+            if (fg == MUSIC) { Log.i(TAG, "music: -> HOME (playing=$playing)"); performGlobalAction(GLOBAL_ACTION_HOME) }
         }
     }
 
@@ -138,6 +163,12 @@ class BackKeyService : AccessibilityService() {
     companion object {
         private const val TAG = "LexKeys"
         private const val SYSUI = "com.android.systemui"
+        private const val MUSIC = "com.tw.music"
+        private const val BOUNCE_WINDOW_MS = 90_000L   // Music opened 8-44 s after switch-on (2026-12-10 logs)
+        /** elapsedRealtime of the last switch-on (set by TripMeter), 0 = none or already used. */
+        @Volatile var carOnAt = 0L
+        /** elapsedRealtime of the last touch on the launcher (MainActivity). */
+        @Volatile var touchAt = 0L
         /** Package of the activity in front (empty until the service sees one). */
         val foreground = kotlinx.coroutines.flow.MutableStateFlow("")
         fun isEnabled(ctx: Context): Boolean =

@@ -42,6 +42,8 @@ data class LexColors(
     val onAccent: Color,      // text/icons on accent fills
     val sel: Color,           // selected-item fill (sidebar page, lit pill)
     val selFg: Color,         // text/icons on sel
+    val railSel: Color,       // sidebar: the open page's button (owner 2026-12-10: faint for Black)
+    val railSelFg: Color,     // sidebar: that button's icon
     // status (same meaning in every style)
     val red: Color,           // mute, warnings, destructive, near turn
     val redDim: Color,        // red-tinted fill behind a red label
@@ -67,6 +69,7 @@ val BASE_NIGHT = LexColors(
     line = c(0x1E1E1E), divider = c(0x2A2A2A), border = c(0x2A2A2A), borderWidth = 1.dp,
     fg = c(0xFFFFFF), sub = c(0xAAAAAA), muted = c(0x888888), icon = c(0x666666), ctl = c(0x444444),
     accent = c(0xFFFFFF), onAccent = c(0x000000), sel = c(0xFFFFFF), selFg = c(0x111111),
+    railSel = Color.White.copy(alpha = 0.06f), railSelFg = c(0xFFFFFF),
     red = c(0xFF5A52), redDim = c(0x3A1414), green = c(0x44AA44), amber = c(0xE6A23C),
     low = c(0x2A2A2A), mid = c(0x888888), gauge = c(0xFFFFFF),
 )
@@ -80,6 +83,7 @@ val BASE_DAY = LexColors(
     line = c(0xDDDDDD), divider = c(0xCCCCCC), border = c(0xDDE1E5), borderWidth = 1.dp,
     fg = c(0x111111), sub = c(0x666666), muted = c(0x888888), icon = c(0x777777), ctl = c(0x888888),
     accent = c(0x111111), onAccent = c(0xFFFFFF), sel = c(0x111111), selFg = c(0xFFFFFF),
+    railSel = Color.Black.copy(alpha = 0.08f), railSelFg = c(0x111111),
     red = c(0xD92D20), redDim = c(0xFBE3E1), green = c(0x2E7D32), amber = c(0xB26A00),
     low = c(0xCCCCCC), mid = c(0x666666), gauge = c(0x111111),
 )
@@ -100,6 +104,8 @@ fun colorsFor(preset: StylePreset, day: Boolean): LexColors {
         fg = t.fg or b.fg, sub = t.sub or b.sub, icon = t.icon or b.icon, ctl = t.ctl or b.ctl,
         accent = accent, onAccent = if (accent.luminance() > 0.179f) Color.Black else Color.White,
         sel = t.sel or b.sel, selFg = t.selFg or b.selFg,
+        // ponytail: coloured styles keep the solid sidebar highlight until the owner picks plain or tinted faint
+        railSel = t.sel or b.railSel, railSelFg = t.selFg or b.railSelFg,
         // gauge follows the accent unless a style sets one (presets set no day gauge; Black: accent == gauge)
         low = t.low or b.low, mid = t.mid or b.mid, gauge = t.gauge or accent,
     )

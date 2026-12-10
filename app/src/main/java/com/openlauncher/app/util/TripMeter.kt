@@ -341,6 +341,8 @@ object TripMeter {
             journey.value = journey.value.add(0.0, parked, Standing.Mode.PARKED)
             total.value = total.value.add(0.0, parked, Standing.Mode.PARKED)
             standing.carWasOff()
+            // first car data after a real switch-off: arms the one-time Music → Home bounce
+            if (parked >= 60) com.openlauncher.app.service.BackKeyService.carOnAt = SystemClock.elapsedRealtime()
         }
         if (dt > 0) {
             val stand = if (kmh > 0) { standing.moved(); Standing.Mode.IDLE } else standing.stand(dt)
