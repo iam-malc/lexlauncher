@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -61,14 +62,14 @@ private fun DigitalClock(cal: Calendar, contentColor: Color, subColor: Color, us
         Text(
             text          = time,
             color         = contentColor,
-            fontSize      = 48.sp,
+            fontSize      = LexText.Display,
             fontWeight    = androidx.compose.ui.text.font.FontWeight.Light,
             letterSpacing = 1.sp
         )
         Text(
             text     = buildDateString(cal),
             color    = subColor,
-            fontSize = 12.sp
+            fontSize = LexText.Body
         )
     }
 }
@@ -165,7 +166,7 @@ private fun AnalogClock(cal: Calendar, accent: Color) {
         Text(
             text      = shortDateString(cal),
             color     = c.fg.copy(alpha = 0.4f),
-            fontSize  = 9.sp,
+            fontSize  = LexText.Small,
             letterSpacing = 1.5.sp,
             modifier  = Modifier
                 .align(Alignment.Center)

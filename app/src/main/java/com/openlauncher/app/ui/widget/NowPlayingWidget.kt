@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -213,7 +214,7 @@ private fun RadioDeck(
             Text(
                 when { topwayStatus != null -> "TOPWAY RADIO"; radioLinked -> "RADIO APP LINKED"; else -> "NO RADIO SOURCE" },
                 color = contentColor.copy(alpha = 0.85f),
-                fontSize = 9.sp, fontFamily = FontFamily.Monospace,
+                fontSize = LexText.Small, fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp
             )
             Spacer(Modifier.height(3.dp))
@@ -222,7 +223,7 @@ private fun RadioDeck(
                 // station with other apps — say so instead of looking like the link failed.
                 topwayStatus ?: if (radioLinked) "This radio app doesn't share its station with other apps, so it can't be shown here. Open it to listen."
                 else "Start your head unit's radio app — or assign it below so Open Launcher can mirror and control it",
-                color = dimColor, fontSize = 7.sp, fontFamily = FontFamily.Monospace,
+                color = dimColor, fontSize = LexText.Label, fontFamily = FontFamily.Monospace,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 lineHeight = 10.sp,
                 modifier = Modifier.padding(horizontal = 28.dp)
@@ -283,7 +284,7 @@ private fun RadioDeck(
                             Text(
                                 b,
                                 color = if (active) chipActiveText else dimColor,
-                                fontSize = 8.sp, fontFamily = FontFamily.Monospace,
+                                fontSize = LexText.Small, fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp
                             )
                         }
@@ -303,7 +304,7 @@ private fun RadioDeck(
                     Text(
                         displayBand,
                         color = chipActiveText,
-                        fontSize = 8.sp, fontFamily = FontFamily.Monospace,
+                        fontSize = LexText.Small, fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp
                     )
                 }
@@ -335,12 +336,12 @@ private fun RadioDeck(
                 Text(
                     displayFreq,
                     color = if (powerOn) contentColor else contentColor.copy(alpha = 0.3f),
-                    fontSize = 34.sp, fontWeight = FontWeight.Light,
+                    fontSize = LexText.Big, fontWeight = FontWeight.Light,
                     fontFamily = FontFamily.Monospace, letterSpacing = 0.sp
                 )
                 Text(
                     displayUnit,
-                    color = dimColor, fontSize = 10.sp,
+                    color = dimColor, fontSize = LexText.Body,
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier.padding(bottom = 5.dp)
                 )
@@ -349,7 +350,7 @@ private fun RadioDeck(
                 Text(
                     text = (if (!powerOn) "RADIO OFF" else hardwareRadio.stationName ?: "LIVE").uppercase(),
                     color = if (powerOn) accent else dimColor.copy(alpha = 0.5f),
-                    fontSize = 8.sp, fontFamily = FontFamily.Monospace,
+                    fontSize = LexText.Small, fontFamily = FontFamily.Monospace,
                     letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (powerOn) {
@@ -423,11 +424,11 @@ private fun RadioDeck(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            Text("${pIdx + 1}", color = presetNumColor, fontSize = 7.sp,
+                            Text("${pIdx + 1}", color = presetNumColor, fontSize = LexText.Label,
                                 fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                             Text(
                                 if (isFm) "%.1f".format(presetFreq) else "%.0f".format(presetFreq),
-                                color = presetFreqColor, fontSize = 6.sp,
+                                color = presetFreqColor, fontSize = LexText.Foot,
                                 fontFamily = FontFamily.Monospace
                             )
                         }
@@ -465,7 +466,7 @@ private fun RadioFlatButton(
                 active   -> accent
                 else     -> dimColor
             },
-            fontSize = 8.sp,
+            fontSize = LexText.Small,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp
@@ -522,7 +523,7 @@ private fun StandardMinimalPlayer(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(Icons.Default.PhoneAndroid, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(28.dp))
-                                    Text("CARPLAY", color = accent.copy(alpha = 0.6f), fontSize = 8.sp, letterSpacing = 2.sp)
+                                    Text("CARPLAY", color = accent.copy(alpha = 0.6f), fontSize = LexText.Small, letterSpacing = 2.sp)
                                 }
                             }
                         }
@@ -545,7 +546,7 @@ private fun StandardMinimalPlayer(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(Icons.Default.DirectionsCar, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(28.dp))
-                                    Text("ANDROID AUTO", color = accent.copy(alpha = 0.6f), fontSize = 8.sp, letterSpacing = 2.sp)
+                                    Text("ANDROID AUTO", color = accent.copy(alpha = 0.6f), fontSize = LexText.Small, letterSpacing = 2.sp)
                                 }
                             }
                         }
@@ -558,7 +559,7 @@ private fun StandardMinimalPlayer(
                         Icon(Icons.Default.MusicNote, null, tint = idleIconColor, modifier = Modifier.size(24.dp))
                         // Not connected = Android isn't giving the launcher media sessions at all
                         Text(if (isConnected) "NO MEDIA PLAYING" else "MEDIA ACCESS OFF — REOPEN THE LAUNCHER OR CHECK NOTIFICATION ACCESS",
-                            color = idleTextColor, fontSize = 7.sp, letterSpacing = 1.sp,
+                            color = idleTextColor, fontSize = LexText.Label, letterSpacing = 1.sp,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
@@ -654,7 +655,7 @@ private fun StandardMinimalPlayer(
                         color = currentTextColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        fontSize = 14.sp
+                        fontSize = LexText.Title
                     )
                     Text(
                         text = nonNullState.artist.ifEmpty { "Unknown" },
@@ -662,7 +663,7 @@ private fun StandardMinimalPlayer(
                         color = currentSubTextColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        fontSize = 11.sp
+                        fontSize = LexText.Body
                     )
                 }
 
@@ -679,8 +680,8 @@ private fun StandardMinimalPlayer(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(formatMs(positionMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = 9.sp)
-                            Text(formatMs(shownDurMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = 9.sp)
+                            Text(formatMs(positionMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = LexText.Small)
+                            Text(formatMs(shownDurMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = LexText.Small)
                         }
                     }
 
@@ -741,7 +742,7 @@ private fun RadioDeckButton(label: String, accent: Color, onClick: () -> Unit) {
     ) {
         Text(
             label,
-            color = accent, fontSize = 7.5.sp, fontFamily = FontFamily.Monospace,
+            color = accent, fontSize = LexText.Label, fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold, letterSpacing = 1.sp
         )
     }

@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -38,7 +39,7 @@ fun WeatherWidget(
                     Text(
                         text       = state.temperatureDisplay(metric),
                         color      = contentColor,
-                        fontSize   = if (compact) 26.sp else 32.sp,
+                        fontSize   = LexText.Big,
                         fontWeight = FontWeight.Light,
                         letterSpacing = 1.sp,
                         maxLines   = 1
@@ -46,19 +47,19 @@ fun WeatherWidget(
                 }
                 if (compact) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = state.conditionIcon, fontSize = 24.sp)
+                        Text(text = state.conditionIcon, fontSize = LexText.Value)
                         Spacer(Modifier.width(8.dp))
                         temp()
                     }
                 } else {
-                    Text(text = state.conditionIcon, fontSize = 34.sp)
+                    Text(text = state.conditionIcon, fontSize = LexText.Big)
                     Spacer(Modifier.height(4.dp))
                     temp()
                 }
                 Text(
                     text          = state.conditionLabel.uppercase(),
                     color         = subColor,
-                    fontSize      = 9.sp,
+                    fontSize      = LexText.Small,
                     letterSpacing = 1.sp,
                     maxLines      = 1,
                     overflow      = androidx.compose.ui.text.style.TextOverflow.Ellipsis

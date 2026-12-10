@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -111,7 +112,7 @@ fun TripTrackerWidget(
                 Text(
                     text = if (confirmReset) "TAP AGAIN TO RESET" else "RESET",
                     color = if (confirmReset) red else c.label,
-                    fontSize = 7.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+                    fontSize = LexText.Label, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp,
                     modifier = Modifier
                         .clip(LexShape.Chip)
@@ -156,28 +157,28 @@ private fun TripPage(
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                         Label(title, c)
-                        Distance(dist, 33.sp, isMetric, c)
+                        Distance(dist, LexText.Big, isMetric, c)
                         bar(7f)
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             times.forEachIndexed { i, (k, v) ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Box(Modifier.size(6.dp).clip(LexShape.Bar).background(splitColor(i, c)))
                                     Label(k, c, modifier = Modifier.weight(1f))
-                                    Value(v, 10.sp, c)
+                                    Value(v, LexText.Body, c)
                                 }
                             }
                         }
-                        Label(since, c, size = 5.5.sp)
+                        Label(since, c, size = LexText.Foot)
                     }
                     Box(Modifier.width(1.dp).fillMaxHeight().background(c.border))
                     if (wide) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
                         stats.chunked(2).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                row.forEach { (k, v, u) -> Column(Modifier.weight(1f)) { Label(k, c, size = 8.sp); ValueUnit(v, u, 21.sp, c) } }
+                                row.forEach { (k, v, u) -> Column(Modifier.weight(1f)) { Label(k, c, size = LexText.Small); ValueUnit(v, u, LexText.Value, c) } }
                             }
                         }
                     } else Column(Modifier.weight(0.75f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
-                        stats.forEach { (k, v, u) -> Column { Label(k, c); ValueUnit(v, u, 15.sp, c) } }
+                        stats.forEach { (k, v, u) -> Column { Label(k, c); ValueUnit(v, u, LexText.Heading, c) } }
                     }
                 }
             }
@@ -187,15 +188,15 @@ private fun TripPage(
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                         Label(title, c)
-                        Distance(dist, 23.sp, isMetric, c)
-                        Label(since, c, size = 5.5.sp)
+                        Distance(dist, LexText.Value, isMetric, c)
+                        Label(since, c, size = LexText.Foot)
                     }
                     Box(Modifier.width(1.dp).fillMaxHeight().background(c.border))
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
                         bar(6f)
                         Row(Modifier.fillMaxWidth()) {
                             (times + Pair("TOP", "$top $unit")).forEach { (k, v) ->
-                                Column(Modifier.weight(1f)) { Label(k, c); Value(v, 9.sp, c) }
+                                Column(Modifier.weight(1f)) { Label(k, c); Value(v, LexText.Small, c) }
                             }
                         }
                     }
@@ -206,11 +207,11 @@ private fun TripPage(
             ShrinkToFit(needW = 150f, needH = 150f) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                     Label(title, c)
-                    Distance(dist, 24.sp, isMetric, c)
+                    Distance(dist, LexText.Value, isMetric, c)
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         bar(6f)
                         Row(Modifier.fillMaxWidth()) {
-                            times.forEach { (k, v) -> Column(Modifier.weight(1f)) { Label(k, c); Value(v, 9.sp, c) } }
+                            times.forEach { (k, v) -> Column(Modifier.weight(1f)) { Label(k, c); Value(v, LexText.Small, c) } }
                         }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,13 +219,13 @@ private fun TripPage(
                         stats.chunked(2).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEach { (k, v, u) ->
-                                    Column(Modifier.weight(1f)) { Label(if (k == "TOP SPEED") "TOP" else k, c); ValueUnit(v, u, 9.sp, c) }
+                                    Column(Modifier.weight(1f)) { Label(if (k == "TOP SPEED") "TOP" else k, c); ValueUnit(v, u, LexText.Small, c) }
                                 }
                             }
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Label(since, c, size = 5.5.sp); Label(status, c, size = 5.5.sp)
+                        Label(since, c, size = LexText.Foot); Label(status, c, size = LexText.Foot)
                     }
                 }
             }
@@ -233,12 +234,12 @@ private fun TripPage(
             ShrinkToFit(needW = 150f, needH = 62f) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Distance(dist, 22.sp, isMetric, c)
-                        Label(title, c, size = 5.5.sp, modifier = Modifier.padding(bottom = 3.dp))
+                        Distance(dist, LexText.Value, isMetric, c)
+                        Label(title, c, size = LexText.Foot, modifier = Modifier.padding(bottom = 3.dp))
                     }
                     bar(5f)
                     Row(Modifier.fillMaxWidth()) {
-                        times.forEach { (k, v) -> Column(Modifier.weight(1f)) { Label(k, c, size = 5.5.sp); Value(v, 8.5.sp, c) } }
+                        times.forEach { (k, v) -> Column(Modifier.weight(1f)) { Label(k, c, size = LexText.Foot); Value(v, LexText.Small, c) } }
                     }
                 }
             }
@@ -289,7 +290,7 @@ private fun SprintPage(
         Column(Modifier.weight(0.55f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
             Label("0–100 KM/H", c)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Digits(last?.let { "%05.2f".format(it) } ?: "--.--", "88.88", 24.sp, c)
+                Digits(last?.let { "%05.2f".format(it) } ?: "--.--", "88.88", LexText.Value, c)
                 UnitLabel("SEC", c)
             }
             Label(
@@ -298,7 +299,7 @@ private fun SprintPage(
                     TripMeter.Sprint.State.RUNNING -> "TIMING…"
                     TripMeter.Sprint.State.DONE -> "DONE · STOP TO TRY AGAIN"
                 },
-                c, size = 5.5.sp,
+                c, size = LexText.Foot,
                 color = if (state == TripMeter.Sprint.State.RUNNING) c.accent else c.label
             )
         }
@@ -327,14 +328,14 @@ private fun LcdPanel(c: LcdColors, content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-private fun Label(text: String, c: LcdColors, size: TextUnit = 6.5.sp, color: Color = c.label, modifier: Modifier = Modifier) = Text(
+private fun Label(text: String, c: LcdColors, size: TextUnit = LexText.Foot, color: Color = c.label, modifier: Modifier = Modifier) = Text(
     text, color = color, fontSize = size, fontFamily = FontFamily.Monospace,
     fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, modifier = modifier
 )
 
 @Composable
 private fun UnitLabel(text: String, c: LcdColors) = Text(
-    text, color = c.fg, fontSize = 9.sp, fontFamily = FontFamily.Monospace,
+    text, color = c.fg, fontSize = LexText.Small, fontFamily = FontFamily.Monospace,
     fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 2.dp)
 )
 
@@ -352,8 +353,8 @@ private fun Digits(text: String, ghost: String, size: TextUnit, c: LcdColors) {
 @Composable
 private fun Stat(label: String, value: String, c: LcdColors) {
     Column(horizontalAlignment = Alignment.End) {
-        Label(label, c, size = 5.5.sp)
-        Text(value, color = c.fg, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, maxLines = 1)
+        Label(label, c, size = LexText.Foot)
+        Text(value, color = c.fg, fontSize = LexText.Body, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
