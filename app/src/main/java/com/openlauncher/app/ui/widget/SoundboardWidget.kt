@@ -185,7 +185,7 @@ private fun PadAssignDialog(
                     cursorBrush = SolidColor(accent),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(x.borderWidth, fieldBorder, LexShape.Bar)
+                        .border(x.borderWidth, fieldBorder, LexShape.Chip)
                         .padding(horizontal = 8.dp, vertical = 6.dp)
                 )
             }
@@ -241,7 +241,7 @@ private fun PadAssignDialog(
                     OutlinedButton(
                         onClick = filePicker,
                         modifier = Modifier.weight(1f).height(30.dp),
-                        shape = LexShape.Bar,
+                        shape = LexShape.Chip,
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
                         border = androidx.compose.foundation.BorderStroke(x.borderWidth, if (audioUri.isNotEmpty()) accent else fieldBorder),
                         contentPadding = PaddingValues(horizontal = 8.dp)
@@ -287,7 +287,7 @@ private fun PadAssignDialog(
                         ))
                     },
                     modifier = Modifier.fillMaxWidth().height(32.dp),
-                    shape = LexShape.Bar,
+                    shape = LexShape.Chip,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = x.red),
                     border = androidx.compose.foundation.BorderStroke(x.borderWidth, x.red),
                     contentPadding = PaddingValues(0.dp)

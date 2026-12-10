@@ -375,7 +375,7 @@ fun HeaderHeading(location: LocationData?, bearing: Float, fg: Color, dim: Color
     if (shown == null) return
     val c = if (live) fg else dim
     Row(
-        modifier.clip(com.openlauncher.app.ui.theme.LexShape.Dialog).clickable(onClick = onTap).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.clip(com.openlauncher.app.ui.theme.LexShape.Pill).clickable(onClick = onTap).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
