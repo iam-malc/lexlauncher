@@ -965,7 +965,7 @@ private fun WidgetLibraryCard(
             letterSpacing = 1.sp,
             textAlign     = TextAlign.Center,
             maxLines      = 2,
-            lineHeight    = 9.sp
+            lineHeight    = 11.sp
         )
         Spacer(Modifier.height(3.dp))
         Text(

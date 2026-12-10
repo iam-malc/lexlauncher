@@ -9,7 +9,7 @@ import java.io.File
  * build, unless its line says `// fixed: <reason>`. Letter spacing and line height may stay literal.
  */
 class TextSizeLiteralTest {
-    private val literal = Regex("""(fontSize|\bsize)\s*[:=]\s*[0-9.]+\.sp|TextUnit\s*=\s*[0-9.]+\.sp""")
+    private val literal = Regex("""(fontSize|\bsize)\s*[:=]\s*[0-9.]+\.sp|TextUnit\s*=\s*[0-9.]+\.sp|fontSize\s*=\s*[^,)\n]*\b[0-9.]+\.sp""")
 
     @Test fun noTextSizeLiteralsOutsideTheTable() {
         val src = File("src/main/java").takeIf { it.isDirectory } ?: File("app/src/main/java")

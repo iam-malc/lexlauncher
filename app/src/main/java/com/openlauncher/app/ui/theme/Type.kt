@@ -58,8 +58,8 @@ fun launcherTypography(bold: Boolean, scale: Float, fontFamily: FontFamily = Fon
  */
 object LexText {
     val Foot    = 6.sp    // tile footnotes ("since 09:22", status)
-    val Label   = 7.sp    // tile headers (SPEED, TRIP), units, labels inside tiles
-    val Small   = 9.sp    // chips, small buttons, values in busy tiles, field labels in dialogs, Settings explainers
+    val Label   = 7.sp    // units, small labels inside tiles
+    val Small   = 9.sp    // tile headers (SPEED, TRIP), chips, small buttons, values in busy tiles, field labels in dialogs, Settings explainers
     val Body    = 11.sp   // body text in tiles
     val Title   = 13.sp   // Settings rows, menu rows, dialog titles, text and buttons
     val Heading = 16.sp   // headings, mid-size values

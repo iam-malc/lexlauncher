@@ -39,7 +39,7 @@ fun WeatherWidget(
                     Text(
                         text       = state.temperatureDisplay(metric),
                         color      = contentColor,
-                        fontSize   = LexText.Big,
+                        fontSize   = if (compact) LexText.Value else LexText.Big,   // compact 1×1 keeps room beside the icon
                         fontWeight = FontWeight.Light,
                         letterSpacing = 1.sp,
                         maxLines   = 1
