@@ -7,24 +7,14 @@ import org.junit.Test
 class PickActiveTest {
     private val now = 10_000_000L
 
-    // 2026-12-04 16:27-17:21: Music paused at the front, com.tw.bt stuck at PLAYING behind it
-    @Test fun pausedFrontAppBeatsStuckBluetooth() =
-        assertEquals(0, pickActive(listOf(Cand(false, true, now - 60_000), Cand(true, true, 0L)), now))
-
-    @Test fun playingFrontWins() =
-        assertEquals(0, pickActive(listOf(Cand(true, true, 0L), Cand(true, true, now - 1_000)), now))
-
-    // Bluetooth really playing (position moving) while the front app is paused
-    @Test fun movingPlayerBehindPausedFrontWins() =
-        assertEquals(1, pickActive(listOf(Cand(false, true, 0L), Cand(true, true, now - 5_000)), now))
-
-    @Test fun moveOlderThanWindowDoesNotCount() =
-        assertEquals(0, pickActive(listOf(Cand(false, true, 0L), Cand(true, true, now - MOVING_MS - 1)), now))
+    // 2026-12-04 16:27-17:21 and 2026-12-10 11:25:07: Music paused at the front, a com.tw.bt session
+    // stuck at PLAYING (position ticking) behind it: the tile stays on Music
+    @Test fun pausedFrontAppStays() = assertEquals(0, pickActive(listOf(true, true)))
 
     // vendor sessions with no title are skipped
     @Test fun untitledSkipped() {
-        assertEquals(1, pickActive(listOf(Cand(true, false, now), Cand(false, true, 0L)), now))
-        assertNull(pickActive(listOf(Cand(true, false, now)), now))
+        assertEquals(1, pickActive(listOf(false, true)))
+        assertNull(pickActive(listOf(false)))
     }
 
     // 2026-12-06 17:12:11: leaked bt session (never moved) jumps to the front over the
@@ -39,7 +29,7 @@ class PickActiveTest {
     @Test fun realPausedBtShownOverLeakedPlaying() {
         val live = perApp(listOf("bt", "bt", "music"), listOf(0L, now - 15_000, 0L))
         // live = [real bt (paused, titled, moved), music (paused, titled)]
-        assertEquals(0, pickActive(listOf(Cand(false, true, now - 15_000), Cand(false, true, 0L)), now))
+        assertEquals(0, pickActive(listOf(true, true)))
         assertEquals(1, live[0])
     }
 }

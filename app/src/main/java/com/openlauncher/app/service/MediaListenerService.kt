@@ -204,9 +204,7 @@ class MediaListenerService : NotificationListenerService() {
         }
 
         // Always-on vendor sessions with no metadata are skipped — they showed up as "Unknown / Unknown".
-        val i = pickActive(live.map {
-            Cand(it.playbackState?.state == PlaybackState.STATE_PLAYING, titledMeta(it) != null, movedAt[it.sessionToken] ?: 0L)
-        }, now)
+        val i = pickActive(live.map { titledMeta(it) != null })
         val active = i?.let { live[it] }
 
         if (active == null) {
@@ -351,25 +349,15 @@ class MediaListenerService : NotificationListenerService() {
     }
 }
 
-internal data class Cand(val playing: Boolean, val titled: Boolean, val movedAt: Long)
-
 /**
- * Which session the tile shows, by index into [live] (Android's order), or null.
- * Android 10 moves a session to the front when it starts playing, so the first titled one
- * is the player used last, even when paused: a paused Music app stays ahead of a com.tw.bt
- * session stuck at PLAYING. A playing session further back only wins while its position
- * or title is really moving (Bluetooth playing on while the front app is paused).
- * ponytail: "moving" = a change in the last 2 min; com.tw.bt went 66 s between position
- * pushes on 2026-12-04, so a longer silence briefly shows the paused front app instead.
+ * Which session the tile shows, by index into [live] (Android's order), or null: the first titled one.
+ * Android 10 moves a session to the front when it starts playing, so that's the player used last,
+ * paused or not. Owner 2026-12-10: "When I pause the media playing, it should stay front and center.
+ * If I need to switch media playing, I will switch myself." So a paused front app is never swapped for
+ * a player behind it. (Was: a PLAYING session whose position moved in the last 2 min won; com.tw.bt's
+ * leaked sessions sit at PLAYING with a ticking position, so pausing Music jumped to Bluetooth, 11:25:07.)
  */
-internal fun pickActive(live: List<Cand>, now: Long): Int? {
-    val front = live.indexOfFirst { it.titled }.takeIf { it >= 0 } ?: return null
-    if (live[front].playing) return front
-    val moving = live.indexOfFirst { it.playing && it.titled && it.movedAt > 0 && now - it.movedAt < MOVING_MS }
-    return if (moving >= 0) moving else front
-}
-
-internal const val MOVING_MS = 120_000L
+internal fun pickActive(titled: List<Boolean>): Int? = titled.indexOf(true).takeIf { it >= 0 }
 
 /**
  * Indices into Android's session list, one per app, in list order: per app the session
