@@ -104,8 +104,10 @@ fun colorsFor(preset: StylePreset, day: Boolean): LexColors {
         fg = t.fg or b.fg, sub = t.sub or b.sub, icon = t.icon or b.icon, ctl = t.ctl or b.ctl,
         accent = accent, onAccent = if (accent.luminance() > 0.179f) Color.Black else Color.White,
         sel = t.sel or b.sel, selFg = t.selFg or b.selFg,
-        // ponytail: coloured styles keep the solid sidebar highlight until the owner picks plain or tinted faint
-        railSel = t.sel or b.railSel, railSelFg = t.selFg or b.railSelFg,
+        // sidebar open page: a faint wash of the style's accent, icon in the accent (owner 2026-12-10: "faint, tinted");
+        // Black has no accent of its own, so it keeps the plain faint white/black
+        railSel = if (t.accent != Color.Unspecified) accent.copy(alpha = if (day) 0.12f else 0.16f) else b.railSel,
+        railSelFg = if (t.accent != Color.Unspecified) accent else b.railSelFg,
         // gauge follows the accent unless a style sets one (presets set no day gauge; Black: accent == gauge)
         low = t.low or b.low, mid = t.mid or b.mid, gauge = t.gauge or accent,
     )
