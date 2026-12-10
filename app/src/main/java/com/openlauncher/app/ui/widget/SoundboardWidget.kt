@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import com.openlauncher.app.ui.components.DialogSolid
 import com.openlauncher.app.ui.components.DialogText
@@ -115,7 +116,7 @@ fun SoundboardWidget(
                         Text(
                             text = pad.label,
                             color = if (isActive) accent else if (isPlus) dimColor else contentColor,
-                            fontSize = if (isPlus) 16.sp else 9.sp,
+                            fontSize = if (isPlus) LexText.Heading else LexText.Small,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp,
@@ -172,14 +173,14 @@ private fun PadAssignDialog(
         Column(Modifier.width(304.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Label field
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("PAD LABEL", color = dimColor, fontSize = 7.sp, fontFamily = FontFamily.Monospace, letterSpacing = 1.5.sp)
+                Text("PAD LABEL", color = dimColor, fontSize = LexText.Small, fontFamily = FontFamily.Monospace, letterSpacing = 1.5.sp)
                 BasicTextField(
                     value = labelText,
                     onValueChange = { if (it.length <= 12) labelText = it },
                     singleLine = true,
                     textStyle = TextStyle(
                         color = contentColor,
-                        fontSize = 11.sp,
+                        fontSize = LexText.Body,
                         fontFamily = FontFamily.Monospace
                     ),
                     cursorBrush = SolidColor(accent),
@@ -192,7 +193,7 @@ private fun PadAssignDialog(
 
             // Preloaded Audio Selector (replaces old raw waveform synth generation)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("PRELOADED AUDIO", color = dimColor, fontSize = 7.sp, fontFamily = FontFamily.Monospace, letterSpacing = 1.5.sp)
+                Text("PRELOADED AUDIO", color = dimColor, fontSize = LexText.Small, fontFamily = FontFamily.Monospace, letterSpacing = 1.5.sp)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -222,7 +223,7 @@ private fun PadAssignDialog(
                             Text(
                                 chipLabel,
                                 color = if (active) accent else dimColor,
-                                fontSize = 8.sp,
+                                fontSize = LexText.Small,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold
                             )
@@ -233,7 +234,7 @@ private fun PadAssignDialog(
 
             // Custom audio file picker
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("CUSTOM AUDIO FILE", color = dimColor, fontSize = 7.sp, fontFamily = FontFamily.Monospace, letterSpacing = 1.5.sp)
+                Text("CUSTOM AUDIO FILE", color = dimColor, fontSize = LexText.Small, fontFamily = FontFamily.Monospace, letterSpacing = 1.5.sp)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -251,7 +252,7 @@ private fun PadAssignDialog(
                         Text(
                             if (audioUri.isNotEmpty()) "CUSTOM FILE ASSIGNED" else "PICK AUDIO FILE",
                             color = accent,
-                            fontSize = 7.sp,
+                            fontSize = LexText.Title,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold
                         )
@@ -269,7 +270,7 @@ private fun PadAssignDialog(
                     Text(
                         audioUri.substringAfterLast('/').take(36),
                         color = dimColor.copy(alpha = 0.6f),
-                        fontSize = 6.5.sp,
+                        fontSize = LexText.Small,
                         fontFamily = FontFamily.Monospace,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -292,7 +293,7 @@ private fun PadAssignDialog(
                     border = androidx.compose.foundation.BorderStroke(x.borderWidth, x.red),
                     contentPadding = PaddingValues(0.dp)
                 ) {
-                    Text("CLEAR SOUND", color = x.red, fontSize = 7.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                    Text("CLEAR SOUND", color = x.red, fontSize = LexText.Title, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import android.app.ActivityManager
 import android.content.Context
@@ -258,14 +259,14 @@ private fun BarGauge(
             Text(
                 text = label,
                 color = labelColor,
-                fontSize = 8.sp,
+                fontSize = LexText.Small,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp
             )
             Text(
                 text = displayValue,
                 color = contentColor,
-                fontSize = 11.sp,
+                fontSize = LexText.Body,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -366,7 +367,7 @@ private fun DialGauge(
                 Text(
                     text = displayValue,
                     color = contentColor,
-                    fontSize = 11.sp,
+                    fontSize = LexText.Body,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
@@ -374,7 +375,7 @@ private fun DialGauge(
                 Text(
                     text = label,
                     color = labelColor,
-                    fontSize = 7.sp,
+                    fontSize = LexText.Label,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp,
                     textAlign = TextAlign.Center

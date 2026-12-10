@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import android.content.Context
 import android.hardware.Sensor
@@ -116,7 +117,7 @@ fun AltimeterWidget(
             Text(
                 text = "ALTITUDE",
                 color = labelColor,
-                fontSize = 7.sp,
+                fontSize = LexText.Label,
                 letterSpacing = 1.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -127,7 +128,7 @@ fun AltimeterWidget(
                     "%,.0f %s".format(altVal, unit)
                 } else "—",
                 color = c.fg,
-                fontSize = 15.sp,
+                fontSize = LexText.Heading,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -153,12 +154,12 @@ fun AltimeterWidget(
             verticalAlignment     = Alignment.Bottom
         ) {
             Column {
-                Text("ROLL",  color = labelColor, fontSize = 7.sp, letterSpacing = 1.sp)
-                Text("%.1f°".format(displayRoll),  color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("ROLL",  color = labelColor, fontSize = LexText.Label, letterSpacing = 1.sp)
+                Text("%.1f°".format(displayRoll),  color = accent, fontSize = LexText.Body, fontWeight = FontWeight.Bold)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("PITCH", color = labelColor, fontSize = 7.sp, letterSpacing = 1.sp, textAlign = TextAlign.End)
-                Text("%.1f°".format(displayPitch), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                Text("PITCH", color = labelColor, fontSize = LexText.Label, letterSpacing = 1.sp, textAlign = TextAlign.End)
+                Text("%.1f°".format(displayPitch), color = accent, fontSize = LexText.Body, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
             }
         }
     }

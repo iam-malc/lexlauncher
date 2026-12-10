@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -127,7 +128,7 @@ fun TelemetryWidget(
                     Text(
                         text     = "N",
                         color    = cardinalMain,
-                        fontSize = 11.sp,
+                        fontSize = LexText.Body,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = (capturedMaxHeight / 2 - radius - 6.dp).coerceAtLeast(0.dp))
@@ -135,7 +136,7 @@ fun TelemetryWidget(
                     Text(
                         text     = "S",
                         color    = cardinalMain,
-                        fontSize = 11.sp,
+                        fontSize = LexText.Body,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = (capturedMaxHeight / 2 - radius - 6.dp).coerceAtLeast(0.dp))
@@ -143,7 +144,7 @@ fun TelemetryWidget(
                     Text(
                         text     = "E",
                         color    = cardinalSub,
-                        fontSize = 9.sp,
+                        fontSize = LexText.Small,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .padding(end = (capturedMaxWidth / 2 - radius - 6.dp).coerceAtLeast(0.dp))
@@ -151,7 +152,7 @@ fun TelemetryWidget(
                     Text(
                         text     = "W",
                         color    = cardinalSub,
-                        fontSize = 9.sp,
+                        fontSize = LexText.Small,
                         modifier = Modifier
                             .align(Alignment.CenterStart)
                             .padding(start = (capturedMaxWidth / 2 - radius - 6.dp).coerceAtLeast(0.dp))
@@ -203,12 +204,12 @@ fun TelemetryWidget(
                     style         = MaterialTheme.typography.labelSmall,
                     color         = subColor,
                     letterSpacing = 1.sp,
-                    fontSize      = 7.sp
+                    fontSize      = LexText.Label
                 )
                 Text(
                     text     = if (location != null) formatLat(location.latitude) else "—",
                     color    = contentColor,
-                    fontSize = 11.sp
+                    fontSize = LexText.Body
                 )
             }
             Column(
@@ -220,13 +221,13 @@ fun TelemetryWidget(
                     style         = MaterialTheme.typography.labelSmall,
                     color         = subColor,
                     letterSpacing = 1.sp,
-                    fontSize      = 7.sp,
+                    fontSize      = LexText.Label,
                     textAlign     = TextAlign.End
                 )
                 Text(
                     text      = if (location != null) formatLon(location.longitude) else "—",
                     color     = contentColor,
-                    fontSize  = 11.sp,
+                    fontSize  = LexText.Body,
                     textAlign = TextAlign.End
                 )
             }
@@ -301,9 +302,9 @@ private fun CompactCompass(
                 }, arrowColor)
             }
             Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(POINTS[point], color = contentColor, fontSize = 42.sp, lineHeight = 42.sp, letterSpacing = (-1).sp, maxLines = 1)
-                Text("${Math.round(bearing) % 360}°", color = subColor, fontSize = 13.sp, maxLines = 1)
-                Text(POINT_NAMES[point], color = subColor, fontSize = 7.sp, letterSpacing = 1.sp, maxLines = 1)
+                Text(POINTS[point], color = contentColor, fontSize = LexText.Display, lineHeight = LexText.Display, letterSpacing = (-1).sp, maxLines = 1)
+                Text("${Math.round(bearing) % 360}°", color = subColor, fontSize = LexText.Title, maxLines = 1)
+                Text(POINT_NAMES[point], color = subColor, fontSize = LexText.Label, letterSpacing = 1.sp, maxLines = 1)
             }
         }
         // Coordinates either side of the page dots (drawn by TelemetryWidget). 4 decimals ≈ 11 m.
@@ -311,8 +312,8 @@ private fun CompactCompass(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 5.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(if (location != null) formatLat(location.latitude) else "—", color = subColor, fontSize = 9.sp)
-            Text(if (location != null) formatLon(location.longitude) else "—", color = subColor, fontSize = 9.sp)
+            Text(if (location != null) formatLat(location.latitude) else "—", color = subColor, fontSize = LexText.Small)
+            Text(if (location != null) formatLon(location.longitude) else "—", color = subColor, fontSize = LexText.Small)
         }
     }
 }
@@ -326,9 +327,9 @@ private fun SpeedCheckPage(location: LocationData?, isMetric: Boolean, contentCo
     fun shown(kmh: Double?) = kmh?.let { "%.0f".format(if (isMetric) it else it / 1.60934) } ?: "—"
     @Composable fun reading(label: String, value: String) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = 7.sp)
-            Text(value, color = contentColor, fontSize = 28.sp)
-            Text(unit, color = subColor, fontSize = 7.sp, letterSpacing = 1.sp)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = LexText.Label)
+            Text(value, color = contentColor, fontSize = LexText.Big)
+            Text(unit, color = subColor, fontSize = LexText.Label, letterSpacing = 1.sp)
         }
     }
     Column(
@@ -336,17 +337,17 @@ private fun SpeedCheckPage(location: LocationData?, isMetric: Boolean, contentCo
         verticalArrangement = Arrangement.SpaceEvenly,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("SPEED CHECK", style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = 7.sp)
+        Text("SPEED CHECK", style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = LexText.Label)
         reading("CAR", shown(car))
         reading("GPS", shown(gpsKmh))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // CAR above is already corrected; this is how far the car's own figure is off GPS (lexus.51)
-            Text("CAR SENSOR VS GPS", style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = 7.sp)
-            Text("%+.1f%%".format(check.diffPct), color = contentColor, fontSize = 14.sp)
+            Text("CAR SENSOR VS GPS", style = MaterialTheme.typography.labelSmall, color = subColor, letterSpacing = 1.sp, fontSize = LexText.Label)
+            Text("%+.1f%%".format(check.diffPct), color = contentColor, fontSize = LexText.Title)
             Text(
                 if (check.n >= com.openlauncher.app.util.TripMeter.SpeedCheck.PRIOR_N) "CORRECTED · ${check.n} S LEARNED"
                 else "CORRECTED · LEARNING ${check.n}/${com.openlauncher.app.util.TripMeter.SpeedCheck.PRIOR_N} S",
-                color = subColor, fontSize = 6.sp, letterSpacing = 0.5.sp, textAlign = TextAlign.Center
+                color = subColor, fontSize = LexText.Foot, letterSpacing = 0.5.sp, textAlign = TextAlign.Center
             )
         }
     }
@@ -383,7 +384,7 @@ fun HeaderHeading(location: LocationData?, bearing: Float, fg: Color, dim: Color
             androidx.compose.material.icons.Icons.Default.Navigation, "Heading", tint = c,
             modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = rotation.value }
         )
-        Text(POINTS[compassPoint(shown)], color = c, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 2.sp, maxLines = 1)
-        if (live) Text("%03d°".format(Math.round(shown) % 360), color = dim, fontSize = 12.sp, maxLines = 1)
+        Text(POINTS[compassPoint(shown)], color = c, fontSize = LexText.Heading, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 2.sp, maxLines = 1)
+        if (live) Text("%03d°".format(Math.round(shown) % 360), color = dim, fontSize = LexText.Body, maxLines = 1)
     }
 }
