@@ -1,5 +1,6 @@
 package com.openlauncher.app.nav
 
+import com.openlauncher.app.ui.theme.LexShape
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Build
@@ -14,7 +15,6 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -252,7 +252,7 @@ private fun CornerSquare(
 ) {
     val hasArt = np?.albumArt != null
     val t = cornerTokens(preset, day, hasArt)
-    val shape = RoundedCornerShape(16.dp)
+    val shape = LexShape.Dialog
     Box(Modifier.fillMaxSize().clip(shape).background(if (hasArt) Color.Black else t.col).border(t.bw, t.colbd, shape)) {   // fixed: black under the cover while it loads
     if (hasArt) {
         // Same source as the media tile (NowPlayingWidget): full-size URI first, the metadata bitmap if that fails
@@ -281,7 +281,7 @@ private fun CornerSquare(
             }
             // board M: 40×32 board = 53×43 px
             Box(
-                Modifier.size(40.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(t.btn).clickable(onClick = onCollapse),
+                Modifier.size(40.dp, 32.dp).clip(LexShape.Pill).background(t.btn).clickable(onClick = onCollapse),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Default.ChevronRight, "Collapse", tint = t.icon, modifier = Modifier.size(20.dp)) }
         }
@@ -294,8 +294,8 @@ private fun CornerSquare(
                 if (muted) t.red else Color.Transparent, if (muted) Color.White else t.icon, vol.fresh, onMute,   // fixed: white on the red mute fill
             )
         }
-        val pill = RoundedCornerShape(24.dp)
-        Row(Modifier.width(138.dp).alpha(if (vol.fresh) 1f else DISABLED).clip(pill).border(1.5.dp, t.pill, pill)) {
+        val pill = LexShape.Pill
+        Row(Modifier.width(138.dp).alpha(if (vol.fresh) 1f else DISABLED).clip(pill).border(t.bw, t.pill, pill)) {
             for ((i, pct) in listOf(50, 25).withIndex()) {
                 if (i > 0) Box(Modifier.width(1.dp).height(44.dp).background(t.div))
                 val on = vol.duck == pct
@@ -315,7 +315,7 @@ private fun CornerTab(np: NowPlayingState?, vol: CornerVolume, day: Boolean, pre
     val hasArt = np?.albumArt != null
     val t = cornerTokens(preset, day, hasArt)
     val muted = vol.fresh && vol.muted
-    val shape = RoundedCornerShape(16.dp)
+    val shape = LexShape.Dialog
     Box(
         Modifier.fillMaxSize().clip(shape).background(if (muted) t.red else if (hasArt) Color.Black else t.col)   // fixed: black under the cover while it loads
             .border(t.bw, if (muted) t.red else t.colbd, shape).clickable(onClick = onExpand),
@@ -335,7 +335,7 @@ private fun CornerTab(np: NowPlayingState?, vol: CornerVolume, day: Boolean, pre
             vol.duck != 0 -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icon(Icons.Default.MusicNote, "Volume lowered. Show the music controls", tint = t.icon, modifier = Modifier.size(20.dp))
                 Text("${vol.duck}%", color = t.selFg, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(t.sel).padding(horizontal = 6.dp, vertical = 1.dp))
+                    modifier = Modifier.clip(LexShape.Pill).background(t.sel).padding(horizontal = 6.dp, vertical = 1.dp))
             }
             else -> Icon(Icons.Default.MusicNote, "Show the music controls", tint = t.icon, modifier = Modifier.size(26.dp))
         }
@@ -345,7 +345,7 @@ private fun CornerTab(np: NowPlayingState?, vol: CornerVolume, day: Boolean, pre
 @Composable
 private fun RoundButton(icon: ImageVector, label: String, bg: Color, fg: Color, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(64.dp, 52.dp).alpha(if (enabled) 1f else DISABLED).clip(RoundedCornerShape(26.dp)).background(bg).clickable(enabled = enabled, onClick = onClick),
+        Modifier.size(64.dp, 52.dp).alpha(if (enabled) 1f else DISABLED).clip(LexShape.Pill).background(bg).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = fg, modifier = Modifier.size(22.dp)) }
 }

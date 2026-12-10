@@ -1,9 +1,9 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Search
@@ -31,7 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -106,9 +106,10 @@ fun NavigateWidget(
     val big   = c.btn       // Search, Map
     val fav   = c.btn       // a set favourite
     val dash  = c.divider   // + Add outline
+    val dashW = c.borderWidth
     val tall  = spanY >= 3
     val f     = if (spanY == 1) 13 else 16
-    val shape = RoundedCornerShape(12.dp)
+    val shape = LexShape.Tile
     val gap   = 8.dp
     val layout = remember(spanX, spanY) { navTileLayout(spanX, spanY) }
 
@@ -176,9 +177,10 @@ fun NavigateWidget(
                         }
                         Box(
                             (if (place != null) m.background(fav) else m.drawBehind {
-                                drawRoundRect(
-                                    dash, cornerRadius = CornerRadius(12.dp.toPx()),
-                                    style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
+                                // the cell's own shape, so the dashes follow LexShape.Tile; width = the Style's outline
+                                drawOutline(
+                                    shape.createOutline(size, layoutDirection, this), dash,
+                                    style = Stroke(dashW.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
                                 )
                             }).clickable(enabled = enabled) {
                                 if (place != null) OsmAnd.navigate(context, place)
@@ -268,7 +270,7 @@ private fun FavouriteDialog(
 private fun FavAction(text: String, color: Color, c: DialogColors, enabled: Boolean = true, onClick: () -> Unit) =
     Text(
         text, color = if (enabled) color else c.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(c.selected)
+        modifier = Modifier.fillMaxWidth().clip(LexShape.Inset).background(c.selected)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp)
     )
 

@@ -1,9 +1,9 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LexShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -154,7 +154,7 @@ internal fun NavRouteTile(route: NavRoute, spanX: Int, spanY: Int, use24h: Boole
         val near = dist != null && dist < 100
         val arrow: @Composable () -> Unit = {
             Box(
-                Modifier.size(dp(n.a)).background(if (near) red else box, RoundedCornerShape(dp(10))),
+                Modifier.size(dp(n.a)).background(if (near) red else box, LexShape.Tile),
                 contentAlignment = Alignment.Center
             ) { NavArrowIcon(navArrow(route.turnType), if (near) Color.White else fg, dp((n.a * 0.68f).roundToInt())) }   // fixed: white on the red near-turn box, as the mute button
         }
@@ -179,7 +179,7 @@ internal fun NavRouteTile(route: NavRoute, spanX: Int, spanY: Int, use24h: Boole
                 Row(horizontalArrangement = Arrangement.spacedBy(dp(8))) {
                     ls.forEach { lane ->
                         val on = laneActive(lane)
-                        Box(Modifier.size(size).background(if (on) fg else box, RoundedCornerShape(dp(8))), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(size).background(if (on) fg else box, LexShape.Inset), contentAlignment = Alignment.Center) {
                             NavArrowIcon(laneArrow(lane), if (on) bg else sub, size * 0.55f, stroke = 2.4f)
                         }
                     }
