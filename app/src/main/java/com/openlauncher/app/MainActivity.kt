@@ -159,6 +159,7 @@ class MainActivity : ComponentActivity() {
 
             // Style preset (owner 2026-12-10): BLACK's tokens are unspecified apart from its night glow, so `or` keeps today's values
             val style          = com.openlauncher.app.ui.theme.tokensFor(settings.stylePreset, isDayMode)
+            val colors         = com.openlauncher.app.ui.theme.colorsFor(settings.stylePreset, isDayMode)
             val accent         = style.accent or (if (isDayMode) Color(0xFF111111) else Color.White)
             val bg             = style.bg or (if (isDayMode) Color(0xFFEEEEEE) else Color.Black)
             val textColor      = style.fg or (if (isDayMode) Color(0xFF111111) else Color.White)
@@ -182,7 +183,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                 if (!settingsLoaded) {
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-                } else CompositionLocalProvider(com.openlauncher.app.ui.theme.LocalStyle provides style) { OpenLauncherTheme(
+                } else CompositionLocalProvider(com.openlauncher.app.ui.theme.LocalStyle provides style, com.openlauncher.app.ui.theme.LocalColors provides colors) { OpenLauncherTheme(
                     accent     = accent,
                     background = bg,
                     textColor  = textColor,
