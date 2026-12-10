@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.or
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -98,12 +99,15 @@ fun NavigateWidget(
 ) {
     val context = LocalContext.current
     var dialog by remember { mutableStateOf<FavDialog?>(null) }
-    // Board F tokens; the card itself (bg #141414 / #FFFFFF, border) is HomeScreen's
-    val fg    = if (isDayMode) Color(0xFF111111) else Color(0xFFE6E6E6)
-    val sub   = if (isDayMode) Color(0xFF666666) else Color(0xFF8A8A8A)
-    val big   = if (isDayMode) Color(0xFFE2E2E2) else Color(0xFF2A2A2A)   // Search, Map
-    val fav   = if (isDayMode) Color(0xFFF0F0F0) else Color(0xFF1E1E1E)   // a set favourite
-    val dash  = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF262626)   // + Add outline
+    // Board F tokens; the card itself (bg, outline) is HomeScreen's. Style preset at night like the other
+    // tiles (by day a preset only changes the card's outline); Black leaves every token unset = today's look.
+    val st    = com.openlauncher.app.ui.theme.LocalStyle.current
+    val fg    = if (isDayMode) Color(0xFF111111) else st.fg or Color(0xFFE6E6E6)
+    val sub   = if (isDayMode) Color(0xFF666666) else st.sub or Color(0xFF8A8A8A)
+    val ico   = if (isDayMode) fg else st.icon or fg                              // Search, Map icons
+    val big   = if (isDayMode) Color(0xFFE2E2E2) else st.btn or Color(0xFF2A2A2A)   // Search, Map
+    val fav   = if (isDayMode) Color(0xFFF0F0F0) else st.line or Color(0xFF1E1E1E)  // a set favourite
+    val dash  = if (isDayMode) Color(0xFFCCCCCC) else st.divider or Color(0xFF262626) // + Add outline
     val tall  = spanY >= 3
     val f     = if (spanY == 1) 13 else 16
     val shape = RoundedCornerShape(12.dp)
@@ -154,14 +158,14 @@ fun NavigateWidget(
                             if (search) OsmAnd.search(context) else OsmAnd.open(context)
                         }
                         if (c.h > 1) Column(bm.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
-                            Icon(icon, desc, tint = fg, modifier = Modifier.size(if (tall) 48.dp else 40.dp))
+                            Icon(icon, desc, tint = ico, modifier = Modifier.size(if (tall) 48.dp else 40.dp))
                             Text(text, color = fg, fontSize = if (tall) 30.sp else 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         } else Row(
                             bm.padding(horizontal = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(icon, desc, tint = fg, modifier = Modifier.size(18.dp))
+                            Icon(icon, desc, tint = ico, modifier = Modifier.size(18.dp))
                             Text(text, color = fg, fontSize = (f + 1).sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }

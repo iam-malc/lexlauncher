@@ -29,11 +29,15 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import com.openlauncher.app.ui.theme.StylePreset
+import com.openlauncher.app.ui.theme.or
+import com.openlauncher.app.ui.theme.tokensFor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -68,6 +72,7 @@ class CornerOverlay(
     context: Context,
     private val nowPlaying: StateFlow<NowPlayingState?>,
     private val day: StateFlow<Boolean>,
+    private val preset: StateFlow<StylePreset>,
     private val onPlayPause: () -> Unit,
 ) {
     private val app = context.applicationContext
@@ -127,7 +132,8 @@ class CornerOverlay(
                         val np by nowPlaying.collectAsState()
                         val vol by duck.state.collectAsState()
                         val isDay by day.collectAsState()
-                        CornerSquare(np, vol, isDay, onPlayPause, duck::toggleMute, duck::tap)
+                        val style by preset.collectAsState()
+                        CornerSquare(np, vol, isDay, style, onPlayPause, duck::toggleMute, duck::tap)
                     }
                 }
             }
@@ -189,27 +195,55 @@ private class OverlayOwner : SavedStateRegistryOwner {
     fun destroy() { registry.currentState = Lifecycle.State.DESTROYED }
 }
 
-// Board K tokens (mockups/gen_column.py, M['day'] / M['night'])
-private class Tokens(val col: Color, val colSolid: Color, val colbd: Color, val edge: Color, val fg: Color, val sub: Color, val btn: Color, val red: Color)
-private val DAY = Tokens(Color(0xF0FFFFFF), Color(0xFFFFFFFF), Color(0xFFCCCCCC), Color(0xFF999999), Color(0xFF111111), Color(0xFF666666), Color(0xFFE2E2E2), Color(0xFFD92D20))
-private val NIGHT = Tokens(Color(0xEB0C0C0C), Color(0xFF0C0C0C), Color(0xFF2A2A2A), Color(0xFF2A2A2A), Color(0xFFE6E6E6), Color(0xFF8A8A8A), Color(0xFF2A2A2A), Color(0xFFFF5A52))
+/** The square's colours. lab = 50%/25% labels, pill = its outline, div = its divider, sel/selFg = the lit half. */
+internal class CornerTokens(
+    val col: Color, val colbd: Color, val bw: Dp, val pill: Color, val div: Color, val fg: Color, val lab: Color,
+    val sub: Color, val icon: Color, val btn: Color, val sel: Color, val selFg: Color, val red: Color,
+)
+// Today's look = the Black preset (board K, mockups/gen_column.py M['day'] / M['night'])
+private val DAY = CornerTokens(Color(0xF0FFFFFF), Color(0xFFCCCCCC), 1.dp, Color(0xFF999999), Color(0xFFCCCCCC), Color(0xFF111111), Color(0xFF111111),
+    Color(0xFF666666), Color(0xFF111111), Color(0xFFE2E2E2), Color(0xFF111111), Color(0xFFFFFFFF), Color(0xFFD92D20))
+private val NIGHT = CornerTokens(Color(0xEB0C0C0C), Color(0xFF2A2A2A), 1.dp, Color(0xFF2A2A2A), Color(0xFF2A2A2A), Color(0xFFE6E6E6), Color(0xFFE6E6E6),
+    Color(0xFF8A8A8A), Color(0xFFE6E6E6), Color(0xFF2A2A2A), Color(0xFFE6E6E6), Color(0xFF0C0C0C), Color(0xFFFF5A52))
 // Board L option A (owner pick 10 Dec): with a cover, white on the cover dimmed 55%, day and night alike.
-// 55% keeps white text >= 4.5:1 even on a pure-white cover (the media tile's 45% gives 3.7:1).
-private val ART = Tokens(Color.Transparent, Color(0xFF111111), Color.White.copy(alpha = 0.45f), Color.White, Color.White, Color.White, Color.White.copy(alpha = 0.20f), Color(0xFFFF5A52))
-private const val ART_DIM = 0.55f
+// 55% keeps white text >= 4.5:1 even on a pure-white cover (the media tile's 45% gave 3.7:1).
+internal const val ART_DIM = 0.55f
 private const val DISABLED = 0.35f
+
+/**
+ * Board L, "In each Style preset" (mockups/gen_cornerart.py toks/art_toks; its contrast asserts = CornerTokensTest).
+ * Night: preset outline and width, sub labels, icon icons, btn fill, divider, pale sel. Day: preset outline, accent
+ * labels/icons/pill outline, pale sel. Black sets no token, so it stays today's look. With a cover only the
+ * outline and the lit half follow the preset.
+ */
+internal fun cornerTokens(preset: StylePreset, day: Boolean, art: Boolean): CornerTokens {
+    val s = tokensFor(preset, day)
+    val b = if (day) DAY else NIGHT
+    val t = CornerTokens(
+        col = if (day) b.col else s.tile or b.col, colbd = s.border or b.colbd, bw = s.borderWidth,
+        pill = (if (day) s.accent else s.border) or b.pill, div = s.divider or s.border or b.div,
+        fg = s.fg or b.fg, lab = s.sub or s.accent or b.lab, sub = s.sub or b.sub, icon = s.icon or s.accent or b.icon,
+        btn = s.btn or b.btn, sel = s.sel or b.sel, selFg = s.selFg or b.selFg, red = b.red,
+    )
+    if (!art) return t
+    val w = Color.White
+    return CornerTokens(
+        col = Color.Transparent, colbd = t.colbd, bw = t.bw, pill = s.sel or w, div = w.copy(alpha = 0.45f),
+        fg = w, lab = w, sub = w, icon = w, btn = w.copy(alpha = 0.20f), sel = s.sel or w, selFg = s.selFg or Color(0xFF111111),
+        red = Color(0xFFFF5A52),
+    )
+}
 
 /** Sizes are board px (see CornerOverlay's density). Smallest target: a pill half, 69×44 board = 92×59 px. */
 @Composable
 private fun CornerSquare(
-    np: NowPlayingState?, vol: CornerVolume, day: Boolean,
+    np: NowPlayingState?, vol: CornerVolume, day: Boolean, preset: StylePreset,
     onPlayPause: () -> Unit, onMute: () -> Unit, onDuck: (Int) -> Unit,
 ) {
-    val base = if (day) DAY else NIGHT
     val hasArt = np?.albumArt != null
-    val t = if (hasArt) ART else base
+    val t = cornerTokens(preset, day, hasArt)
     val shape = RoundedCornerShape(16.dp)
-    Box(Modifier.fillMaxSize().clip(shape).background(if (hasArt) Color.Black else base.col).border(1.dp, base.colbd, shape)) {
+    Box(Modifier.fillMaxSize().clip(shape).background(if (hasArt) Color.Black else t.col).border(t.bw, t.colbd, shape)) {
     if (hasArt) {
         // Same source as the media tile (NowPlayingWidget): full-size URI first, the metadata bitmap if that fails
         coil.compose.AsyncImage(
@@ -236,22 +270,22 @@ private fun CornerSquare(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val playing = np?.isPlaying == true
-            RoundButton(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", t.btn, t.fg, true, onPlayPause)
+            RoundButton(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", t.btn, t.icon, true, onPlayPause)
             val muted = vol.fresh && vol.muted
             RoundButton(
                 if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, if (muted) "Unmute" else "Mute",
-                if (muted) t.red else Color.Transparent, if (muted) Color.White else t.fg, vol.fresh, onMute,
+                if (muted) t.red else Color.Transparent, if (muted) Color.White else t.icon, vol.fresh, onMute,
             )
         }
         val pill = RoundedCornerShape(24.dp)
-        Row(Modifier.width(138.dp).alpha(if (vol.fresh) 1f else DISABLED).clip(pill).border(1.5.dp, t.edge, pill)) {
+        Row(Modifier.width(138.dp).alpha(if (vol.fresh) 1f else DISABLED).clip(pill).border(1.5.dp, t.pill, pill)) {
             for ((i, pct) in listOf(50, 25).withIndex()) {
-                if (i > 0) Box(Modifier.width(1.dp).height(44.dp).background(t.colbd))
+                if (i > 0) Box(Modifier.width(1.dp).height(44.dp).background(t.div))
                 val on = vol.duck == pct
                 Box(
-                    Modifier.weight(1f).height(44.dp).background(if (on) t.fg else Color.Transparent).clickable(enabled = vol.fresh) { onDuck(pct) },
+                    Modifier.weight(1f).height(44.dp).background(if (on) t.sel else Color.Transparent).clickable(enabled = vol.fresh) { onDuck(pct) },
                     contentAlignment = Alignment.Center,
-                ) { Text("$pct%", color = if (on) t.colSolid else t.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("$pct%", color = if (on) t.selFg else t.lab, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }

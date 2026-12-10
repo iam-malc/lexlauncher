@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.or
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -136,10 +137,12 @@ internal fun minutesText(s: Int): String {
 internal fun NavRouteTile(route: NavRoute, spanX: Int, spanY: Int, isDayMode: Boolean, use24h: Boolean, modifier: Modifier) {
     val w = spanX.coerceIn(1, 3); val h = spanY.coerceIn(1, 3)
     val n = NAV.getValue(w to h)
-    val fg  = if (isDayMode) Color(0xFF111111) else Color(0xFFE6E6E6)
-    val sub = if (isDayMode) Color(0xFF666666) else Color(0xFF8A8A8A)
-    val box = if (isDayMode) Color(0xFFEDEDED) else Color(0xFF1E1E1E)
-    val bg  = if (isDayMode) Color(0xFFFFFFFF) else Color(0xFF141414)
+    // Style preset at night as NavigateWidget (Black = today's look); the red arrow box stays red
+    val st  = com.openlauncher.app.ui.theme.LocalStyle.current
+    val fg  = if (isDayMode) Color(0xFF111111) else st.fg or Color(0xFFE6E6E6)
+    val sub = if (isDayMode) Color(0xFF666666) else st.sub or Color(0xFF8A8A8A)
+    val box = if (isDayMode) Color(0xFFEDEDED) else st.line or Color(0xFF1E1E1E)
+    val bg  = if (isDayMode) Color(0xFFFFFFFF) else st.tile or Color(0xFF141414)
     val red = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
 
     BoxWithConstraints(modifier) {

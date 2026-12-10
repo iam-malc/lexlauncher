@@ -96,7 +96,9 @@ class MainActivity : ComponentActivity() {
                 (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
             else d
         }.stateIn(lifecycleScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, vm.isDayMode.value)
-        corner = com.openlauncher.app.nav.CornerOverlay(this, vm.nowPlaying, cornerDay, vm::playPause).also {
+        val cornerPreset = vm.settings.map { it.stylePreset }
+            .stateIn(lifecycleScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, vm.settings.value.stylePreset)
+        corner = com.openlauncher.app.nav.CornerOverlay(this, vm.nowPlaying, cornerDay, cornerPreset, vm::playPause).also {
             it.follow(lifecycleScope, vm.settings.map { s -> s.cornerOverOsmand }, launcherResumed)
         }
         // Manifest theme is *.Fullscreen; clear its flag so the bars can be shown on demand
