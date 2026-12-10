@@ -1,5 +1,7 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LocalStyle
+import com.openlauncher.app.ui.theme.or
 import android.content.Intent
 import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,8 +47,9 @@ fun SoundboardWidget(
 ) {
     val context      = LocalContext.current
     val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val dimColor     = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-    val borderColor  = if (isDayMode) Color(0xFFE5E7EB) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f)
+    val dimColor     = if (isDayMode) Color(0xFF888888) else LocalStyle.current.sub or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    val borderColor  = if (isDayMode) LocalStyle.current.border or Color(0xFFE5E7EB) else LocalStyle.current.border or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f)
+    val padFill      = if (isDayMode) Color.Transparent else LocalStyle.current.btn or Color.Transparent
 
     var activePadIndex by remember { mutableStateOf<Int?>(null) }
     var assigningIndex by remember { mutableStateOf<Int?>(null) }
@@ -86,7 +89,7 @@ fun SoundboardWidget(
                                 RoundedCornerShape(3.dp)
                             )
                             .clip(RoundedCornerShape(3.dp))
-                            .background(if (isActive) accent.copy(alpha = 0.12f) else Color.Transparent)
+                            .background(if (isActive) accent.copy(alpha = 0.12f) else padFill)
                             .then(
                                 if (!isEditing) Modifier.combinedClickable(
                                     onClick = {
@@ -150,7 +153,7 @@ private fun PadAssignDialog(
     val menuBg     = if (isDayMode) Color(0xFFF0F0F0) else MaterialTheme.colorScheme.background
     val menuBorder = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f)
     val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val dimColor   = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    val dimColor   = if (isDayMode) Color(0xFF888888) else LocalStyle.current.sub or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
     val fieldBorder = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
 
     var labelText   by remember { mutableStateOf(pad.label) }

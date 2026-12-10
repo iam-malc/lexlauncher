@@ -20,9 +20,6 @@ class SettingsRepository(private val context: Context) {
 
     private object Keys {
         val VEHICLE_NAME       = stringPreferencesKey("vehicle_name")
-        val ACCENT_COLOR       = intPreferencesKey("accent_color")
-        val BG_COLOR           = intPreferencesKey("bg_color")
-        val FONT_COLOR         = intPreferencesKey("font_color")
         val WALLPAPER_URI      = stringPreferencesKey("wallpaper_uri")
         val FONT_BOLD          = booleanPreferencesKey("font_bold")
         val TEXT_SCALE         = floatPreferencesKey("text_scale")
@@ -41,11 +38,10 @@ class SettingsRepository(private val context: Context) {
         val HOME_GRID          = stringPreferencesKey("home_grid")
         val CAR_PLAY_PACKAGE      = stringPreferencesKey("car_play_package")
         val ANDROID_AUTO_PACKAGE  = stringPreferencesKey("android_auto_package")
-        val USE_GRADIENT          = booleanPreferencesKey("use_gradient")
-        val GRADIENT_END_COLOR    = intPreferencesKey("gradient_end_color")
         val WALLPAPER_DIM         = floatPreferencesKey("wallpaper_dim")
         val RIGHT_HAND_DRIVE      = booleanPreferencesKey("right_hand_drive") // kept for migration
         val SIDEBAR_POSITION           = stringPreferencesKey("sidebar_position")
+        val STYLE_PRESET               = stringPreferencesKey("style_preset")
         val BOTTOM_BAR_SHORTCUTS_RIGHT = booleanPreferencesKey("bottom_bar_shortcuts_right")
         val DAY_NIGHT_MODE        = stringPreferencesKey("day_night_mode")
         val SHOW_PIP              = booleanPreferencesKey("show_pip")
@@ -65,8 +61,6 @@ class SettingsRepository(private val context: Context) {
         val SOUNDBOARD_PADS_JSON  = stringPreferencesKey("soundboard_pads_json")
         val VITALS_AS_BARS        = booleanPreferencesKey("vitals_as_bars")
         val SPEEDOMETER_DIGITAL_ONLY = booleanPreferencesKey("speedometer_digital_only")
-        val GRADIENT_DIRECTION    = stringPreferencesKey("gradient_direction")
-        val USE_CUSTOM_BG_COLOR   = booleanPreferencesKey("use_custom_bg_color")
         val SHOW_SYSTEM_BARS      = booleanPreferencesKey("show_system_bars")
         val DAY_BRIGHTNESS        = intPreferencesKey("day_brightness")
         val NIGHT_BRIGHTNESS      = intPreferencesKey("night_brightness")
@@ -108,9 +102,6 @@ class SettingsRepository(private val context: Context) {
 
             return AppSettings(
                 vehicleName    = prefs[Keys.VEHICLE_NAME]     ?: defaults.vehicleName,
-                accentColor    = prefs[Keys.ACCENT_COLOR]     ?: defaults.accentColor,
-                backgroundColor = prefs[Keys.BG_COLOR]        ?: defaults.backgroundColor,
-                fontColor      = prefs[Keys.FONT_COLOR]       ?: defaults.fontColor,
                 wallpaperUri   = prefs[Keys.WALLPAPER_URI]    ?: defaults.wallpaperUri,
                 fontBold       = prefs[Keys.FONT_BOLD]        ?: defaults.fontBold,
                 textScale      = prefs[Keys.TEXT_SCALE]       ?: defaults.textScale,
@@ -129,9 +120,8 @@ class SettingsRepository(private val context: Context) {
                 homeGrid       = prefs[Keys.HOME_GRID]?.takeIf { it in HOME_GRID_OPTIONS } ?: defaults.homeGrid,
                 carPlayPackage      = prefs[Keys.CAR_PLAY_PACKAGE]      ?: defaults.carPlayPackage,
                 androidAutoPackage  = prefs[Keys.ANDROID_AUTO_PACKAGE]  ?: defaults.androidAutoPackage,
-                useGradient      = prefs[Keys.USE_GRADIENT]        ?: defaults.useGradient,
-                gradientEndColor = prefs[Keys.GRADIENT_END_COLOR]  ?: defaults.gradientEndColor,
                 wallpaperDim     = prefs[Keys.WALLPAPER_DIM]       ?: defaults.wallpaperDim,
+                stylePreset      = prefs[Keys.STYLE_PRESET]?.let { runCatching { com.openlauncher.app.ui.theme.StylePreset.valueOf(it) }.getOrNull() } ?: defaults.stylePreset,
                 sidebarPosition  = prefs[Keys.SIDEBAR_POSITION]?.let { runCatching { SidebarPosition.valueOf(it) }.getOrNull() }
                                    ?: if (prefs[Keys.RIGHT_HAND_DRIVE] == true) SidebarPosition.RIGHT else defaults.sidebarPosition,
                 bottomBarShortcutsRight = prefs[Keys.BOTTOM_BAR_SHORTCUTS_RIGHT] ?: defaults.bottomBarShortcutsRight,
@@ -151,8 +141,6 @@ class SettingsRepository(private val context: Context) {
                 } ?: defaults.soundboardPads,
                 vitalsAsBars     = prefs[Keys.VITALS_AS_BARS] ?: defaults.vitalsAsBars,
                 speedometerDigitalOnly = prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] ?: defaults.speedometerDigitalOnly,
-                gradientDirection = prefs[Keys.GRADIENT_DIRECTION]?.let { runCatching { GradientDirection.valueOf(it) }.getOrNull() } ?: defaults.gradientDirection,
-                useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor,
                 showSystemBars   = prefs[Keys.SHOW_SYSTEM_BARS] ?: defaults.showSystemBars,
                 dayBrightness    = (prefs[Keys.DAY_BRIGHTNESS] ?: defaults.dayBrightness).coerceIn(-1, 100),
                 nightBrightness  = (prefs[Keys.NIGHT_BRIGHTNESS] ?: defaults.nightBrightness).coerceIn(-1, 100),
@@ -184,9 +172,6 @@ class SettingsRepository(private val context: Context) {
 
     private fun writeSettings(prefs: MutablePreferences, s: AppSettings) {
             prefs[Keys.VEHICLE_NAME]       = s.vehicleName
-            prefs[Keys.ACCENT_COLOR]       = s.accentColor
-            prefs[Keys.BG_COLOR]           = s.backgroundColor
-            prefs[Keys.FONT_COLOR]         = s.fontColor
             prefs[Keys.WALLPAPER_URI]      = s.wallpaperUri
             prefs[Keys.FONT_BOLD]          = s.fontBold
             prefs[Keys.TEXT_SCALE]         = s.textScale
@@ -205,10 +190,9 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.HOME_GRID]          = s.homeGrid
             prefs[Keys.CAR_PLAY_PACKAGE]      = s.carPlayPackage
             prefs[Keys.ANDROID_AUTO_PACKAGE]  = s.androidAutoPackage
-            prefs[Keys.USE_GRADIENT]       = s.useGradient
-            prefs[Keys.GRADIENT_END_COLOR] = s.gradientEndColor
             prefs[Keys.WALLPAPER_DIM]      = s.wallpaperDim
             prefs[Keys.SIDEBAR_POSITION]           = s.sidebarPosition.name
+            prefs[Keys.STYLE_PRESET]               = s.stylePreset.name
             prefs[Keys.BOTTOM_BAR_SHORTCUTS_RIGHT] = s.bottomBarShortcutsRight
             prefs[Keys.DAY_NIGHT_MODE]     = s.dayNightMode.name
             prefs[Keys.SHOW_PIP]           = s.showPip
@@ -222,8 +206,6 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SOUNDBOARD_PADS_JSON] = gson.toJson(s.soundboardPads)
             prefs[Keys.VITALS_AS_BARS]     = s.vitalsAsBars
             prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] = s.speedometerDigitalOnly
-            prefs[Keys.GRADIENT_DIRECTION] = s.gradientDirection.name
-            prefs[Keys.USE_CUSTOM_BG_COLOR] = s.useCustomBackgroundColor
             prefs[Keys.SHOW_SYSTEM_BARS]   = s.showSystemBars
             prefs[Keys.DAY_BRIGHTNESS]     = s.dayBrightness
             prefs[Keys.NIGHT_BRIGHTNESS]   = s.nightBrightness

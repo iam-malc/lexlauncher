@@ -1,5 +1,7 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LocalStyle
+import com.openlauncher.app.ui.theme.or
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -38,7 +40,7 @@ fun ClockWidget(
     }
 
     val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val subColor     = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    val subColor     = if (isDayMode) Color(0xFF888888) else LocalStyle.current.sub or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
 
     Box(modifier = modifier) {
         when (style) {

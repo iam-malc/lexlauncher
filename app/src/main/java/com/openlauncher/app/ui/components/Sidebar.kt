@@ -40,7 +40,8 @@ import com.openlauncher.app.data.DefaultShortcutIcon
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.ui.theme.LocalDayMode
-import com.openlauncher.app.ui.theme.accentFor
+import com.openlauncher.app.ui.theme.LocalStyle
+import com.openlauncher.app.ui.theme.or
 import kotlin.math.roundToInt
 
 private val ICON_SIZE   = 22.dp
@@ -73,10 +74,11 @@ fun Sidebar(
     // bottom, at the top of the rail when at the side
     val showStatus   = currentDest != NavDestination.HOME
     val isDayMode    = LocalDayMode.current
-    val accent       = accentFor(settings.accentColor, isDayMode)
+    val accent       = MaterialTheme.colorScheme.primary   // the Style preset's (MainActivity)
+    val style        = LocalStyle.current
     val sidebarBg    = if (isDayMode) Color(0xFFE0E0E0) else Color.Black.copy(alpha = 0.4f)
-    val iconInactive = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
-    val dividerColor = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+    val iconInactive = if (isDayMode) Color(0xFF777777) else style.icon or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+    val dividerColor = if (isDayMode) Color(0xFFCCCCCC) else style.line or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
     val density      = LocalDensity.current
     val slotSizePx   = with(density) { SLOT_SIZE.toPx() }
 
@@ -588,9 +590,10 @@ private fun NavButton(
     onClick: () -> Unit
 ) {
     val isDayMode = LocalDayMode.current
-    val activeIconColor = if (isDayMode) Color(0xFF111111) else Color.White
+    val style = LocalStyle.current
+    val activeIconColor = style.selFg or (if (isDayMode) Color(0xFF111111) else Color.White)
     val alertColor = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
-    val activeBg = if (isDayMode) Color(0xFF000000).copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f)
+    val activeBg = style.sel or (if (isDayMode) Color(0xFF000000).copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f))
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

@@ -23,12 +23,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.openlauncher.app.data.DayNightMode
 import com.openlauncher.app.data.SidebarPosition
-import com.openlauncher.app.data.GradientDirection
 import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.ui.components.Sidebar
 import com.openlauncher.app.ui.screen.*
 import com.openlauncher.app.ui.theme.OpenLauncherTheme
-import com.openlauncher.app.ui.theme.accentFor
+import com.openlauncher.app.ui.theme.or
 import com.openlauncher.app.viewmodel.LauncherViewModel
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.map
@@ -156,23 +155,13 @@ class MainActivity : ComponentActivity() {
             androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { screenOff = false }
             val appPickerTarget by vm.appPickerTarget.collectAsStateWithLifecycle()
 
-            val accent         = accentFor(settings.accentColor, isDayMode)
-            // Custom background/gradient are night-only, like Font Color: day-mode text is
-            // hard-coded dark, so a dark custom bg made the header and card gaps black
-            val customBg       = settings.useCustomBackgroundColor && !isDayMode
-            val bg             = if (customBg) Color(settings.backgroundColor)
-                                 else if (isDayMode) Color(0xFFEEEEEE) else Color.Black
-            val textColor      = if (isDayMode) Color(0xFF111111) else Color(settings.fontColor)
-            val bgGradientEnd  = Color(settings.gradientEndColor)
-            val bgBrush        = if (customBg && settings.useGradient) {
-                val colors = listOf(bg, bgGradientEnd)
-                when (settings.gradientDirection) {
-                    GradientDirection.TOP_TO_BOTTOM -> androidx.compose.ui.graphics.Brush.verticalGradient(colors)
-                    GradientDirection.LEFT_TO_RIGHT -> androidx.compose.ui.graphics.Brush.horizontalGradient(colors)
-                    GradientDirection.DIAGONAL -> androidx.compose.ui.graphics.Brush.linearGradient(colors)
-                    GradientDirection.RADIAL -> androidx.compose.ui.graphics.Brush.radialGradient(colors)
-                }
-            } else null
+            // Style preset (owner 2026-12-10): BLACK's tokens are all unspecified, so `or` keeps today's values
+            val style          = com.openlauncher.app.ui.theme.tokensFor(settings.stylePreset, isDayMode)
+            val accent         = style.accent or (if (isDayMode) Color(0xFF111111) else Color.White)
+            val bg             = style.bg or (if (isDayMode) Color(0xFFEEEEEE) else Color.Black)
+            val textColor      = style.fg or (if (isDayMode) Color(0xFF111111) else Color.White)
+            val bgBrush        = if (style.bgEnd != Color.Unspecified)
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, style.bgEnd)) else null
 
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
@@ -190,7 +179,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                 if (!settingsLoaded) {
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-                } else OpenLauncherTheme(
+                } else CompositionLocalProvider(com.openlauncher.app.ui.theme.LocalStyle provides style) { OpenLauncherTheme(
                     accent     = accent,
                     background = bg,
                     textColor  = textColor,
@@ -198,7 +187,6 @@ class MainActivity : ComponentActivity() {
                     textScale  = 1f,
                     appFont    = settings.appFont,
                     isDayMode  = isDayMode,
-                    useCustomBg = customBg
                 ) {
                 if (!settings.onboardingCompleted) {
                     OnboardingScreen(
@@ -226,7 +214,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         val isBottomBar    = settings.sidebarPosition == SidebarPosition.BOTTOM
-                        val layoutDivColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
+                        val layoutDivColor = if (isDayMode) Color(0xFFCCCCCC) else style.line or Color(0xFF1A1A1A)
 
                         val navigateTo: (NavDestination) -> Unit = { dest ->
                             vm.cancelShortcutPicker()
@@ -415,7 +403,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-            }
+            } }
                 if (screenOff) Box(
                     Modifier.fillMaxSize().background(Color.Black).clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },

@@ -1,5 +1,7 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LocalStyle
+import com.openlauncher.app.ui.theme.or
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +23,7 @@ fun WeatherWidget(
     modifier: Modifier = Modifier
 ) {
     val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val subColor     = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    val subColor     = if (isDayMode) Color(0xFF888888) else LocalStyle.current.sub or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
 
     // ponytail: two layouts by tile height; the tile title sits in the top ~20 dp, so short
     // tiles (3x3 / 4x3 grids) put the icon beside the temperature instead of above it.

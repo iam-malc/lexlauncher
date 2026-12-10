@@ -1,7 +1,5 @@
 package com.openlauncher.app.data
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 
 enum class ClockStyle { DIGITAL, ANALOG }
 enum class UnitSystem { METRIC, IMPERIAL }
@@ -9,8 +7,6 @@ enum class AppFont { SYSTEM, JETBRAINS_MONO, SOURCE_CODE_PRO }
 enum class DayNightMode { DARK, LIGHT, AUTO, SYSTEM }
 /** DAYTIME follows the launcher's day/night theme state (isDayMode). */
 enum class SidebarPosition { LEFT, RIGHT, BOTTOM }
-enum class GradientDirection { TOP_TO_BOTTOM, LEFT_TO_RIGHT, DIAGONAL, RADIAL }
-
 enum class DefaultShortcutIcon {
     NONE,
     // Navigation & vehicle
@@ -72,9 +68,8 @@ data class WidgetConfig(
 
 data class AppSettings(
     val vehicleName: String = "MY CAR",
-    val accentColor: Int = Color.White.toArgb(),
-    val backgroundColor: Int = Color.Black.toArgb(),
-    val fontColor: Int = Color.White.toArgb(),
+    // Owner 2026-12-10: one Style preset replaces accent / background / gradient / font colour
+    val stylePreset: com.openlauncher.app.ui.theme.StylePreset = com.openlauncher.app.ui.theme.StylePreset.BLACK,
     val wallpaperUri: String = "",
     val fontBold: Boolean = false,
     val textScale: Float = 1.0f,
@@ -92,8 +87,6 @@ data class AppSettings(
     val homeGrid: String = DEFAULT_HOME_GRID,
     val carPlayPackage: String = "",
     val androidAutoPackage: String = "",
-    val useGradient: Boolean = false,
-    val gradientEndColor: Int = Color.Black.toArgb(),
     val wallpaperDim: Float = 0.55f,
     val sidebarPosition: SidebarPosition = SidebarPosition.LEFT,
     val bottomBarShortcutsRight: Boolean = false,
@@ -112,8 +105,6 @@ data class AppSettings(
     val soundboardPads: List<SoundPadConfig> = defaultSoundboardPads(),
     val vitalsAsBars: Boolean = false,
     val speedometerDigitalOnly: Boolean = false,
-    val gradientDirection: GradientDirection = GradientDirection.DIAGONAL,
-    val useCustomBackgroundColor: Boolean = false,
     val showSystemBars: Boolean = false,
     // Launcher window brightness per day/night theme, 5..100 %; -1 = system default
     val dayBrightness: Int = -1,

@@ -1,5 +1,7 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LocalStyle
+import com.openlauncher.app.ui.theme.or
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +54,7 @@ fun TripTrackerWidget(
     val c = LcdColors(
         fg = fg,
         ghost = fg.copy(alpha = 0.08f),
-        label = if (isDayMode) Color(0xFF888888) else fg.copy(alpha = 0.53f),
+        label = if (isDayMode) Color(0xFF888888) else LocalStyle.current.sub or fg.copy(alpha = 0.53f),
         border = if (isDayMode) Color(0xFFCCCCCC) else fg.copy(alpha = 0.12f),
         accent = accent
     )

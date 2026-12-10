@@ -14,26 +14,28 @@ val LocalDayMode = staticCompositionLocalOf { false }
 
 @Composable
 fun OpenLauncherTheme(
-    accent: Color     = AccentWhite,
+    accent: Color     = White,
     background: Color = Black,
     textColor: Color  = Color.White,
     fontBold: Boolean = false,
     textScale: Float  = 1.0f,
     appFont: AppFont  = AppFont.JETBRAINS_MONO,
     isDayMode: Boolean = false,
-    useCustomBg: Boolean = false,
     content: @Composable () -> Unit
 ) {
     // Contrast-aware: the accent is user-chosen and can be any brightness,
     // so a fixed onPrimary (white) goes invisible on light accents
-    val onAccent = if (accent.luminance() > 0.5f) Color.Black else Color.White
+    // 0.179 = where black and white text have equal contrast. The presets' mid-tone accents (steel, blue,
+    // amber) need black; today's white / near-black accents land on the same side as with the old 0.5
+    val onAccent = if (accent.luminance() > 0.179f) Color.Black else Color.White
+    val st = LocalStyle.current
     val colorScheme = if (isDayMode) lightColorScheme(
         primary          = accent,
         onPrimary        = onAccent,
         secondary        = accent.copy(alpha = 0.7f),
         onSecondary      = onAccent,
         tertiary         = accent.copy(alpha = 0.5f),
-        background       = if (useCustomBg) background else Color(0xFFEEEEEE),
+        background       = Color(0xFFEEEEEE),
         surface          = Color(0xFFFFFFFF),
         onBackground     = Color(0xFF111111),
         onSurface        = Color(0xFF111111),
@@ -47,12 +49,12 @@ fun OpenLauncherTheme(
         onSecondary      = onAccent,
         tertiary         = accent.copy(alpha = 0.5f),
         background       = background,
-        surface          = CardSurface,
+        surface          = st.tile or CardSurface,
         onBackground     = textColor,
         onSurface        = textColor,
         surfaceVariant   = DimSurface,
-        onSurfaceVariant = TextMuted,
-        outline          = DividerGray
+        onSurfaceVariant = st.sub or TextMuted,
+        outline          = st.divider or DividerGray
     )
     CompositionLocalProvider(LocalDayMode provides isDayMode) {
         MaterialTheme(

@@ -46,7 +46,8 @@ import com.openlauncher.app.data.WidgetConfig
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
 import com.openlauncher.app.ui.theme.LocalDayMode
-import com.openlauncher.app.ui.theme.accentFor
+import com.openlauncher.app.ui.theme.LocalStyle
+import com.openlauncher.app.ui.theme.or
 import com.openlauncher.app.ui.widget.*
 import java.util.Calendar
 import com.openlauncher.app.util.LocationData
@@ -179,7 +180,8 @@ fun HomeScreen(
     onClearCompass: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val accent       = accentFor(settings.accentColor, isDayMode)
+    val accent       = MaterialTheme.colorScheme.primary   // the Style preset's (MainActivity)
+    val style        = LocalStyle.current
     val gap          = 6.dp
     val hasWallpaper = settings.wallpaperUri.isNotEmpty()
     val widgetBg     = when {
@@ -188,16 +190,16 @@ fun HomeScreen(
         // so only the 1 dp border showed and they read as outlines. A light tint gives
         // #141414 over black (the mockup's card) and lets a gradient show through.
         hasWallpaper -> Color.Black.copy(alpha = 0.45f)
-        else         -> Color.White.copy(alpha = 0.08f)
+        else         -> style.tile or Color.White.copy(alpha = 0.08f)
     }
     val widgetBorder = when {
-        isDayMode    -> Color(0xFFCCCCCC)
+        isDayMode    -> style.border or Color(0xFFCCCCCC)
         hasWallpaper -> Color(0x22FFFFFF)
-        else         -> Color.White.copy(alpha = 0.11f)   // #1c1c1c over black, as in the mockup
+        else         -> style.border or Color.White.copy(alpha = 0.11f)   // #1c1c1c over black, as in the mockup
     }
     val headerTextColor   = if (isDayMode) Color(0xFF111111) else accent
-    val statusIconColor   = if (isDayMode) Color(0xFF444444) else Color(0xFF666666)
-    val controlIconColor  = if (isDayMode) Color(0xFF666666) else Color(0xFF444444)
+    val statusIconColor   = if (isDayMode) Color(0xFF444444) else style.icon or Color(0xFF666666)
+    val controlIconColor  = if (isDayMode) Color(0xFF666666) else style.ctl or Color(0xFF444444)
 
     var resizingId    by remember { mutableStateOf<String?>(null) }
     var contextMenuId by remember { mutableStateOf<String?>(null) }
@@ -216,7 +218,7 @@ fun HomeScreen(
         if (!settings.showTelemetry) com.openlauncher.app.ui.widget.HeaderHeading(
             location = location,
             bearing  = (bearing + settings.compassOffset + 360f) % 360f,
-            fg       = if (isDayMode) Color(0xFF111111) else Color(0xFFE6E6E6),
+            fg       = if (isDayMode) Color(0xFF111111) else style.fg or Color(0xFFE6E6E6),
             dim      = statusIconColor,
             onTap    = onTapCompass,
             modifier = Modifier.align(Alignment.Center)
@@ -297,12 +299,12 @@ fun HomeScreen(
             // into Settings now; the bar's Settings button became Nav.
             val divider: @Composable () -> Unit = {
                 Spacer(Modifier.width(14.dp))
-                Box(Modifier.width(1.dp).height(18.dp).background(if (isDayMode) Color(0xFFCCCCCC) else Color(0x1CFFFFFF)))
+                Box(Modifier.width(1.dp).height(18.dp).background(if (isDayMode) Color(0xFFCCCCCC) else style.divider or Color(0x1CFFFFFF)))
                 Spacer(Modifier.width(8.dp))
             }
             divider()
             IconButton(onClick = onOpenSettings, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Default.Settings, "Settings", tint = if (isDayMode) Color(0xFF111111) else Color(0xFFE6E6E6), modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Settings, "Settings", tint = if (isDayMode) Color(0xFF111111) else style.fg or Color(0xFFE6E6E6), modifier = Modifier.size(16.dp))
             }
             // TopWay's own backlight-off command; MainActivity's black layer wakes it.
             if (settings.showScreenOffButton) {
@@ -314,7 +316,7 @@ fun HomeScreen(
         }
         } // header Box
 
-        HorizontalDivider(color = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF141414))
+        HorizontalDivider(color = if (isDayMode) Color(0xFFCCCCCC) else style.line or Color(0xFF141414))
 
         // ── Widget Grid ─────────────────────────────────────────────────────
         BoxWithConstraints(
@@ -441,7 +443,7 @@ fun HomeScreen(
                         .clip(WIDGET_RADIUS)
                         .background(if (isGhost) Color.Transparent else widgetBg)
                         .border(
-                            width = if (editMode) 1.5.dp else 1.dp,
+                            width = if (editMode) 1.5.dp else if (hasWallpaper && !isDayMode) 1.dp else style.borderWidth,
                             color = when {
                                 editMode -> accent.copy(alpha = 0.45f)
                                 isGhost  -> Color.Transparent
@@ -611,7 +613,7 @@ fun HomeScreen(
                         isGhost -> Color.Transparent
                         w.id == "NOW_PLAYING" && nowPlaying?.albumArt != null && nowPlaying.title.isNotEmpty() -> Color.Transparent
                         isDayMode -> Color(0xFF999999)
-                        else      -> Color(0xFF888888)
+                        else      -> style.sub or Color(0xFF888888)
                     }
                     // NAVIGATE draws its own, bigger header (NavigateWidget, board F/G)
                     if (w.id != "NAVIGATE") Text(

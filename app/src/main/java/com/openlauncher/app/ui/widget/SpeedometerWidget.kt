@@ -1,5 +1,7 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LocalStyle
+import com.openlauncher.app.ui.theme.or
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -70,7 +72,7 @@ fun SpeedometerWidget(
     val fg = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
     val c = Cols(
         fg = fg,
-        sub = if (isDayMode) Color(0xFF666666) else fg.copy(alpha = 0.55f),
+        sub = if (isDayMode) Color(0xFF666666) else LocalStyle.current.sub or fg.copy(alpha = 0.55f),
         track = fg.copy(alpha = if (isDayMode) 0.12f else 0.10f),
         tick = fg.copy(alpha = if (isDayMode) 0.55f else 0.40f),
         tickMin = fg.copy(alpha = if (isDayMode) 0.28f else 0.20f),

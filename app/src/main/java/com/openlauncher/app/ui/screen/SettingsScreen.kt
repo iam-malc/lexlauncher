@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -40,13 +42,12 @@ import com.openlauncher.app.data.gridCols
 import com.openlauncher.app.data.gridRows
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
-import com.openlauncher.app.data.GradientDirection
+import com.openlauncher.app.ui.theme.or
 import com.openlauncher.app.ui.theme.LocalDayMode
 import com.openlauncher.app.util.SunriseSunset
 import kotlinx.coroutines.launch
 import com.openlauncher.app.ui.components.isImageFile
 import kotlinx.coroutines.delay
-import com.openlauncher.app.ui.components.ColorPickerDialog
 import com.openlauncher.app.ui.components.ConfirmDialog
 
 // Resolved at call site via LocalDayMode — see SettingsDivider / SettingsSection
@@ -86,10 +87,6 @@ fun SettingsScreen(
     val backupWhen: (com.openlauncher.app.data.SettingsBackup) -> String = { b ->
         backupDay(b) + if (b.auto) ", before reset" else ""
     }
-    var showAccentPicker      by remember { mutableStateOf(false) }
-    var showBgPicker          by remember { mutableStateOf(false) }
-    var showGradientEndPicker by remember { mutableStateOf(false) }
-    var showFontColorPicker   by remember { mutableStateOf(false) }
 
     // Wallpaper and header logo are copied into the launcher's own storage, so they
     // stay after the USB stick is removed (this unit has no system file picker)
@@ -601,144 +598,27 @@ fun SettingsScreen(
 
             SettingsDivider()
 
-            // Accent color
+            // Owner 2026-12-10: one Style preset replaces Accent, Background, Gradient and Font colour
             SettingsRow(
-                label    = "Accent Color",
-                sublabel = "UI highlight color · white shows as near-black in light mode",
+                label    = "Style",
+                sublabel = settings.stylePreset.label + " · colours for night; by day only the highlight and outlines change",
                 icon     = Icons.Default.Palette
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(settings.accentColor))
-                        .clickable { showAccentPicker = true }
-                )
-            }
-
-            SettingsDivider()
-
-            // Background color + gradient
-            SettingsRow(
-                label    = "Background",
-                sublabel = (if (settings.useGradient) "Start → End colour" else "Solid colour") + " · Home screen · dark mode only",
-                icon     = Icons.Default.FormatColorFill
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment     = Alignment.CenterVertically
-                ) {
-                    // Start color swatch
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(settings.backgroundColor))
-                            .clickable { showBgPicker = true }
-                    )
-                    if (settings.useGradient) {
-                        androidx.compose.material3.Icon(
-                            Icons.Default.ArrowForward, null,
-                            tint = if (isDayMode) Color(0xFF999999) else Color(0xFF555555), modifier = Modifier.size(14.dp)
-                        )
-                        // End color swatch
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.openlauncher.app.ui.theme.StylePreset.entries.forEach { p ->
+                        val t = com.openlauncher.app.ui.theme.tokensFor(p, day = false)
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(settings.gradientEndColor))
-                                .clickable { showGradientEndPicker = true }
-                        )
-                    }
-                    if (settings.useCustomBackgroundColor) {
-                        TextButton(
-                            onClick = {
-                                onUpdate {
-                                    copy(
-                                        useCustomBackgroundColor = false,
-                                        backgroundColor = Color.Black.toArgb(),
-                                        useGradient = false
-                                    )
-                                }
-                            },
-                            contentPadding = PaddingValues(horizontal = 6.dp),
-                            modifier = Modifier.height(28.dp)
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(t.tile or Color(0xFF141414))
+                                .border(2.dp, t.accent or Color.White, RoundedCornerShape(8.dp))
+                                .clickable { onUpdate { copy(stylePreset = p) } }
+                                .semantics { contentDescription = p.label },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text("DEFAULT", color = accent, fontSize = 9.sp, letterSpacing = 1.sp)
-                        }
-                    }
-                }
-            }
-
-            SettingsDivider()
-
-            // Font Color row
-            SettingsRow(
-                label    = "Font Color",
-                sublabel = "Custom text color in dark mode",
-                icon     = Icons.Default.FormatSize
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(settings.fontColor))
-                        .clickable { showFontColorPicker = true }
-                )
-            }
-
-            SettingsDivider()
-
-            SettingsRow(
-                label    = "Use Gradient",
-                sublabel = if (settings.wallpaperUri.isNotEmpty()) "Hidden while a wallpaper is set"
-                           else "Blend two colors behind the Home widgets · dark mode only",
-                icon     = Icons.Default.Gradient
-            ) {
-                // The background only draws when useCustomBackgroundColor is on, and both
-                // colours default to black — so the switch alone used to change nothing
-                Switch(checked = settings.useGradient,
-                    onCheckedChange = { on -> onUpdate { copy(
-                        useGradient = on,
-                        useCustomBackgroundColor = useCustomBackgroundColor || on,
-                        gradientEndColor = if (on && gradientEndColor == backgroundColor) 0xFF2B2F36.toInt() else gradientEndColor
-                    ) } },
-                    colors = switchColors(accent))
-            }
-
-            if (settings.useGradient) {
-                SettingsDivider()
-                SettingsRow(
-                    label    = "Gradient Direction",
-                    sublabel = when (settings.gradientDirection) {
-                        GradientDirection.TOP_TO_BOTTOM -> "Top to Bottom"
-                        GradientDirection.LEFT_TO_RIGHT -> "Left to Right"
-                        GradientDirection.DIAGONAL      -> "Diagonal (Linear)"
-                        GradientDirection.RADIAL        -> "Radial (Circular)"
-                    },
-                    icon     = Icons.Default.TrendingFlat
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        GradientDirection.entries.forEach { dir ->
-                            FilterChip(
-                                selected = settings.gradientDirection == dir,
-                                onClick  = { onUpdate { copy(gradientDirection = dir) } },
-                                label    = {
-                                    Text(
-                                        text      = when (dir) {
-                                            GradientDirection.TOP_TO_BOTTOM -> "Vertical"
-                                            GradientDirection.LEFT_TO_RIGHT -> "Horizontal"
-                                            GradientDirection.DIAGONAL      -> "Diagonal"
-                                            GradientDirection.RADIAL        -> "Radial"
-                                        },
-                                        fontSize  = 9.sp,
-                                        letterSpacing = 0.5.sp
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = accent,
-                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
-                                )
+                            if (settings.stylePreset == p) androidx.compose.material3.Icon(
+                                Icons.Default.Check, null, tint = t.accent or Color.White, modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -1278,56 +1158,6 @@ fun SettingsScreen(
             Spacer(Modifier.weight(1f))
             DialogSolid("RESTORE", c) { restorePick = null; onRestore(picked) }
         }
-    }
-
-    if (showAccentPicker) {
-        ColorPickerDialog(
-            title           = "Accent Color",
-            initialColor    = Color(settings.accentColor),
-            onColorSelected = { c -> onUpdate { copy(accentColor = c.toArgb()) } },
-            onDismiss       = { showAccentPicker = false }
-        )
-    }
-
-    if (showBgPicker) {
-        ColorPickerDialog(
-            title           = "Background Color",
-            initialColor    = Color(settings.backgroundColor),
-            onColorSelected = { c -> 
-                onUpdate { 
-                    copy(
-                        backgroundColor = c.toArgb(),
-                        useCustomBackgroundColor = true
-                    ) 
-                } 
-            },
-            onDismiss       = { showBgPicker = false }
-        )
-    }
-
-    if (showGradientEndPicker) {
-        ColorPickerDialog(
-            title           = "Gradient End Color",
-            initialColor    = Color(settings.gradientEndColor),
-            onColorSelected = { c -> 
-                onUpdate { 
-                    copy(
-                        gradientEndColor = c.toArgb(),
-                        useCustomBackgroundColor = true
-                    ) 
-                } 
-            },
-            onDismiss       = { showGradientEndPicker = false }
-        )
-    }
-
-    if (showFontColorPicker) {
-        ColorPickerDialog(
-            title           = "Font Color",
-            initialColor    = Color(settings.fontColor),
-            onColorSelected = { c -> onUpdate { copy(fontColor = c.toArgb()) } },
-            onDismiss       = { showFontColorPicker = false }
-        )
     }
 }
 

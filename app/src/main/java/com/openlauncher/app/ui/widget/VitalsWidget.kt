@@ -1,5 +1,7 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LocalStyle
+import com.openlauncher.app.ui.theme.or
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -36,7 +38,7 @@ fun VitalsWidget(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val labelColor = if (isDayMode) Color(0xFF666666) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.53f)
+    val labelColor = if (isDayMode) Color(0xFF666666) else LocalStyle.current.sub or androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.53f)
 
     var cpuUsage by remember { mutableFloatStateOf(20f) }
     var ramUsedPercent by remember { mutableFloatStateOf(45f) }
@@ -250,7 +252,7 @@ private fun BarGauge(
 ) {
     val trackColor = if (isDayMode) Color(0xFFD6D6D6) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
     val contentColor = if (isDayMode) Color(0xFF111111) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground
-    val labelColor = if (isDayMode) Color(0xFF666666) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.53f)
+    val labelColor = if (isDayMode) Color(0xFF666666) else LocalStyle.current.sub or androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.53f)
 
     Column(
         modifier = modifier,
@@ -306,7 +308,7 @@ private fun DialGauge(
 ) {
     val trackColor = if (isDayMode) Color(0xFFD6D6D6) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
     val contentColor = if (isDayMode) Color(0xFF111111) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground
-    val labelColor = if (isDayMode) Color(0xFF666666) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.53f)
+    val labelColor = if (isDayMode) Color(0xFF666666) else LocalStyle.current.sub or androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.53f)
 
     BoxWithConstraints(
         modifier = modifier,
