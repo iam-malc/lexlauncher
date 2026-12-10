@@ -28,6 +28,8 @@ object TwCommand {
     // the same writes as TopWay's own slider and mute icon (plans/volume-notes.md, section 2)
     const val VOLUME_VALUE    = 45   // volumeValue(int n), no range check in xt
     const val SET_VOLUME_MUTE = 54   // setVolumeMute(boolean): AIDL writes it as int, 0 = false
+    // getVolume(): xt does TWUtil.write(0x203, 255, 0), asking the MCU to re-send 0x203 (owner-approved 2026-12-10)
+    const val GET_VOLUME      = 46
     private const val DESCRIPTOR = "com.tw.service.xt.aidl.ITWCommandAidl"
     private const val TAG = "LexTwCmd"
 

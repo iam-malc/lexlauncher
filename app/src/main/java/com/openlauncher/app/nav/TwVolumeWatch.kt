@@ -35,6 +35,8 @@ object TwVolumeWatch {
     private val last = mutableMapOf<Int, Triple<Int, Int, Long>>()   // ch → arg1, arg2, logged at
     /** Gets every logged 0x203, on the main thread (NAV-9: nav/VolumeDuck). Read-only here too. */
     @Volatile var onVolume: ((TwVolume) -> Unit)? = null
+    /** True while at least one channel is subscribed, so a 0x203 answer would reach [onVolume]. */
+    val watching: Boolean @Synchronized get() = open.isNotEmpty()
 
     private fun handler(ch: Int) = object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(m: Message) {

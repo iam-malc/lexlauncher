@@ -85,6 +85,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             kotlinx.coroutines.delay(15_000)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.openlauncher.app.nav.TwVolumeWatch.open(applicationContext) }
+            // NAV-9: ask TopWay for the level now so the corner's 50%/25% work before the first volume change
+            if (com.openlauncher.app.nav.TwVolumeWatch.watching && vm.settings.value.cornerOverOsmand)
+                com.openlauncher.app.util.TwCommand.send(applicationContext, com.openlauncher.app.util.TwCommand.GET_VOLUME) { ok ->
+                    android.util.Log.i("LexCorner", "getVolume query ${if (ok) "sent" else "failed"}")
+                }
         }
         // Same day/night as the screen below (MainActivity's isDayMode), but live while the launcher is stopped
         val cornerDay = kotlinx.coroutines.flow.combine(vm.settings, vm.isDayMode) { s, d ->

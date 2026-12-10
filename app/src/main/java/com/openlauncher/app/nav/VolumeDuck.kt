@@ -25,8 +25,8 @@ data class CornerVolume(
  * - nothing is sent before a fresh 0x203 in this process;
  * - [base] is always a level the MCU freshly reported, and no level above it is ever sent;
  * - outside a duck, nothing above the latest fresh level is sent (a new duck is ≤ that level).
- * Owner rule: while lowered, any volume change that isn't our echo or an unchanged re-send
- * puts [base] straight back and clears the pill.
+ * Owner rules: while lowered, volume UP (any rise that isn't our echo) puts [base] straight back
+ * and clears the pill; volume DOWN keeps stepping down and keeps [base] for a later up or re-tap.
  */
 class VolumeDuck(
     private val setLevel: (Int) -> Unit,
@@ -57,8 +57,13 @@ class VolumeDuck(
                 }
                 v.level == target -> log("ignored ${v.level}: already the lowered level")
                 v.level == prev -> log("ignored re-send ${v.level} (unchanged)")
+                v.level < prev -> {
+                    // owner rule (10 Dec): volume DOWN while lowered keeps stepping down; base is kept
+                    log("owner down $prev->${v.level} while ducked: stay lowered (base $base)")
+                    target = v.level
+                }
                 else -> {
-                    log("manual change $prev->${v.level} while ducked: restore $base")
+                    log("owner up $prev->${v.level} while ducked: restore $base")
                     send(base, base)
                     base = 0; target = 0
                     next = next.copy(duck = 0)

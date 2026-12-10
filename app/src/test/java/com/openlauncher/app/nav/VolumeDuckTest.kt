@@ -65,17 +65,28 @@ class VolumeDuckTest {
         duck.tap(50); clock += 200; report(6)
         clock += 5_000; report(7)                     // steering wheel up
         assertEquals(listOf(6, 12), levels); assertEquals(0, pill)
-        assertTrue("manual change 6->7 while ducked: restore 12" in logs)
+        assertTrue("owner up 6->7 while ducked: restore 12" in logs)
         clock += 200; report(12)                      // echo of the restore: not ducked any more, nothing sent
         report(13)
         assertEquals(listOf(6, 12), levels)
     }
 
-    @Test fun ownerChangeDownAlsoRestores() {
+    @Test fun ownerDownWhileDuckedStaysLoweredAndUpThenRestores() {
         report(12)
         duck.tap(25); report(3)
-        clock += 4_000; report(2)
+        clock += 4_000; report(2)                     // steering wheel down: keep going down
+        clock += 400; report(1)
+        assertEquals(listOf(3), levels); assertEquals(25, pill)
+        clock += 400; report(2)                       // steering wheel up: back to the original
         assertEquals(listOf(3, 12), levels); assertEquals(0, pill)
+    }
+
+    @Test fun reTapAfterOwnerDownStillRestoresTheOriginal() {
+        report(12)
+        duck.tap(50); report(6)
+        clock += 4_000; report(5)
+        duck.tap(50)
+        assertEquals(listOf(6, 12), levels); assertEquals(0, pill)
     }
 
     @Test fun unchangedReSendAndLateEchoAreIgnored() {
