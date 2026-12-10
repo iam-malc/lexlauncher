@@ -34,6 +34,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.ui.theme.LexShape
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 
 @OptIn(ExperimentalAnimationApi::class)
@@ -137,12 +138,12 @@ fun OnboardingScreen(
                         fontWeight = FontWeight.Bold,
                         color = c.fg,
                         letterSpacing = 2.sp,
-                        fontSize = 15.sp
+                        fontSize = LexText.Heading
                     )
                     Text(
                         text = "Designed for the dashboard",
                         color = c.muted,
-                        fontSize = 11.sp,
+                        fontSize = LexText.Body,
                         letterSpacing = 0.5.sp
                     )
                 }
@@ -158,7 +159,7 @@ fun OnboardingScreen(
                 Text(
                     text = "v${com.openlauncher.app.BuildConfig.VERSION_NAME}",
                     color = c.muted,
-                    fontSize = 9.sp,
+                    fontSize = LexText.Small,
                     letterSpacing = 1.sp
                 )
             }
@@ -271,7 +272,7 @@ fun OnboardingScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = c.accent),
                             modifier = Modifier.height(44.dp)
                         ) {
-                            Text(nextButtonLabel, color = c.onAccent, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+                            Text(nextButtonLabel, color = c.onAccent, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = LexText.Body)
                             Spacer(Modifier.width(8.dp))
                             Icon(nextButtonIcon, null, tint = c.onAccent, modifier = Modifier.size(16.dp))
                         }
@@ -285,7 +286,7 @@ fun OnboardingScreen(
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = c.fg),
                             modifier = Modifier.height(44.dp)
                         ) {
-                            Text(nextButtonLabel, color = c.fg, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+                            Text(nextButtonLabel, color = c.fg, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = LexText.Body)
                             Spacer(Modifier.width(8.dp))
                             Icon(nextButtonIcon, null, tint = c.fg, modifier = Modifier.size(16.dp))
                         }
@@ -327,7 +328,7 @@ private fun StepItem(stepIndex: Int, title: String, currentStep: Int) {
         }
         Text(
             text = title,
-            fontSize = 11.sp,
+            fontSize = LexText.Body,
             color = if (active) c.fg else c.muted,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
             letterSpacing = 0.5.sp
@@ -345,12 +346,12 @@ private fun IntroStep() {
             fontWeight = FontWeight.Bold,
             color = c.accent,
             letterSpacing = 2.sp,
-            fontSize = 20.sp
+            fontSize = LexText.Value
         )
         Text(
             text = "A clean, modern landscape dashboard designed to be the ultimate companion for your car's screen.",
             color = c.sub,
-            fontSize = 13.sp,
+            fontSize = LexText.Title,
             lineHeight = 20.sp
         )
 
@@ -374,12 +375,12 @@ private fun LocationStep(isGranted: Boolean, onGrant: () -> Unit) {
             fontWeight = FontWeight.Bold,
             color = c.accent,
             letterSpacing = 2.sp,
-            fontSize = 20.sp
+            fontSize = LexText.Value
         )
         Text(
             text = "To compute your real-time speed, compass bearing, altitude telemetry, and update local weather conditions, Open Launcher requires high-precision GPS services.",
             color = c.sub,
-            fontSize = 13.sp,
+            fontSize = LexText.Title,
             lineHeight = 20.sp
         )
 
@@ -406,13 +407,13 @@ private fun LocationStep(isGranted: Boolean, onGrant: () -> Unit) {
                     Text(
                         text = if (isGranted) "Permission Granted" else "Permission Required",
                         color = c.fg,
-                        fontSize = 12.sp,
+                        fontSize = LexText.Body,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = if (isGranted) "GPS telemetry is active and ready." else "Telemetry is currently disabled.",
                         color = c.muted,
-                        fontSize = 11.sp
+                        fontSize = LexText.Body
                     )
                 }
             }
@@ -428,7 +429,7 @@ private fun LocationStep(isGranted: Boolean, onGrant: () -> Unit) {
             ) {
                 Icon(Icons.Default.LocationOn, null, tint = c.onAccent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("GRANT ACCESS", color = c.onAccent, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+                Text("GRANT ACCESS", color = c.onAccent, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = LexText.Body)
             }
         }
     }
@@ -444,12 +445,12 @@ private fun MediaStep(isGranted: Boolean, onGrant: () -> Unit) {
             fontWeight = FontWeight.Bold,
             color = c.accent,
             letterSpacing = 2.sp,
-            fontSize = 20.sp
+            fontSize = LexText.Value
         )
         Text(
             text = "To capture live album art, track info, progress bars, and provide playback control from your dashboard cards, Open Launcher listens to active media notifications.",
             color = c.sub,
-            fontSize = 13.sp,
+            fontSize = LexText.Title,
             lineHeight = 20.sp
         )
 
@@ -476,13 +477,13 @@ private fun MediaStep(isGranted: Boolean, onGrant: () -> Unit) {
                     Text(
                         text = if (isGranted) "Notification Access Granted" else "Notification Access Required",
                         color = c.fg,
-                        fontSize = 12.sp,
+                        fontSize = LexText.Body,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = if (isGranted) "Music player widget is connected." else "Now Playing dashboard will remain inactive.",
                         color = c.muted,
-                        fontSize = 11.sp
+                        fontSize = LexText.Body
                     )
                 }
             }
@@ -498,7 +499,7 @@ private fun MediaStep(isGranted: Boolean, onGrant: () -> Unit) {
             ) {
                 Icon(Icons.Default.VolumeUp, null, tint = c.onAccent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("ENABLE MEDIA LISTENER", color = c.onAccent, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+                Text("ENABLE MEDIA LISTENER", color = c.onAccent, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = LexText.Body)
             }
         }
     }
@@ -514,12 +515,12 @@ private fun FinalStep(onSetDefault: () -> Unit) {
             fontWeight = FontWeight.Bold,
             color = c.accent,
             letterSpacing = 2.sp,
-            fontSize = 20.sp
+            fontSize = LexText.Value
         )
         Text(
             text = "You are all set up and ready to go. You can set Open Launcher as your default home app so it launches automatically whenever you start your vehicle.",
             color = c.sub,
-            fontSize = 13.sp,
+            fontSize = LexText.Title,
             lineHeight = 20.sp
         )
 
@@ -533,7 +534,7 @@ private fun FinalStep(onSetDefault: () -> Unit) {
         ) {
             Icon(Icons.Default.Home, null, tint = c.fg, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text("SET AS DEFAULT", color = c.fg, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+            Text("SET AS DEFAULT", color = c.fg, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = LexText.Body)
         }
     }
 }
@@ -547,8 +548,8 @@ private fun BulletItem(icon: ImageVector, title: String, desc: String) {
     ) {
         Icon(icon, null, tint = c.accent.copy(alpha = 0.7f), modifier = Modifier.size(18.dp).padding(top = 2.dp))
         Column {
-            Text(title, color = c.fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
-            Text(desc, color = c.muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text(title, color = c.fg, fontSize = LexText.Body, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            Text(desc, color = c.muted, fontSize = LexText.Body, lineHeight = 16.sp)
         }
     }
 }

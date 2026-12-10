@@ -42,6 +42,7 @@ import com.openlauncher.app.data.gridRows
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.ui.theme.LexShape
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import com.openlauncher.app.ui.components.DialogSolid
 import com.openlauncher.app.ui.components.DialogText
@@ -296,9 +297,9 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value         = nameInput,
                         onValueChange = { nameInput = it },
-                        placeholder   = { Text("MY CAR", color = c.muted, fontSize = 12.sp) },
+                        placeholder   = { Text("MY CAR", color = c.muted, fontSize = LexText.Body) },
                         singleLine    = true,
-                        textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp, color = c.fg),
+                        textStyle     = LocalTextStyle.current.copy(fontSize = LexText.Body, color = c.fg),
                         colors        = outlinedFieldColors(),
                         modifier      = Modifier.width(140.dp)
                     )
@@ -346,7 +347,7 @@ fun SettingsScreen(
                                         SidebarPosition.RIGHT  -> "Right"
                                         SidebarPosition.BOTTOM -> "Bottom"
                                     },
-                                    fontSize = 9.sp,
+                                    fontSize = LexText.Small,
                                     letterSpacing = 0.5.sp
                                 )
                             },
@@ -511,7 +512,7 @@ fun SettingsScreen(
                                         DayNightMode.AUTO   -> "Sunset"
                                         DayNightMode.SYSTEM -> "System"
                                     },
-                                    fontSize  = 9.sp,
+                                    fontSize  = LexText.Small,
                                     letterSpacing = 0.5.sp
                                 )
                             },
@@ -541,7 +542,7 @@ fun SettingsScreen(
                             label    = {
                                 Text(
                                     text          = grid.replace('x', '×'),
-                                    fontSize      = 9.sp,
+                                    fontSize      = LexText.Small,
                                     letterSpacing = 0.5.sp
                                 )
                             },
@@ -655,7 +656,7 @@ fun SettingsScreen(
                     },
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("REMOVE LOGO", color = c.red, fontSize = 9.sp, letterSpacing = 1.sp)
+                    Text("REMOVE LOGO", color = c.red, fontSize = LexText.Small, letterSpacing = 1.sp)
                 }
             }
 
@@ -691,7 +692,7 @@ fun SettingsScreen(
                         },
                         modifier = Modifier.align(Alignment.End)
                     ) {
-                        Text("REMOVE WALLPAPER", color = c.red, fontSize = 9.sp, letterSpacing = 1.sp)
+                        Text("REMOVE WALLPAPER", color = c.red, fontSize = LexText.Small, letterSpacing = 1.sp)
                     }
                 }
             }
@@ -705,7 +706,7 @@ fun SettingsScreen(
                         FilterChip(
                             selected = settings.appFont == font,
                             onClick  = { onUpdate { copy(appFont = font) } },
-                            label    = { Text(fontDisplayName(font), fontSize = 9.sp, letterSpacing = 0.5.sp) },
+                            label    = { Text(fontDisplayName(font), fontSize = LexText.Small, letterSpacing = 0.5.sp) },
                             colors   = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = c.accent,
                                 selectedLabelColor     = c.onAccent
@@ -1081,7 +1082,7 @@ fun SettingsScreen(
             ) {
                 Icon(Icons.Default.RestartAlt, null, tint = c.red, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Reset to Defaults", color = c.red, fontSize = 13.sp, letterSpacing = 1.sp)
+                Text("Reset to Defaults", color = c.red, fontSize = LexText.Title, letterSpacing = 1.sp)
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -1090,7 +1091,7 @@ fun SettingsScreen(
             Text(
                 text          = "v${com.openlauncher.app.BuildConfig.VERSION_NAME}  ·  Made by David Lam  ·  2026",
                 color         = c.muted,   // #2A2A2A was unreadable on black
-                fontSize      = 10.sp,
+                fontSize      = LexText.Body,
                 letterSpacing = 1.sp,
                 textAlign     = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier      = Modifier
@@ -1151,8 +1152,8 @@ fun SettingsScreen(
                                 Modifier.size(12.dp).border(1.5.dp, if (on) d.solid else d.muted, CircleShape),   // fixed: radio-button ring
                                 contentAlignment = Alignment.Center
                             ) { if (on) Box(Modifier.size(6.dp).clip(CircleShape).background(d.solid)) }
-                            Text(backupDay(b), color = d.fg, fontSize = 11.sp)
-                            Text(if (b.auto) "BEFORE RESET" else "MANUAL", color = d.muted, fontSize = 9.sp, letterSpacing = 1.sp)
+                            Text(backupDay(b), color = d.fg, fontSize = LexText.Title)
+                            Text(if (b.auto) "BEFORE RESET" else "MANUAL", color = d.muted, fontSize = LexText.Small, letterSpacing = 1.sp)
                         }
                     }
                 }
@@ -1206,7 +1207,7 @@ private fun SectionIndex(tracker: SectionTracker) {
             style         = MaterialTheme.typography.titleLarge,
             color         = c.accent,
             letterSpacing = 3.sp,
-            fontSize      = 14.sp,
+            fontSize      = LexText.Title,
             modifier      = Modifier.padding(start = 20.dp, bottom = 12.dp)
         )
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -1215,7 +1216,7 @@ private fun SectionIndex(tracker: SectionTracker) {
                 Text(
                     text          = title.uppercase(),
                     color         = if (on) onColor else offColor,
-                    fontSize      = 10.sp,
+                    fontSize      = LexText.Body,
                     letterSpacing = 2.sp,
                     maxLines      = 2,   // "GPS & CALIBRATION" was cut to "GPS &"
                     modifier      = Modifier
@@ -1299,9 +1300,9 @@ private fun SettingsRow(
         Icon(icon, null, tint = iconTint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = labelColor, fontSize = 13.sp)
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = labelColor, fontSize = LexText.Title)
             if (sublabel.isNotEmpty())
-                Text(sublabel, style = MaterialTheme.typography.labelSmall, color = subColor, fontSize = 11.sp)
+                Text(sublabel, style = MaterialTheme.typography.labelSmall, color = subColor, fontSize = LexText.Small)
         }
         content()
     }
@@ -1329,9 +1330,9 @@ private fun ColumnScope.SettingsButton(
         Icon(icon, null, tint = iconTint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = labelColor, fontSize = 13.sp)
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = labelColor, fontSize = LexText.Title)
             if (sublabel.isNotEmpty())
-                Text(sublabel, style = MaterialTheme.typography.labelSmall, color = subColor, fontSize = 11.sp)
+                Text(sublabel, style = MaterialTheme.typography.labelSmall, color = subColor, fontSize = LexText.Small)
         }
         Icon(Icons.Default.ChevronRight, null, tint = chevronC, modifier = Modifier.size(16.dp))
     }

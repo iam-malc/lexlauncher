@@ -19,8 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,8 +96,8 @@ fun rememberFileImporter(
                                 .clickable { showList = false; import(f.name) { f.inputStream() } }
                                 .padding(vertical = 10.dp)
                         ) {
-                            Text(f.name, color = d.fg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(f.parent.orEmpty(), color = d.sub, fontSize = 10.sp, maxLines = 1)
+                            Text(f.name, color = d.fg, fontSize = LexText.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(f.parent.orEmpty(), color = d.sub, fontSize = LexText.Small, maxLines = 1)
                         }
                     }
                 }

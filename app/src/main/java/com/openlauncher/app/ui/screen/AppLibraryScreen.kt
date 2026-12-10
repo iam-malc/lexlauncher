@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.openlauncher.app.model.AppInfo
 import com.openlauncher.app.ui.theme.LexShape
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 
 // Tab order on screen: All | System | Installed
@@ -105,7 +106,7 @@ fun AppLibraryScreen(
                 style         = MaterialTheme.typography.titleLarge,
                 color         = if (anyPickerMode) accent else headerColor,
                 letterSpacing = 3.sp,
-                fontSize      = 14.sp
+                fontSize      = LexText.Title
             )
             if (!anyPickerMode) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -120,7 +121,7 @@ fun AppLibraryScreen(
                                         AppFilter.SYSTEM -> "System"
                                         AppFilter.ALL    -> "All"
                                     },
-                                    fontSize = 9.sp,
+                                    fontSize = LexText.Small,
                                     letterSpacing = 0.5.sp
                                 )
                             },
@@ -150,14 +151,14 @@ fun AppLibraryScreen(
                         value         = query,
                         onValueChange = { query = it },
                         singleLine    = true,
-                        textStyle     = TextStyle(color = fieldTextC, fontSize = 13.sp),
+                        textStyle     = TextStyle(color = fieldTextC, fontSize = LexText.Title),
                         cursorBrush   = SolidColor(accent),
                         modifier      = Modifier
                             .weight(1f)
                             .onFocusChanged { searchFocused = it.isFocused },
                         decorationBox = { inner ->
                             Box {
-                                if (query.isEmpty()) Text("Search…", color = placeholderC, fontSize = 13.sp)
+                                if (query.isEmpty()) Text("Search…", color = placeholderC, fontSize = LexText.Title)
                                 inner()
                             }
                         }
@@ -177,7 +178,7 @@ fun AppLibraryScreen(
 
         if (filtered.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No apps found", color = emptyColor, letterSpacing = 1.sp, fontSize = 12.sp)
+                Text("No apps found", color = emptyColor, letterSpacing = 1.sp, fontSize = LexText.Body)
             }
             return@Column
         }
@@ -238,7 +239,7 @@ private fun AppTile(
             )
         } else {
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                Text(app.appName.take(1).uppercase(), color = accent, fontSize = 18.sp)
+                Text(app.appName.take(1).uppercase(), color = accent, fontSize = LexText.Heading)
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -250,7 +251,7 @@ private fun AppTile(
             overflow      = TextOverflow.Ellipsis,
             textAlign     = TextAlign.Center,
             letterSpacing = 1.sp,
-            fontSize      = 8.sp
+            fontSize      = LexText.Small
         )
     }
 }

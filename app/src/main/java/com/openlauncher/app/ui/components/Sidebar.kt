@@ -37,6 +37,7 @@ import com.openlauncher.app.data.DefaultShortcutIcon
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.ui.theme.LexShape
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 import kotlin.math.roundToInt
 
@@ -439,7 +440,7 @@ private fun IconPickerDialog(
                     Text(
                         "NATIVE APP ICON",
                         color         = if (currentOverride == null) accent else c.sub,
-                        fontSize      = 9.sp,
+                        fontSize      = LexText.Title,
                         letterSpacing = 1.sp
                     )
                 }
@@ -512,16 +513,16 @@ private fun BarStatus(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Text(w.conditionIcon, fontSize = if (small) 13.sp else 17.sp)
-                Text(w.temperatureDisplay(metric), color = fg, fontSize = if (small) 13.sp else 16.sp, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+                Text(w.conditionIcon, fontSize = if (small) LexText.Title else LexText.Heading)
+                Text(w.temperatureDisplay(metric), color = fg, fontSize = if (small) LexText.Title else LexText.Heading, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
             }
         }
     }
     if (vertical) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (clock) {
-                Text(time, color = fg, fontSize = 13.sp, maxLines = 1, softWrap = false)
-                if (ampm.isNotEmpty()) Text(ampm, color = iconCol, fontSize = 8.sp, letterSpacing = 1.sp)
+                Text(time, color = fg, fontSize = LexText.Title, maxLines = 1, softWrap = false)
+                if (ampm.isNotEmpty()) Text(ampm, color = iconCol, fontSize = LexText.Small, letterSpacing = 1.sp)
                 if (isWifi || isData) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { icons() }
             }
             weatherChip(true)
@@ -532,7 +533,7 @@ private fun BarStatus(
             if (clock) {
                 if (weather != null) Box(Modifier.width(1.dp).height(16.dp).background(iconCol.copy(alpha = 0.3f)))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { icons() }
-                Text(if (ampm.isEmpty()) time else "$time $ampm", color = fg, fontSize = 16.sp, letterSpacing = 1.sp, maxLines = 1)
+                Text(if (ampm.isEmpty()) time else "$time $ampm", color = fg, fontSize = LexText.Heading, letterSpacing = 1.sp, maxLines = 1)
             }
         }
     }
