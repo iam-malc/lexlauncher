@@ -19,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -79,6 +81,8 @@ class CornerOverlay(
     private val duck = duck(app)
     private var view: ComposeView? = null
     private var owner: OverlayOwner? = null
+    private var lp: WindowManager.LayoutParams? = null
+    private var scale = 1f
     private val warned = mutableSetOf<String>()
 
     /**
@@ -113,7 +117,7 @@ class CornerOverlay(
             val wm = app.getSystemService(WindowManager::class.java)
             val dm = DisplayMetrics().also { @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(it) }
             val s = dm.widthPixels / BOARD_W
-            val size = (SQUARE * s).roundToInt()
+            val size = ((if (collapsed.value) TAB else SQUARE) * s).roundToInt()
             val lp = WindowManager.LayoutParams(
                 size, size,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -133,14 +137,25 @@ class CornerOverlay(
                         val vol by duck.state.collectAsState()
                         val isDay by day.collectAsState()
                         val style by preset.collectAsState()
-                        CornerSquare(np, vol, isDay, style, onPlayPause, duck::toggleMute, duck::tap)
+                        val small by collapsed.collectAsState()
+                        if (small) CornerTab(np, vol, isDay, style) { setCollapsed(false) }
+                        else CornerSquare(np, vol, isDay, style, onPlayPause, duck::toggleMute, duck::tap) { setCollapsed(true) }
                     }
                 }
             }
             wm.addView(v, lp)
-            view = v; owner = o; showing = this
+            view = v; owner = o; showing = this; this.lp = lp; scale = s
             Log.i(TAG, "shown ${size}x$size px at x=${dm.widthPixels - lp.x - size} y=${lp.y} (screen ${dm.widthPixels}x${dm.heightPixels}, 1 board px = $s px)")
         }.onFailure { o.destroy(); Log.w(TAG, "show failed", it) }
+    }
+
+    /** Board M option 1: the window shrinks to the tab in the same corner, so OsmAnd+ gets the rest back. */
+    private fun setCollapsed(on: Boolean) {
+        collapsed.value = on
+        val v = view ?: return; val p = lp ?: return
+        p.width = ((if (on) TAB else SQUARE) * scale).roundToInt(); p.height = p.width
+        runCatching { app.getSystemService(WindowManager::class.java).updateViewLayout(v, p) }.onFailure { Log.w(TAG, "resize failed", it) }
+        Log.i(TAG, if (on) "collapsed to ${p.width}x${p.height} px" else "expanded to ${p.width}x${p.height} px")
     }
 
     private fun remove(why: String) {
@@ -159,6 +174,11 @@ class CornerOverlay(
         private const val SQUARE = 172f
         private const val RIGHT = 960f - 772f - SQUARE   // 16 from the right edge
         private const val TOP = 54f
+        private const val TAB = 64f   // board M: collapsed, 85 px on the unit
+
+        // Owner (10 Dec): stays collapsed until tapped, open again on the next car start. ponytail: kept in
+        // memory only; TopWay's TWService kills the launcher at ignition off, so a car start begins expanded.
+        private val collapsed = kotlinx.coroutines.flow.MutableStateFlow(false)
 
         // ponytail: one window per process; a second MainActivity (e.g. the installer's Open) skips add()
         private var showing: CornerOverlay? = null
@@ -238,7 +258,7 @@ internal fun cornerTokens(preset: StylePreset, day: Boolean, art: Boolean): Corn
 @Composable
 private fun CornerSquare(
     np: NowPlayingState?, vol: CornerVolume, day: Boolean, preset: StylePreset,
-    onPlayPause: () -> Unit, onMute: () -> Unit, onDuck: (Int) -> Unit,
+    onPlayPause: () -> Unit, onMute: () -> Unit, onDuck: (Int) -> Unit, onCollapse: () -> Unit,
 ) {
     val hasArt = np?.albumArt != null
     val t = cornerTokens(preset, day, hasArt)
@@ -256,17 +276,24 @@ private fun CornerSquare(
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ART_DIM)))
     }
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         val song = np?.takeIf { it.title.isNotBlank() }?.let { listOf(it.title, it.artist).filter(String::isNotBlank).joinToString(" · ") }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text(
-                song ?: "Nothing playing", color = if (song != null) t.fg else t.sub,
-                fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),   // scrolls only when too long
-            )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Text(
+                    song ?: "Nothing playing", color = if (song != null) t.fg else t.sub,
+                    fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),   // scrolls only when too long
+                )
+            }
+            // board M: 40×32 board = 53×43 px
+            Box(
+                Modifier.size(40.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(t.btn).clickable(onClick = onCollapse),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Default.ChevronRight, "Collapse", tint = t.icon, modifier = Modifier.size(20.dp)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val playing = np?.isPlaying == true
@@ -289,6 +316,39 @@ private fun CornerSquare(
             }
         }
     }
+    }
+}
+
+/** Board M option 1: the collapsed square. Cover (dimmed) and the lowered / muted state stay visible; tap to expand. */
+@Composable
+private fun CornerTab(np: NowPlayingState?, vol: CornerVolume, day: Boolean, preset: StylePreset, onExpand: () -> Unit) {
+    val hasArt = np?.albumArt != null
+    val t = cornerTokens(preset, day, hasArt)
+    val muted = vol.fresh && vol.muted
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        Modifier.fillMaxSize().clip(shape).background(if (muted) t.red else if (hasArt) Color.Black else t.col)
+            .border(t.bw, if (muted) t.red else t.colbd, shape).clickable(onClick = onExpand),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (hasArt && !muted) {
+            coil.compose.AsyncImage(
+                model = np?.artUri ?: np?.albumArt, contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                error = np?.albumArt?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it.asImageBitmap()) },
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ART_DIM)))
+        }
+        when {
+            muted -> Icon(Icons.AutoMirrored.Filled.VolumeOff, "Muted. Show the music controls", tint = Color.White, modifier = Modifier.size(26.dp))
+            vol.duck != 0 -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Icon(Icons.Default.MusicNote, "Volume lowered. Show the music controls", tint = t.icon, modifier = Modifier.size(20.dp))
+                Text("${vol.duck}%", color = t.selFg, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(t.sel).padding(horizontal = 6.dp, vertical = 1.dp))
+            }
+            else -> Icon(Icons.Default.MusicNote, "Show the music controls", tint = t.icon, modifier = Modifier.size(26.dp))
+        }
     }
 }
 
