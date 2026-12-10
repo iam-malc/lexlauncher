@@ -5,7 +5,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -297,6 +296,7 @@ private fun ShortcutSlot(
 ) {
     val currentOnClick      by rememberUpdatedState(onClick)
     val currentOnLongPress  by rememberUpdatedState(onLongPress)
+    var longPressed by remember { mutableStateOf(false) }
     val currentOnDragStart  by rememberUpdatedState(onDragStart)
     val currentOnDragDelta  by rememberUpdatedState(onDragDelta)
     val currentOnDragEnd    by rememberUpdatedState(onDragEnd)
@@ -313,16 +313,17 @@ private fun ShortcutSlot(
                 if (isHorizontal) translationX = dragTranslation else translationY = dragTranslation
                 alpha = if (isDragging) 0.55f else 1f
             }
-            .combinedClickable(
-                onClick     = { currentOnClick() },
-                onLongClick = { }
-            )
+            // One long-press owner (owner 2026-12-10: long press did nothing): an empty onLongClick here raced
+            // the drag detector below and swallowed the touch. Plain click; a release after a long press is not a tap.
+            .clickable { if (longPressed) longPressed = false else currentOnClick() }
             .pointerInput(isHorizontal) {
                 var longPressTriggered = false
                 var hasSignificantDrag = false
                 var totalDrag          = 0f
                 detectDragGesturesAfterLongPress(
                     onDragStart = { _ ->
+                        longPressed = true
+                        android.util.Log.i("LexKeys", "shortcut long press")
                         longPressTriggered = true
                         hasSignificantDrag = false
                         totalDrag          = 0f

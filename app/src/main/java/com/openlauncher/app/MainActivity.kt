@@ -142,15 +142,9 @@ class MainActivity : ComponentActivity() {
             val backups         by vm.backups.collectAsStateWithLifecycle()
             val navRoute        by com.openlauncher.app.nav.OsmAndLink.route.collectAsStateWithLifecycle()
 
-            // Launcher-only brightness: applies to this window, not the system setting
-            val brightness = if (isDayMode) settings.dayBrightness else settings.nightBrightness
-            LaunchedEffect(settingsLoaded, brightness) {
-                if (settingsLoaded) {
-                    window.attributes = window.attributes.apply {
-                        screenBrightness = if (brightness < 0) -1f else brightness / 100f
-                    }
-                }
-            }
+            // Launcher-only dimming: a layer over the launcher, never the backlight (a window brightness override
+            // made TopWay set its own backlight level and could switch the screen off, 2026-12-10)
+            val dim = if (isDayMode) settings.dayDim else settings.nightDim
             // ponytail: Keep Screen On setting removed. TopWay switches the screen with the
             // ignition and no timeout screen-off was ever logged, so the launcher just always
             // holds it on while visible (the old "Always").
@@ -408,6 +402,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             } }
+                if (dim > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim / 100f))) // fixed: dim layer is black in every style
                 if (screenOff) Box(
                     Modifier.fillMaxSize().background(Color.Black).clickable( // fixed: screen-off layer is black by definition
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },

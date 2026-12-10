@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.components
 
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -94,7 +95,7 @@ fun DialogSolid(text: String, c: DialogColors, enabled: Boolean = true, onClick:
 
 /**
  * The launcher's one menu: a short list of actions in the dialog look (tile menu, shortcut menu, ...).
- * Rows are [MenuRow]s; each row after the first draws its own divider.
+ * Rows are [MenuRow]s; each row after the first draws its own divider. A CLOSE row is added last.
  */
 @Composable
 fun LexMenu(onDismiss: () -> Unit, rows: @Composable ColumnScope.() -> Unit) {
@@ -102,9 +103,12 @@ fun LexMenu(onDismiss: () -> Unit, rows: @Composable ColumnScope.() -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.width(220.dp).clip(LexShape.Dialog).background(x.surface)
-                .border(x.borderWidth, x.border, LexShape.Dialog).padding(vertical = 4.dp),
-            content = rows
-        )
+                .border(x.borderWidth, x.border, LexShape.Dialog).padding(vertical = 4.dp)
+        ) {
+            rows()
+            // owner 2026-12-10: every menu ends with a CLOSE row, like the dialogs' CLOSE button
+            MenuRow("CLOSE", androidx.compose.material.icons.Icons.Default.Close, on = false, onClick = onDismiss)
+        }
     }
 }
 

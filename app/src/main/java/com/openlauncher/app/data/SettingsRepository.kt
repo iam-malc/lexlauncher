@@ -62,8 +62,8 @@ class SettingsRepository(private val context: Context) {
         val VITALS_AS_BARS        = booleanPreferencesKey("vitals_as_bars")
         val SPEEDOMETER_DIGITAL_ONLY = booleanPreferencesKey("speedometer_digital_only")
         val SHOW_SYSTEM_BARS      = booleanPreferencesKey("show_system_bars")
-        val DAY_BRIGHTNESS        = intPreferencesKey("day_brightness")
-        val NIGHT_BRIGHTNESS      = intPreferencesKey("night_brightness")
+        val DAY_DIM               = intPreferencesKey("day_dim")
+        val NIGHT_DIM             = intPreferencesKey("night_dim")
         val USE_24_HOUR_CLOCK     = booleanPreferencesKey("use_24_hour_clock")
         val SHOW_SCREEN_OFF_BUTTON = booleanPreferencesKey("show_screen_off_button")
         val COMPASS_APP_PACKAGE   = stringPreferencesKey("compass_app_package")
@@ -142,8 +142,8 @@ class SettingsRepository(private val context: Context) {
                 vitalsAsBars     = prefs[Keys.VITALS_AS_BARS] ?: defaults.vitalsAsBars,
                 speedometerDigitalOnly = prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] ?: defaults.speedometerDigitalOnly,
                 showSystemBars   = prefs[Keys.SHOW_SYSTEM_BARS] ?: defaults.showSystemBars,
-                dayBrightness    = (prefs[Keys.DAY_BRIGHTNESS] ?: defaults.dayBrightness).coerceIn(-1, 100),
-                nightBrightness  = (prefs[Keys.NIGHT_BRIGHTNESS] ?: defaults.nightBrightness).coerceIn(-1, 100),
+                dayDim           = (prefs[Keys.DAY_DIM] ?: defaults.dayDim).coerceIn(0, MAX_DIM),
+                nightDim         = (prefs[Keys.NIGHT_DIM] ?: defaults.nightDim).coerceIn(0, MAX_DIM),
                 use24HourClock   = prefs[Keys.USE_24_HOUR_CLOCK] ?: defaults.use24HourClock,
                 showScreenOffButton = prefs[Keys.SHOW_SCREEN_OFF_BUTTON] ?: defaults.showScreenOffButton,
                 compassAppPackage = prefs[Keys.COMPASS_APP_PACKAGE] ?: defaults.compassAppPackage,
@@ -207,8 +207,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.VITALS_AS_BARS]     = s.vitalsAsBars
             prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] = s.speedometerDigitalOnly
             prefs[Keys.SHOW_SYSTEM_BARS]   = s.showSystemBars
-            prefs[Keys.DAY_BRIGHTNESS]     = s.dayBrightness
-            prefs[Keys.NIGHT_BRIGHTNESS]   = s.nightBrightness
+            prefs[Keys.DAY_DIM]            = s.dayDim
+            prefs[Keys.NIGHT_DIM]          = s.nightDim
             prefs[Keys.USE_24_HOUR_CLOCK]  = s.use24HourClock
             prefs[Keys.SHOW_SCREEN_OFF_BUTTON] = s.showScreenOffButton
             prefs[Keys.COMPASS_APP_PACKAGE] = s.compassAppPackage

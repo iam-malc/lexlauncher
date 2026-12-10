@@ -106,9 +106,10 @@ data class AppSettings(
     val vitalsAsBars: Boolean = false,
     val speedometerDigitalOnly: Boolean = false,
     val showSystemBars: Boolean = false,
-    // Launcher window brightness per day/night theme, 5..100 %; -1 = system default
-    val dayBrightness: Int = -1,
-    val nightBrightness: Int = -1,
+    // Dim layer over the launcher per day/night theme, 0..70 % (owner 2026-12-10: the old window brightness
+    // drove TopWay's backlight to 0 and back; this never touches the backlight)
+    val dayDim: Int = 0,
+    val nightDim: Int = 0,
     val use24HourClock: Boolean = true,
     // Power icon on Home: TopWay's own screen-off (util/TwCommand). Replaced Keep Screen On.
     val showScreenOffButton: Boolean = true,
@@ -262,3 +263,6 @@ fun reflowLayout(
     }
     return (placed + inactive.map(::clamp)) to removed
 }
+
+/** Darkest the launcher's dim layer goes: the screen always stays readable. */
+const val MAX_DIM = 70

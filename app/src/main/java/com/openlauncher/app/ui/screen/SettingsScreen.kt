@@ -556,24 +556,24 @@ fun SettingsScreen(
 
             SettingsDivider()
 
-            // Owner 2026-12-10: Brightness is one row with a dialog, like Logs
+            // Owner 2026-12-10: one row with a dialog, like Logs; dims the launcher only, never the backlight
             var brightnessOpen by remember { mutableStateOf(false) }
-            fun pct(v: Int) = if (v < 0) "system" else "$v%"
+            fun pct(v: Int) = if (v <= 0) "off" else "$v%"
             SettingsButton(
-                label    = "Brightness",
-                sublabel = "Day ${pct(settings.dayBrightness)} · Night ${pct(settings.nightBrightness)}",
+                label    = "Dim launcher",
+                sublabel = "Day ${pct(settings.dayDim)} · Night ${pct(settings.nightDim)}",
                 icon     = Icons.Default.BrightnessMedium,
                 onClick  = { brightnessOpen = true }
             )
             if (brightnessOpen) LexDialog(
                 isDayMode = isDayMode,
-                title     = "BRIGHTNESS",
-                body      = "Launcher screen only. Off = the unit's own brightness.",
+                title     = "DIM LAUNCHER",
+                body      = "Darkens the launcher only. The screen's brightness stays the unit's own setting.",
                 onDismiss = { brightnessOpen = false },
                 content   = { _ -> Column {
-                    BrightnessSetting("Day Brightness", settings.dayBrightness) { onUpdate { copy(dayBrightness = it) } }
+                    DimSetting("Day", settings.dayDim) { onUpdate { copy(dayDim = it) } }
                     SettingsDivider()
-                    BrightnessSetting("Night Brightness", settings.nightBrightness) { onUpdate { copy(nightBrightness = it) } }
+                    DimSetting("Night", settings.nightDim) { onUpdate { copy(nightDim = it) } }
                 } }
             ) { d ->
                 Spacer(Modifier.weight(1f))
@@ -1259,31 +1259,23 @@ private fun SettingsSection(
     }
 }
 
-/** Launcher brightness for one theme: switch off = system default (-1), on = 5..100 %. */
+/** Launcher dim for one theme: 0 (off) .. MAX_DIM %, in 5 % steps. */
 @Composable
-private fun BrightnessSetting(label: String, value: Int, onChange: (Int) -> Unit) {
+private fun DimSetting(label: String, value: Int, onChange: (Int) -> Unit) {
     Column {
         SettingsRow(
             label    = label,
-            sublabel = if (value < 0) "System default" else "$value% — launcher screen only",
+            sublabel = if (value <= 0) "Off" else "$value% darker",
             icon     = Icons.Default.BrightnessMedium
-        ) {
-            Switch(
-                checked         = value >= 0,
-                onCheckedChange = { onChange(if (it) 50 else -1) },
-                colors          = switchColors()
-            )
-        }
-        if (value >= 0) {
-            Slider(
-                value         = value.toFloat(),
-                onValueChange = { onChange(it.roundToInt()) },
-                valueRange    = 5f..100f,
-                steps         = 18,
-                colors        = sliderColors(),
-                modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            )
-        }
+        ) {}
+        Slider(
+            value         = value.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            valueRange    = 0f..com.openlauncher.app.data.MAX_DIM.toFloat(),
+            steps         = com.openlauncher.app.data.MAX_DIM / 5 - 1,
+            colors        = sliderColors(),
+            modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        )
     }
 }
 
