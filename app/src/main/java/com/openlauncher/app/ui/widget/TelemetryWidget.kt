@@ -1,7 +1,6 @@
 package com.openlauncher.app.ui.widget
 
-import com.openlauncher.app.ui.theme.LocalStyle
-import com.openlauncher.app.ui.theme.or
+import com.openlauncher.app.ui.theme.LocalColors
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -47,12 +46,15 @@ fun TelemetryWidget(
     isEditing: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val subColor     = if (isDayMode) Color(0xFF888888) else LocalStyle.current.sub or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-    val ringColor    = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f)
-    val cardinalMain = if (isDayMode) Color(0xFF555555) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
-    val cardinalSub  = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
-    val arrowColor   = if (isDayMode) Color(0xFF222222) else MaterialTheme.colorScheme.onBackground
+    val x = LocalColors.current
+    val contentColor = x.fg
+    val subColor     = x.sub
+    val ringColor    = x.low
+    val cardinalMain = x.fg.copy(alpha = 0.7f)
+    val cardinalSub  = x.muted
+    val arrowColor   = x.fg
+    val pivotColor   = x.muted
+    val north        = x.red
 
     // Turn smoothly between ~1 Hz GPS headings, always the short way round
     // (going straight from 350° to 10° would spin 340° the wrong way).
@@ -71,7 +73,7 @@ fun TelemetryWidget(
     // A short tile (1x1, 2x1: ~190 dp tall on the 4x3 grid) squeezed the ring to ~60 dp, so
     // it gets a big arrow and the 16-point direction instead
     if (maxHeight < COMPACT_BELOW) CompactCompass(
-        location, bearing, rotation.value, onTap, contentColor, subColor, ringColor, arrowColor, isDayMode
+        location, bearing, rotation.value, onTap, contentColor, subColor, ringColor, arrowColor, north
     ) else
     Column(
         modifier = Modifier
@@ -179,7 +181,7 @@ fun TelemetryWidget(
 
                 // Hollow pivot circle
                 drawCircle(
-                    color  = Color(0xFF777777),
+                    color  = pivotColor,
                     radius = 3.dp.toPx(),
                     center = Offset(cx, cy),
                     style  = Stroke(width = 1.5.dp.toPx())
@@ -264,11 +266,10 @@ internal fun compassPoint(bearing: Float): Int = (Math.round(((bearing % 360f) +
 @Composable
 private fun CompactCompass(
     location: LocationData?, bearing: Float, rotation: Float, onTap: (() -> Unit)?,
-    contentColor: Color, subColor: Color, ringColor: Color, arrowColor: Color, isDayMode: Boolean
+    contentColor: Color, subColor: Color, ringColor: Color, arrowColor: Color, north: Color
 ) {
     val live = location != null && location.gps && location.speedMps >= com.openlauncher.app.util.LocationCompassManager.MIN_HEADING_SPEED_MPS
     val dim = if (live) 1f else 0.4f
-    val north = if (isDayMode) Color(0xFFD92D20) else Color(0xFFFF5A52)
     val point = compassPoint(bearing)
     Box(
         Modifier.fillMaxSize()

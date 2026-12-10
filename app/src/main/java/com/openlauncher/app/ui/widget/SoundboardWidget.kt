@@ -1,7 +1,9 @@
 package com.openlauncher.app.ui.widget
 
-import com.openlauncher.app.ui.theme.LocalStyle
-import com.openlauncher.app.ui.theme.or
+import com.openlauncher.app.ui.theme.LocalColors
+import com.openlauncher.app.ui.components.DialogSolid
+import com.openlauncher.app.ui.components.DialogText
+import com.openlauncher.app.ui.components.LexDialog
 import android.content.Intent
 import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,7 +34,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.openlauncher.app.data.SoundPadConfig
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -46,10 +47,11 @@ fun SoundboardWidget(
     modifier: Modifier = Modifier
 ) {
     val context      = LocalContext.current
-    val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val dimColor     = if (isDayMode) Color(0xFF888888) else LocalStyle.current.sub or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-    val borderColor  = if (isDayMode) LocalStyle.current.border or Color(0xFFE5E7EB) else LocalStyle.current.border or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f)
-    val padFill      = if (isDayMode) Color.Transparent else LocalStyle.current.btn or Color.Transparent
+    val x            = LocalColors.current
+    val contentColor = x.fg
+    val dimColor     = x.sub
+    val borderColor  = x.border
+    val padFill      = x.btn
 
     var activePadIndex by remember { mutableStateOf<Int?>(null) }
     var assigningIndex by remember { mutableStateOf<Int?>(null) }
@@ -131,7 +133,6 @@ fun SoundboardWidget(
         PadAssignDialog(
             pad = safePads[idx],
             accent = accent,
-            isDayMode = isDayMode,
             onDismiss = { assigningIndex = null },
             onSave = { updated ->
                 onUpdatePad(idx, updated)
@@ -145,16 +146,14 @@ fun SoundboardWidget(
 private fun PadAssignDialog(
     pad: SoundPadConfig,
     accent: Color,
-    isDayMode: Boolean,
     onDismiss: () -> Unit,
     onSave: (SoundPadConfig) -> Unit
 ) {
     val context    = LocalContext.current
-    val menuBg     = if (isDayMode) Color(0xFFF0F0F0) else MaterialTheme.colorScheme.background
-    val menuBorder = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f)
-    val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val dimColor   = if (isDayMode) Color(0xFF888888) else LocalStyle.current.sub or MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-    val fieldBorder = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
+    val x = LocalColors.current
+    val contentColor = x.fg
+    val dimColor   = x.sub
+    val fieldBorder = x.divider
 
     var labelText   by remember { mutableStateOf(pad.label) }
     var synthType   by remember { mutableStateOf(pad.synthType) }
@@ -169,25 +168,8 @@ private fun PadAssignDialog(
         labelText = f.name.substringAfter('-').substringBeforeLast('.')
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(menuBg)
-                .border(1.dp, menuBorder, RoundedCornerShape(6.dp))
-                .padding(18.dp)
-                .width(340.dp), // Fixed size: increased from 220dp to 340dp for landscape headunit displays
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                "ASSIGN PAD SOUND",
-                color = contentColor,
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
-            )
-
+    LexDialog(false, "ASSIGN PAD SOUND", "", onDismiss = onDismiss, content = { _ ->
+        Column(Modifier.width(304.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Label field
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("PAD LABEL", color = dimColor, fontSize = 7.sp, fontFamily = FontFamily.Monospace, letterSpacing = 1.5.sp)
@@ -306,45 +288,23 @@ private fun PadAssignDialog(
                     },
                     modifier = Modifier.fillMaxWidth().height(32.dp),
                     shape = RoundedCornerShape(2.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF884444)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF884444)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = x.red),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, x.red),
                     contentPadding = PaddingValues(0.dp)
                 ) {
-                    Text("CLEAR SOUND", color = Color(0xFF884444), fontSize = 7.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                    Text("CLEAR SOUND", color = x.red, fontSize = 7.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                 }
             }
-
-            // Save / Cancel row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f).height(32.dp),
-                    shape = RoundedCornerShape(2.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = dimColor),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, fieldBorder),
-                    contentPadding = PaddingValues(0.dp)
-                ) {
-                    Text("CANCEL", color = dimColor, fontSize = 7.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                }
-                Button(
-                    onClick = {
-                        onSave(SoundPadConfig(
-                            label     = labelText.trim().ifEmpty { pad.label },
-                            audioUri  = audioUri,
-                            synthType = synthType
-                        ))
-                    },
-                    modifier = Modifier.weight(1f).height(32.dp),
-                    shape = RoundedCornerShape(2.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent),
-                    contentPadding = PaddingValues(0.dp)
-                ) {
-                    Text("SAVE SOUND", color = if (isDayMode) Color.White else Color.Black, fontSize = 7.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                }
-            }
+        }
+    }) { d ->
+        Spacer(Modifier.weight(1f))
+        DialogText("CANCEL", d.muted, onDismiss)
+        DialogSolid("SAVE SOUND", d) {
+            onSave(SoundPadConfig(
+                label     = labelText.trim().ifEmpty { pad.label },
+                audioUri  = audioUri,
+                synthType = synthType
+            ))
         }
     }
 }
