@@ -34,14 +34,16 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.openlauncher.app.data.AppSettings
+import com.openlauncher.app.ui.theme.LocalColors
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun OnboardingScreen(
-    accent: Color,
+    @Suppress("UNUSED_PARAMETER") accent: Color,   // kept for MainActivity; colours come from LocalColors
     onComplete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = LocalColors.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -93,7 +95,7 @@ fun OnboardingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF070707))
+            .background(c.bg)
     ) {
         // Aesthetic glowing background orb
         Box(
@@ -103,7 +105,7 @@ fun OnboardingScreen(
                 .offset(x = 100.dp, y = 100.dp)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.15f), Color.Transparent),
+                        colors = listOf(c.accent.copy(alpha = 0.15f), Color.Transparent),
                         radius = 600f
                     )
                 )
@@ -117,7 +119,7 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .weight(0.4f)
                     .fillMaxHeight()
-                    .background(Color(0xFF0F0F0F))
+                    .background(c.surfaceDim)
                     .padding(32.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -125,7 +127,7 @@ fun OnboardingScreen(
                     Icon(
                         imageVector = Icons.Default.DirectionsCar,
                         contentDescription = null,
-                        tint = accent,
+                        tint = c.accent,
                         modifier = Modifier.size(44.dp)
                     )
                     Spacer(Modifier.height(8.dp))
@@ -133,13 +135,13 @@ fun OnboardingScreen(
                         text = "OPEN LAUNCHER",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = c.fg,
                         letterSpacing = 2.sp,
                         fontSize = 15.sp
                     )
                     Text(
                         text = "Designed for the dashboard",
-                        color = Color(0xFF666666),
+                        color = c.muted,
                         fontSize = 11.sp,
                         letterSpacing = 0.5.sp
                     )
@@ -155,7 +157,7 @@ fun OnboardingScreen(
 
                 Text(
                     text = "v${com.openlauncher.app.BuildConfig.VERSION_NAME}",
-                    color = Color(0xFF333333),
+                    color = c.muted,
                     fontSize = 9.sp,
                     letterSpacing = 1.sp
                 )
@@ -166,7 +168,7 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .width(1.dp)
                     .fillMaxHeight()
-                    .background(Color(0xFF1E1E1E))
+                    .background(c.line)
             )
 
             // ── Right content wizard ────────────────────────────────────────
@@ -191,8 +193,8 @@ fun OnboardingScreen(
                         label = "step_transition"
                     ) { step ->
                         when (step) {
-                            0 -> IntroStep(accent)
-                            1 -> LocationStep(accent, locationGranted, onGrant = {
+                            0 -> IntroStep()
+                            1 -> LocationStep(locationGranted, onGrant = {
                                 locationLauncher.launch(
                                     arrayOf(
                                         Manifest.permission.ACCESS_FINE_LOCATION,
@@ -200,12 +202,12 @@ fun OnboardingScreen(
                                     )
                                 )
                             })
-                            2 -> MediaStep(accent, mediaGranted, onGrant = {
+                            2 -> MediaStep(mediaGranted, onGrant = {
                                 runCatching {
                                     context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                                 }
                             })
-                            3 -> FinalStep(accent, onSetDefault = {
+                            3 -> FinalStep(onSetDefault = {
                                 runCatching {
                                     context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                                 }
@@ -229,9 +231,9 @@ fun OnboardingScreen(
                             shape = RoundedCornerShape(4.dp),
                             modifier = Modifier.height(44.dp)
                         ) {
-                            Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF888888), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.ArrowBack, null, tint = c.muted, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("BACK", color = Color(0xFF888888), fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Text("BACK", color = c.muted, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         }
                     } else {
                         Spacer(Modifier.width(1.dp))
@@ -266,12 +268,12 @@ fun OnboardingScreen(
                                 }
                             },
                             shape = RoundedCornerShape(4.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            colors = ButtonDefaults.buttonColors(containerColor = c.accent),
                             modifier = Modifier.height(44.dp)
                         ) {
-                            Text(nextButtonLabel, color = Color.Black, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+                            Text(nextButtonLabel, color = c.onAccent, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
                             Spacer(Modifier.width(8.dp))
-                            Icon(nextButtonIcon, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                            Icon(nextButtonIcon, null, tint = c.onAccent, modifier = Modifier.size(16.dp))
                         }
                     } else {
                         OutlinedButton(
@@ -279,13 +281,13 @@ fun OnboardingScreen(
                                 currentStep++
                             },
                             shape = RoundedCornerShape(4.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, c.accent.copy(alpha = 0.5f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = c.fg),
                             modifier = Modifier.height(44.dp)
                         ) {
-                            Text(nextButtonLabel, color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+                            Text(nextButtonLabel, color = c.fg, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
                             Spacer(Modifier.width(8.dp))
-                            Icon(nextButtonIcon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(nextButtonIcon, null, tint = c.fg, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -296,12 +298,13 @@ fun OnboardingScreen(
 
 @Composable
 private fun StepItem(stepIndex: Int, title: String, currentStep: Int) {
+    val c = LocalColors.current
     val active = stepIndex == currentStep
     val completed = stepIndex < currentStep
     val tint = when {
-        active -> MaterialTheme.colorScheme.primary
-        completed -> Color(0xFF44AA44)
-        else -> Color(0xFF333333)
+        active -> c.accent
+        completed -> c.green
+        else -> c.ctl
     }
 
     Row(
@@ -325,7 +328,7 @@ private fun StepItem(stepIndex: Int, title: String, currentStep: Int) {
         Text(
             text = title,
             fontSize = 11.sp,
-            color = if (active) Color.White else Color(0xFF666666),
+            color = if (active) c.fg else c.muted,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
             letterSpacing = 0.5.sp
         )
@@ -333,19 +336,20 @@ private fun StepItem(stepIndex: Int, title: String, currentStep: Int) {
 }
 
 @Composable
-private fun IntroStep(accent: Color) {
+private fun IntroStep() {
+    val c = LocalColors.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             text = "WELCOME TO OPEN LAUNCHER",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = accent,
+            color = c.accent,
             letterSpacing = 2.sp,
             fontSize = 20.sp
         )
         Text(
             text = "A clean, modern landscape dashboard designed to be the ultimate companion for your car's screen.",
-            color = Color(0xFFAAAAAA),
+            color = c.sub,
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
@@ -361,19 +365,20 @@ private fun IntroStep(accent: Color) {
 }
 
 @Composable
-private fun LocationStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit) {
+private fun LocationStep(isGranted: Boolean, onGrant: () -> Unit) {
+    val c = LocalColors.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             text = "TELEMETRY & WEATHER",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = accent,
+            color = c.accent,
             letterSpacing = 2.sp,
             fontSize = 20.sp
         )
         Text(
             text = "To compute your real-time speed, compass bearing, altitude telemetry, and update local weather conditions, Open Launcher requires high-precision GPS services.",
-            color = Color(0xFFAAAAAA),
+            color = c.sub,
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
@@ -384,7 +389,7 @@ private fun LocationStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit)
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(4.dp))
-                .background(if (isGranted) Color(0xFF0F1E10) else Color(0xFF1E1010))
+                .background(if (isGranted) c.green.copy(alpha = 0.12f) else c.redDim)
                 .padding(16.dp)
         ) {
             Row(
@@ -394,19 +399,19 @@ private fun LocationStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit)
                 Icon(
                     imageVector = if (isGranted) Icons.Default.CheckCircle else Icons.Default.Cancel,
                     contentDescription = null,
-                    tint = if (isGranted) Color(0xFF44AA44) else Color(0xFFDD5555),
+                    tint = if (isGranted) c.green else c.red,
                     modifier = Modifier.size(24.dp)
                 )
                 Column {
                     Text(
                         text = if (isGranted) "Permission Granted" else "Permission Required",
-                        color = Color.White,
+                        color = c.fg,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = if (isGranted) "GPS telemetry is active and ready." else "Telemetry is currently disabled.",
-                        color = Color(0xFF888888),
+                        color = c.muted,
                         fontSize = 11.sp
                     )
                 }
@@ -418,31 +423,32 @@ private fun LocationStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit)
             Button(
                 onClick = onGrant,
                 shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accent),
+                colors = ButtonDefaults.buttonColors(containerColor = c.accent),
                 modifier = Modifier.height(44.dp)
             ) {
-                Icon(Icons.Default.LocationOn, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.LocationOn, null, tint = c.onAccent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("GRANT ACCESS", color = Color.Black, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+                Text("GRANT ACCESS", color = c.onAccent, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
             }
         }
     }
 }
 
 @Composable
-private fun MediaStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit) {
+private fun MediaStep(isGranted: Boolean, onGrant: () -> Unit) {
+    val c = LocalColors.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             text = "MEDIA INTEGRATION",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = accent,
+            color = c.accent,
             letterSpacing = 2.sp,
             fontSize = 20.sp
         )
         Text(
             text = "To capture live album art, track info, progress bars, and provide playback control from your dashboard cards, Open Launcher listens to active media notifications.",
-            color = Color(0xFFAAAAAA),
+            color = c.sub,
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
@@ -453,7 +459,7 @@ private fun MediaStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(4.dp))
-                .background(if (isGranted) Color(0xFF0F1E10) else Color(0xFF1E1010))
+                .background(if (isGranted) c.green.copy(alpha = 0.12f) else c.redDim)
                 .padding(16.dp)
         ) {
             Row(
@@ -463,19 +469,19 @@ private fun MediaStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit) {
                 Icon(
                     imageVector = if (isGranted) Icons.Default.CheckCircle else Icons.Default.Cancel,
                     contentDescription = null,
-                    tint = if (isGranted) Color(0xFF44AA44) else Color(0xFFDD5555),
+                    tint = if (isGranted) c.green else c.red,
                     modifier = Modifier.size(24.dp)
                 )
                 Column {
                     Text(
                         text = if (isGranted) "Notification Access Granted" else "Notification Access Required",
-                        color = Color.White,
+                        color = c.fg,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = if (isGranted) "Music player widget is connected." else "Now Playing dashboard will remain inactive.",
-                        color = Color(0xFF888888),
+                        color = c.muted,
                         fontSize = 11.sp
                     )
                 }
@@ -487,31 +493,32 @@ private fun MediaStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit) {
             Button(
                 onClick = onGrant,
                 shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accent),
+                colors = ButtonDefaults.buttonColors(containerColor = c.accent),
                 modifier = Modifier.height(44.dp)
             ) {
-                Icon(Icons.Default.VolumeUp, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.VolumeUp, null, tint = c.onAccent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("ENABLE MEDIA LISTENER", color = Color.Black, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+                Text("ENABLE MEDIA LISTENER", color = c.onAccent, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
             }
         }
     }
 }
 
 @Composable
-private fun FinalStep(accent: Color, onSetDefault: () -> Unit) {
+private fun FinalStep(onSetDefault: () -> Unit) {
+    val c = LocalColors.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             text = "READY FOR THE ROAD!",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = accent,
+            color = c.accent,
             letterSpacing = 2.sp,
             fontSize = 20.sp
         )
         Text(
             text = "You are all set up and ready to go. You can set Open Launcher as your default home app so it launches automatically whenever you start your vehicle.",
-            color = Color(0xFFAAAAAA),
+            color = c.sub,
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
@@ -521,26 +528,27 @@ private fun FinalStep(accent: Color, onSetDefault: () -> Unit) {
         Button(
             onClick = onSetDefault,
             shape = RoundedCornerShape(4.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E1E1E)),
+            colors = ButtonDefaults.buttonColors(containerColor = c.btn),
             modifier = Modifier.height(44.dp)
         ) {
-            Icon(Icons.Default.Home, null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(Icons.Default.Home, null, tint = c.fg, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text("SET AS DEFAULT", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+            Text("SET AS DEFAULT", color = c.fg, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
         }
     }
 }
 
 @Composable
 private fun BulletItem(icon: ImageVector, title: String, desc: String) {
+    val c = LocalColors.current
     Row(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), modifier = Modifier.size(18.dp).padding(top = 2.dp))
+        Icon(icon, null, tint = c.accent.copy(alpha = 0.7f), modifier = Modifier.size(18.dp).padding(top = 2.dp))
         Column {
-            Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
-            Text(desc, color = Color(0xFF888888), fontSize = 11.sp, lineHeight = 16.sp)
+            Text(title, color = c.fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            Text(desc, color = c.muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
