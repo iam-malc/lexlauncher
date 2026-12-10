@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openlauncher.app.ui.theme.LexColors
 import com.openlauncher.app.ui.theme.LexShape
+import com.openlauncher.app.ui.theme.LexText
 import com.openlauncher.app.ui.theme.LocalColors
 
 /** The launcher's one dialog look (owner 2026-12-10: one of each part). Colours come from the role table. */
@@ -69,8 +70,8 @@ fun LexDialog(
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(title, color = c.fg, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-            if (body.isNotEmpty()) Text(body, color = c.sub, fontSize = 10.sp, lineHeight = 16.sp)
+            Text(title, color = c.fg, fontSize = LexText.Title, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            if (body.isNotEmpty()) Text(body, color = c.sub, fontSize = LexText.Title, lineHeight = 18.sp)
             content(c)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { buttons(c) }
         }
@@ -79,7 +80,7 @@ fun LexDialog(
 
 @Composable
 fun DialogText(text: String, color: Color, onClick: () -> Unit) {
-    TextButton(onClick = onClick) { Text(text, color = color, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
+    TextButton(onClick = onClick) { Text(text, color = color, fontSize = LexText.Title, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
@@ -90,7 +91,7 @@ fun DialogSolid(text: String, c: DialogColors, enabled: Boolean = true, onClick:
         shape   = LexShape.Inset,
         colors  = ButtonDefaults.buttonColors(containerColor = c.solid, contentColor = c.onSolid,
             disabledContainerColor = c.muted.copy(alpha = 0.25f), disabledContentColor = c.muted)
-    ) { Text(text, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
+    ) { Text(text, fontSize = LexText.Title, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold) }
 }
 
 /**
@@ -102,7 +103,7 @@ fun LexMenu(onDismiss: () -> Unit, rows: @Composable ColumnScope.() -> Unit) {
     val x = LocalColors.current
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(220.dp).clip(LexShape.Dialog).background(x.surface)
+            Modifier.width(260.dp).clip(LexShape.Dialog).background(x.surface)
                 .border(x.borderWidth, x.border, LexShape.Dialog).padding(vertical = 4.dp)
         ) {
             rows()
@@ -123,7 +124,7 @@ fun MenuRow(label: String, icon: ImageVector, first: Boolean = false, on: Boolea
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-        Text(label, color = tint, fontSize = 10.sp, letterSpacing = 1.sp)
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Text(label, color = tint, fontSize = LexText.Title, letterSpacing = 1.sp)
     }
 }

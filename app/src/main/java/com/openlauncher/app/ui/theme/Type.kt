@@ -49,3 +49,21 @@ fun launcherTypography(bold: Boolean, scale: Float, fontFamily: FontFamily = Fon
         labelSmall     = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Medium, fontSize = (11 * scale).sp),
     )
 }
+
+/**
+ * The one text-size table (owner 2026-12-10). Every Text size uses one of these; TextSizeLiteralTest fails the
+ * build on a size written anywhere else unless the line says `// fixed: <reason>`. Tiles still shrink/grow to fit
+ * (ShrinkToFit, trip grow) and Settings → Text size scales everything on top.
+ * Outside tiles (dialogs, menus, Settings) nothing is smaller than [Small].
+ */
+object LexText {
+    val Foot    = 6.sp    // tile footnotes ("since 09:22", status)
+    val Label   = 7.sp    // tile headers (SPEED, TRIP), units, labels inside tiles
+    val Small   = 9.sp    // chips, small buttons, values in busy tiles, field labels in dialogs, Settings explainers
+    val Body    = 11.sp   // body text in tiles
+    val Title   = 13.sp   // Settings rows, menu rows, dialog titles, text and buttons
+    val Heading = 16.sp   // headings, mid-size values
+    val Value   = 22.sp   // tile values
+    val Big     = 30.sp   // large tile numbers
+    val Display = 44.sp   // clock, speed
+}
