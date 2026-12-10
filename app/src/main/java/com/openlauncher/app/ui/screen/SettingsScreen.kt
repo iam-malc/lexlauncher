@@ -43,6 +43,7 @@ import com.openlauncher.app.data.gridRows
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.ui.theme.or
+import androidx.compose.ui.graphics.luminance
 import com.openlauncher.app.ui.theme.LocalDayMode
 import com.openlauncher.app.util.SunriseSunset
 import kotlinx.coroutines.launch
@@ -562,11 +563,30 @@ fun SettingsScreen(
 
             SettingsDivider()
 
-            BrightnessSetting("Day Brightness", settings.dayBrightness, accent) { onUpdate { copy(dayBrightness = it) } }
-
-            SettingsDivider()
-
-            BrightnessSetting("Night Brightness", settings.nightBrightness, accent) { onUpdate { copy(nightBrightness = it) } }
+            // Owner 2026-12-10: Brightness is one row with a dialog, like Logs
+            var brightnessOpen by remember { mutableStateOf(false) }
+            fun pct(v: Int) = if (v < 0) "system" else "$v%"
+            SettingsButton(
+                label    = "Brightness",
+                sublabel = "Day ${pct(settings.dayBrightness)} · Night ${pct(settings.nightBrightness)}",
+                icon     = Icons.Default.BrightnessMedium,
+                accent   = accent,
+                onClick  = { brightnessOpen = true }
+            )
+            if (brightnessOpen) LexDialog(
+                isDayMode = isDayMode,
+                title     = "BRIGHTNESS",
+                body      = "Launcher screen only. Off = the unit's own brightness.",
+                onDismiss = { brightnessOpen = false },
+                content   = { _ -> Column {
+                    BrightnessSetting("Day Brightness", settings.dayBrightness, accent) { onUpdate { copy(dayBrightness = it) } }
+                    SettingsDivider()
+                    BrightnessSetting("Night Brightness", settings.nightBrightness, accent) { onUpdate { copy(nightBrightness = it) } }
+                } }
+            ) { c ->
+                Spacer(Modifier.weight(1f))
+                DialogSolid("DONE", c) { brightnessOpen = false }
+            }
 
             SettingsDivider()
 
@@ -1144,9 +1164,9 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Box(
-                                Modifier.size(12.dp).border(1.5.dp, if (on) c.fg else c.muted, CircleShape),
+                                Modifier.size(12.dp).border(1.5.dp, if (on) c.solid else c.muted, CircleShape),
                                 contentAlignment = Alignment.Center
-                            ) { if (on) Box(Modifier.size(6.dp).clip(CircleShape).background(c.fg)) }
+                            ) { if (on) Box(Modifier.size(6.dp).clip(CircleShape).background(c.solid)) }
                             Text(backupDay(b), color = c.fg, fontSize = 11.sp)
                             Text(if (b.auto) "BEFORE RESET" else "MANUAL", color = c.muted, fontSize = 9.sp, letterSpacing = 1.sp)
                         }
@@ -1395,15 +1415,17 @@ private fun fontDisplayName(font: AppFont): String = when (font) {
 
 // ── Launcher-style dialog (same look as the tile-size dialog on Home) ─────────
 
-internal class DialogColors(day: Boolean) {
-    val bg       = if (day) Color(0xFFFFFFFF) else Color(0xFF0C0C0C)
-    val border   = if (day) Color(0xFFDDE1E5) else Color(0xFF1E1E1E)
-    val fg       = if (day) Color(0xFF111111) else Color(0xFFE6E6E6)
-    val sub      = if (day) Color(0xFF495057) else Color(0xFF8A8A8A)
-    val muted    = if (day) Color(0xFF6C757D) else Color(0xFF777777)
+// Owner 2026-12-10: dialog buttons follow the Style preset (Black's tokens are unset = today's colours)
+internal class DialogColors(day: Boolean, st: com.openlauncher.app.ui.theme.StyleTokens = com.openlauncher.app.ui.theme.StyleTokens()) {
+    val bg       = if (day) Color(0xFFFFFFFF) else st.tile or Color(0xFF0C0C0C)
+    val border   = st.border or (if (day) Color(0xFFDDE1E5) else Color(0xFF1E1E1E))
+    val fg       = if (day) Color(0xFF111111) else st.fg or Color(0xFFE6E6E6)
+    val sub      = if (day) Color(0xFF495057) else st.sub or Color(0xFF8A8A8A)
+    val muted    = if (day) Color(0xFF6C757D) else st.sub or Color(0xFF777777)
     val red      = if (day) Color(0xFFD92D20) else Color(0xFFFF5A52)
-    val solid    = if (day) Color(0xFF111111) else Color.White
-    val onSolid  = if (day) Color.White else Color.Black
+    val solid    = st.accent or (if (day) Color(0xFF111111) else Color.White)
+    // same 0.179 split as Theme.kt's onPrimary
+    val onSolid  = if (solid.luminance() > 0.179f) Color.Black else Color.White
     val selected = if (day) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.05f)
 }
 
@@ -1416,7 +1438,8 @@ internal fun LexDialog(
     content: @Composable (DialogColors) -> Unit = {},
     buttons: @Composable RowScope.(DialogColors) -> Unit
 ) {
-    val c = remember(isDayMode) { DialogColors(isDayMode) }
+    val st = com.openlauncher.app.ui.theme.LocalStyle.current
+    val c = remember(isDayMode, st) { DialogColors(isDayMode, st) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier

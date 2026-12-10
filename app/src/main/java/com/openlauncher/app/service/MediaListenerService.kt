@@ -182,7 +182,9 @@ class MediaListenerService : NotificationListenerService() {
             val m = c.metadata
             val key = m?.getString(MediaMetadata.METADATA_KEY_TITLE) to c.playbackState?.position
             val prev = lastSeen.put(c.sessionToken, key)
-            if (prev != null && prev != key && c.playbackState?.state == PlaybackState.STATE_PLAYING)
+            // own title only: an untitled leaked com.tw.bt session sits at PLAYING with a position that ticks
+            // forever (#663a, 2026-12-10 12:52:45); counting it ranked Bluetooth behind paused Music
+            if (prev != null && prev != key && c.playbackState?.state == PlaybackState.STATE_PLAYING && m != null && hasTitle(m))
                 movedAt[c.sessionToken] = now
         }
         lastSeen.keys.retainAll(tokens); movedAt.keys.retainAll(tokens)
