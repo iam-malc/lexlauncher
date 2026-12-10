@@ -10,7 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.openlauncher.app.ui.theme.LexShape
 import androidx.compose.material3.Text
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -271,12 +271,12 @@ private fun BarGauge(
             )
         }
         Spacer(Modifier.height(3.dp))
-        val barBorder = if (x.day) Modifier.border(0.5.dp, x.fg.copy(alpha = 0.08f), RoundedCornerShape(2.dp)) else Modifier
+        val barBorder = if (x.day) Modifier.border(0.5.dp, x.fg.copy(alpha = 0.08f), LexShape.Bar) else Modifier // fixed: day-only hairline edge on the level bar, not an object outline
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(LexShape.Bar)
                 .background(trackColor)
                 .then(barBorder)
         ) {

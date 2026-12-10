@@ -7,8 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.openlauncher.app.ui.theme.LexShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -102,7 +101,7 @@ fun TripTrackerWidget(
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(3) { i ->
                     Box(
-                        Modifier.size(5.dp).clip(CircleShape)
+                        Modifier.size(5.dp).clip(LexShape.Pill)
                             .background(if (i == pager.currentPage) c.fg.copy(alpha = 0.8f) else c.fg.copy(alpha = 0.2f))
                     )
                 }
@@ -115,7 +114,7 @@ fun TripTrackerWidget(
                     fontSize = 7.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(LexShape.Chip)
                         .clickable(enabled = !isEditing) {
                             if (confirmReset) {
                                 TripMeter.reset(journeyToo = pager.currentPage == 0, totalToo = pager.currentPage == 1)
@@ -162,7 +161,7 @@ private fun TripPage(
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             times.forEachIndexed { i, (k, v) ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(1.5.dp)).background(splitColor(i, c)))
+                                    Box(Modifier.size(6.dp).clip(LexShape.Bar).background(splitColor(i, c)))
                                     Label(k, c, modifier = Modifier.weight(1f))
                                     Value(v, 10.sp, c)
                                 }
@@ -251,7 +250,7 @@ private fun TripPage(
 @Composable
 private fun SplitBar(t: TripMeter.Trip, heightDp: Float, c: LcdColors) {
     val parts = listOf(t.movingS, t.idlingS, t.parkedS)
-    Row(Modifier.fillMaxWidth().height(heightDp.dp).clip(RoundedCornerShape(1.5.dp)), horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
+    Row(Modifier.fillMaxWidth().height(heightDp.dp).clip(LexShape.Bar), horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
         if (parts.sum() <= 0) Box(Modifier.fillMaxSize().background(c.ghost))
         else parts.forEachIndexed { i, s ->
             if (s > 0) Box(Modifier.weight(s.toFloat()).fillMaxHeight().background(splitColor(i, c)))
@@ -319,8 +318,8 @@ private fun LcdPanel(c: LcdColors, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(6.dp))
-            .border(1.dp, c.border, RoundedCornerShape(6.dp))
+            .clip(LexShape.Inset)
+            .border(LocalColors.current.borderWidth, c.border, LexShape.Inset)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         content = content

@@ -14,7 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.openlauncher.app.ui.theme.LexShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
@@ -86,11 +86,11 @@ fun SoundboardWidget(
                             .weight(1f)
                             .fillMaxHeight()
                             .border(
-                                1.dp,
+                                x.borderWidth,
                                 if (isActive) accent else borderColor,
-                                RoundedCornerShape(3.dp)
+                                LexShape.Chip
                             )
-                            .clip(RoundedCornerShape(3.dp))
+                            .clip(LexShape.Chip)
                             .background(if (isActive) accent.copy(alpha = 0.12f) else padFill)
                             .then(
                                 if (!isEditing) Modifier.combinedClickable(
@@ -185,7 +185,7 @@ private fun PadAssignDialog(
                     cursorBrush = SolidColor(accent),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, fieldBorder, RoundedCornerShape(2.dp))
+                        .border(x.borderWidth, fieldBorder, LexShape.Bar)
                         .padding(horizontal = 8.dp, vertical = 6.dp)
                 )
             }
@@ -209,8 +209,8 @@ private fun PadAssignDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(28.dp)
-                                .border(1.dp, if (active) accent else fieldBorder, RoundedCornerShape(3.dp))
-                                .clip(RoundedCornerShape(3.dp))
+                                .border(x.borderWidth, if (active) accent else fieldBorder, LexShape.Chip)
+                                .clip(LexShape.Chip)
                                 .background(if (active) accent.copy(alpha = 0.12f) else Color.Transparent)
                                 .clickable { 
                                     synthType = type
@@ -241,9 +241,9 @@ private fun PadAssignDialog(
                     OutlinedButton(
                         onClick = filePicker,
                         modifier = Modifier.weight(1f).height(30.dp),
-                        shape = RoundedCornerShape(2.dp),
+                        shape = LexShape.Bar,
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (audioUri.isNotEmpty()) accent else fieldBorder),
+                        border = androidx.compose.foundation.BorderStroke(x.borderWidth, if (audioUri.isNotEmpty()) accent else fieldBorder),
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
                         Icon(Icons.Default.AudioFile, null, tint = accent, modifier = Modifier.size(12.dp))
@@ -287,9 +287,9 @@ private fun PadAssignDialog(
                         ))
                     },
                     modifier = Modifier.fillMaxWidth().height(32.dp),
-                    shape = RoundedCornerShape(2.dp),
+                    shape = LexShape.Bar,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = x.red),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, x.red),
+                    border = androidx.compose.foundation.BorderStroke(x.borderWidth, x.red),
                     contentPadding = PaddingValues(0.dp)
                 ) {
                     Text("CLEAR SOUND", color = x.red, fontSize = 7.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
