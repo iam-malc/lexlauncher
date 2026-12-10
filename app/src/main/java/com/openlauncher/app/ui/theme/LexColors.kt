@@ -88,7 +88,8 @@ fun colorsFor(preset: StylePreset, day: Boolean): LexColors {
     val bg = t.bg or b.bg
     return b.copy(
         bg = bg, bgEnd = t.bgEnd or bg, radial = t.radial,
-        surface = t.tile or b.surface, btn = t.btn or b.btn,
+        // presets' btn is their darkest panel tone, so insets take it too (Nav 2026-12-10: Factory blue insets stayed #0C0C0C)
+        surface = t.tile or b.surface, surfaceDim = t.btn or b.surfaceDim, btn = t.btn or b.btn,
         line = t.line or b.line, divider = t.divider or b.divider,
         border = t.border or b.border, borderWidth = if (t.border != Color.Unspecified) t.borderWidth else b.borderWidth,
         fg = t.fg or b.fg, sub = t.sub or b.sub, icon = t.icon or b.icon, ctl = t.ctl or b.ctl,
