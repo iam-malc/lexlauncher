@@ -95,7 +95,8 @@ fun colorsFor(preset: StylePreset, day: Boolean): LexColors {
         fg = t.fg or b.fg, sub = t.sub or b.sub, icon = t.icon or b.icon, ctl = t.ctl or b.ctl,
         accent = accent, onAccent = if (accent.luminance() > 0.179f) Color.Black else Color.White,
         sel = t.sel or b.sel, selFg = t.selFg or b.selFg,
-        low = t.low or b.low, mid = t.mid or b.mid, gauge = t.gauge or b.gauge,
+        // gauge follows the accent unless a style sets one (presets set no day gauge; Black: accent == gauge)
+        low = t.low or b.low, mid = t.mid or b.mid, gauge = t.gauge or accent,
     )
 }
 
