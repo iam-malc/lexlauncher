@@ -73,8 +73,10 @@ private val NIGHT_TOKENS = mapOf(
 private val DAY_TOKENS = mapOf(
     StylePreset.BLACK to StyleTokens(),
     StylePreset.GRAPHITE to StyleTokens(accent = c(0x46627C), border = c(0xB3C2D0), borderWidth = W15, sel = c(0xE1E7ED), selFg = c(0x181B1F)),
-    StylePreset.FACTORY_BLUE to StyleTokens(accent = c(0x1F5FBF), border = c(0x9DBDE6), borderWidth = W15, sel = c(0xDCE5F0), selFg = c(0x10203F)),
-    StylePreset.MIDNIGHT to StyleTokens(accent = c(0x2A5FD0), border = c(0xA9C1EA), borderWidth = W15, sel = c(0xDCE6F6), selFg = c(0x0A1220)),
+    // owner 2026-12-10: by day Factory blue and Midnight looked the same. Factory keeps its blue on a pale blue page
+    // (echoes its blue night background); Midnight goes deep navy on the grey page.
+    StylePreset.FACTORY_BLUE to StyleTokens(bg = c(0xE7EEF8), accent = c(0x1F5FBF), border = c(0x9DBDE6), borderWidth = W15, sel = c(0xDCE5F0), selFg = c(0x10203F)),
+    StylePreset.MIDNIGHT to StyleTokens(accent = c(0x1C3F86), border = c(0xA3B4D6), borderWidth = W15, sel = c(0xDDE3EF), selFg = c(0x10203F)),
     StylePreset.WARM to StyleTokens(accent = c(0x9A5210), border = c(0xDCC0A0), borderWidth = W15, sel = c(0xF1E4D4), selFg = c(0x1A1410)),
 )
 
