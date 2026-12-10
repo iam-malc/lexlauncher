@@ -150,12 +150,18 @@ class MediaListenerService : NotificationListenerService() {
 
         // Diagnostics: log the session list whenever it (or a state/title) changes
         val summary = sessions.joinToString(" | ") { c ->
-            "${c.packageName} state=${c.playbackState?.state} " +
+            "${c.packageName}#${sid(c)} state=${c.playbackState?.state} " +
                 "'${c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()}'"
         }
         if (summary != lastSummary) {
             lastSummary = summary
             android.util.Log.i(TAG, "sessions: ${summary.ifEmpty { "none" }}")
+        }
+        val sincePress = android.os.SystemClock.elapsedRealtime() - pressAt
+        if (sincePress < PRESS_LOG_MS) sessions.forEach { c ->
+            val ps = c.playbackState
+            android.util.Log.i(TAG, "press+${sincePress}ms: ${c.packageName}#${sid(c)}${if (c.sessionToken !in watched) " NEW" else ""} " +
+                "state=${ps?.state} pos=${ps?.position} upd=${ps?.lastPositionUpdateTime} '${c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()}'")
         }
 
         // Watch every session; drop callbacks for sessions that are gone.
@@ -240,7 +246,7 @@ class MediaListenerService : NotificationListenerService() {
             ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
             ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
         val ps = controller.playbackState
-        val isPlaying = ps?.state == PlaybackState.STATE_PLAYING
+        val isPlaying = hold.shown(controller.packageName, controller.sessionToken, trackKey(meta), ps?.state)
         val durationMs = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val trackSince = trackStart[controller.packageName]?.takeIf { it.first == trackKey(meta) }?.second ?: 0L
 
@@ -285,6 +291,21 @@ class MediaListenerService : NotificationListenerService() {
 
     private var lastSummary: String? = null
     private var lastRaw: String? = null
+    private val hold = PlayHold()
+    private var pressAt = -PRESS_LOG_MS
+
+    private fun sid(c: MediaController) = "%04x".format(c.sessionToken.hashCode() and 0xffff)
+
+    private fun onOwnPlayPause() {
+        pressAt = android.os.SystemClock.elapsedRealtime()
+        val np = _nowPlaying.value
+        val c = activeController
+        if (np != null && c != null) {
+            hold.press(c.packageName, c.sessionToken, trackKey(titledMeta(c)), c.playbackState?.state, np.isPlaying)
+            android.util.Log.i(TAG, "play/pause sent: show ${if (np.isPlaying) "paused" else "playing"} until ${c.packageName} really changes state or track")
+        }
+        refreshNowPlaying()
+    }
 
     companion object {
         private const val TAG = "LexMedia"
@@ -294,6 +315,10 @@ class MediaListenerService : NotificationListenerService() {
 
         @Volatile private var instance: MediaListenerService? = null
         fun requestRefresh() { instance?.refreshNowPlaying() }
+        private const val PRESS_LOG_MS = 3_000L
+
+        /** TopWay accepted our play/pause (TwCommand, main thread): flip the shown state now. See [PlayHold]. */
+        fun notePlayPauseSent() { instance?.onOwnPlayPause() }
 
         private var lastToggleMs = 0L
 
@@ -354,3 +379,33 @@ internal fun perApp(pkgs: List<String>, moved: List<Long>): List<Int> =
     pkgs.indices.groupBy { pkgs[it] }.values
         .map { idx -> idx.maxByOrNull { moved[it] }?.takeIf { moved[it] > 0 } ?: idx.first() }
         .sorted()
+
+/**
+ * The shown playing/paused state after our own play/pause press (12-10 log, lexus.64): com.tw.bt's
+ * titled session re-pushes PLAYING after every btPlayMusic, pauses included, while the real state
+ * lands on untitled sessions it creates or toggles (one created already PLAYING on a pause). So
+ * after a press the shown state flips and holds until the session shown at the press really changes
+ * state (differs from its state then), the track or app changes, or another press flips it. Another
+ * session of the same app on the same track keeps the hold: it may be one of com.tw.bt's leaked ones.
+ * ponytail: no timeout. com.tw.bt pushes only on presses and track changes, so a timeout would
+ * fall back to its stale PLAYING. Ceiling: a press TopWay accepts but the phone ignores stays wrong
+ * until the next change. Steering-wheel and phone presses aren't ours and don't hold.
+ */
+internal class PlayHold {
+    private var held: Boolean? = null
+    private var pkg: String? = null
+    private var session: Any? = null
+    private var track: String? = null
+    private var base: Int? = null
+
+    fun press(pkg: String, session: Any?, track: String?, state: Int?, shownNow: Boolean) {
+        held = !shownNow; this.pkg = pkg; this.session = session; this.track = track; base = state
+    }
+
+    fun shown(pkg: String, session: Any?, track: String?, state: Int?): Boolean {
+        val h = held
+        if (h != null && pkg == this.pkg && track == this.track && (session != this.session || state == base)) return h
+        held = null
+        return state == PlaybackState.STATE_PLAYING
+    }
+}

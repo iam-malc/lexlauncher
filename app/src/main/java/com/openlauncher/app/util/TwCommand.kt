@@ -52,6 +52,8 @@ object TwCommand {
                 }.onFailure { Log.w(TAG, "code $code failed", it) }.isSuccess
                 Log.i(TAG, "code $code${if (arg != null) "($arg)" else ""} -> ${if (ok) "ok" else "failed"}")
                 runCatching { app.unbindService(this) }
+                // the shown state follows our press, not com.tw.bt's stale session (MediaListenerService.PlayHold)
+                if (ok && code == BT_PLAY_PAUSE) com.openlauncher.app.service.MediaListenerService.notePlayPauseSent()
                 done(ok)
             }
             override fun onServiceDisconnected(name: ComponentName) {}
