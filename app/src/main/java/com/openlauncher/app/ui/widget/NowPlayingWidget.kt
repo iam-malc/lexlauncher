@@ -732,16 +732,15 @@ private fun StandardMinimalPlayer(
                             Icon(Icons.Default.SkipNext, "Next", tint = currentIconColor, modifier = Modifier.size(20.dp))
                         }
                         val half = vol.duck == 50
-                        // plain text, no pill; lit = full text colour with a short bar under it
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
+                        // plain text, centred in the same 28 dp box as mute so the two line up;
+                        // owner 2026-12-11: while lowered the text shrinks, as if the volume shrank
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier.align(Alignment.Bottom).size(width = 36.dp, height = 28.dp).alpha(if (vol.fresh) 1f else 0.35f)
                                 .clickable(enabled = vol.fresh && !isEditing) { duck.tap(50) }
                         ) {
-                            Text("50%", color = if (half) currentTextColor else currentIconColor, fontSize = LexText.Small, fontWeight = FontWeight.Bold)
-                            Box(Modifier.padding(top = 2.dp).size(width = 16.dp, height = 2.dp).clip(LexShape.Bar)
-                                .background(if (half) currentTextColor else Color.Transparent))
+                            Text("50%", color = if (half) currentTextColor else currentIconColor,
+                                fontSize = if (half) LexText.Label else LexText.Small, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
