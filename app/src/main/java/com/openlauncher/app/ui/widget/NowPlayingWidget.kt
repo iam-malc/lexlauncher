@@ -733,7 +733,7 @@ private fun StandardMinimalPlayer(
                         }
                         val half = vol.duck == 50
                         // plain text, centred in the same 28 dp box as mute so the two line up;
-                        // owner 2026-12-11: while lowered the text shrinks, as if the volume shrank
+                        // owner 2026-12-11: while lowered the text brightens, shrinks (as if the volume shrank) and gets a bar
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.align(Alignment.Bottom).size(width = 36.dp, height = 28.dp).alpha(if (vol.fresh) 1f else 0.35f)
@@ -741,6 +741,9 @@ private fun StandardMinimalPlayer(
                         ) {
                             Text("50%", color = if (half) currentTextColor else currentIconColor,
                                 fontSize = if (half) LexText.Label else LexText.Small, fontWeight = FontWeight.Bold)
+                            // lit: a short bar near the box's bottom edge; drawn apart from the text so the text stays level with mute
+                            if (half) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(width = 16.dp, height = 2.dp)
+                                .clip(LexShape.Bar).background(currentTextColor))
                         }
                     }
                 }
