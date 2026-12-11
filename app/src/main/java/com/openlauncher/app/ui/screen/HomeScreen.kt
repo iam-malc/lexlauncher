@@ -165,7 +165,7 @@ fun HomeScreen(
     onSetClockStyle: (ClockStyle) -> Unit,
     onSetVitalsAsBars: (Boolean) -> Unit = {},
     onSetSpeedometerDigitalOnly: (Boolean) -> Unit = {},
-    onUpdateSoundPad: (index: Int, pad: com.openlauncher.app.data.SoundPadConfig) -> Unit = { _, _ -> },
+    onSetSoundPads: (List<com.openlauncher.app.data.SoundPadConfig>) -> Unit = { },
     hardwareRadio: com.openlauncher.app.viewmodel.LauncherViewModel.HardwareRadioState? = null,
     onLaunchHardwareRadio: () -> Unit = {},
     onStopHardwareRadio: () -> Unit = {},
@@ -579,9 +579,11 @@ fun HomeScreen(
                         "SOUNDBOARD" -> SoundboardWidget(
                             pads      = settings.soundboardPads,
                             accent    = accent,
+                            spanX     = w.spanX,
+                            spanY     = w.spanY,
                             isDayMode = isDayMode,
                             isEditing = editMode,
-                            onUpdatePad = onUpdateSoundPad,
+                            onSetPads = onSetSoundPads,
                             modifier  = Modifier.fillMaxSize()
                         )
                         "NAVIGATE" -> NavigateWidget(

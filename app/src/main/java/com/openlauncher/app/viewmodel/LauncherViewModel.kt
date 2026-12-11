@@ -344,16 +344,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun updateSoundboardPad(index: Int, pad: SoundPadConfig) {
-        updateSettings {
-            // Persisted lists from older versions may be shorter than the 6 pads
-            // the widget displays — pad before assigning to avoid IndexOutOfBounds
-            val padded = soundboardPads.toMutableList()
-            while (padded.size <= index) padded.add(SoundPadConfig("+", synthType = ""))
-            padded[index] = pad
-            copy(soundboardPads = padded)
-        }
-    }
+    fun setSoundboardPads(pads: List<SoundPadConfig>) = updateSettings { copy(soundboardPads = pads) }
 
     private fun freeCellIn(
         layout: List<com.openlauncher.app.data.WidgetConfig>,
