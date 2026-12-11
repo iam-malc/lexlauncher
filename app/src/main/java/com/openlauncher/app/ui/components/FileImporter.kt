@@ -83,7 +83,7 @@ fun rememberFileImporter(
             title = "Choose a file",
             body = when {
                 list == null -> "Looking on the USB stick…"
-                list.isEmpty() -> "No ${extensions.joinToString("/")} files found on the USB stick or in Download, Pictures, Music or DCIM."
+                list.isEmpty() -> "No ${extensions.joinToString("/")} files found on the USB stick or the unit's storage, folders included."
                 else -> ""
             },
             onDismiss = { showList = false },
@@ -119,18 +119,24 @@ fun rememberFileImporter(
     }
 }
 
-/** Matching files at the top of each USB/SD volume and in the usual shared folders. */
+/** Matching files on each USB/SD volume and in the unit's shared storage, folders included (owner 2026-12-11). */
 private fun candidateFiles(extensions: Set<String>): List<File> {
     val volumes = File("/storage").listFiles().orEmpty().filter { it.name != "emulated" && it.name != "self" }
     @Suppress("DEPRECATION") val shared = Environment.getExternalStorageDirectory()
-    val dirs = volumes + shared + listOf("Download", "Pictures", "Music", "DCIM").map { File(shared, it) }
-    return dirs.flatMap { d ->
-        d.listFiles().orEmpty().filter {
-            // "._name" files are macOS metadata, not the real file
-            it.isFile && !it.name.startsWith(".") && it.extension.lowercase() in extensions
-        }
-    }.sortedBy { it.name.lowercase() }
+    return findFiles(volumes + shared, extensions)
 }
+
+/**
+ * Files with one of [extensions] under [roots], up to [maxDepth] folders down (Music/Artist/Album/x.mp3 = 3).
+ * Skips dot files and folders ("._name" is macOS metadata; .Trashes, .Spotlight-V100) and Android/ (app data).
+ */
+internal fun findFiles(roots: List<File>, extensions: Set<String>, maxDepth: Int = 4): List<File> =
+    roots.flatMap { root ->
+        root.walkTopDown().maxDepth(maxDepth)
+            .onEnter { it == root || !(it.name.startsWith(".") || it.name == "Android") }
+            .filter { it.isFile && !it.name.startsWith(".") && it.extension.lowercase() in extensions }
+            .toList()
+    }.distinctBy { it.absolutePath }.sortedBy { it.name.lowercase() }
 
 private fun copyIn(
     context: Context, dirName: String, name: String, open: () -> InputStream,
