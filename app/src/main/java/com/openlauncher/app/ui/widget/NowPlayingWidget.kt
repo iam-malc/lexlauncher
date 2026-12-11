@@ -6,6 +6,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -685,11 +688,26 @@ private fun StandardMinimalPlayer(
                         }
                     }
 
+                    // Owner 2026-12-11: mute and 50% beside the controls; the corner square's own VolumeDuck, so
+                    // both show the same state and keep its safety rules (nothing sent before TopWay reports a level)
+                    val duck = remember { com.openlauncher.app.nav.CornerOverlay.duck(context) }
+                    val vol by duck.state.collectAsState()
+                    val x = LocalColors.current
                     Row(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        val muted = vol.fresh && vol.muted
+                        IconButton(
+                            onClick = { if (!isEditing) duck.toggleMute() }, enabled = vol.fresh,
+                            modifier = Modifier.size(32.dp).clip(LexShape.Pill).background(if (muted) x.red else Color.Transparent)
+                        ) {
+                            Icon(if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                if (muted) "Unmute" else "Mute",
+                                tint = if (muted) Color.White else currentIconColor.copy(alpha = if (vol.fresh) 1f else 0.35f),   // fixed: white on the red mute fill
+                                modifier = Modifier.size(20.dp))
+                        }
                         IconButton(onClick = { if (!isEditing) onPrev() }, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.SkipPrevious, "Prev", tint = currentIconColor, modifier = Modifier.size(20.dp))
                         }
@@ -711,6 +729,18 @@ private fun StandardMinimalPlayer(
                         }
                         IconButton(onClick = { if (!isEditing) onNext() }, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.SkipNext, "Next", tint = currentIconColor, modifier = Modifier.size(20.dp))
+                        }
+                        val half = vol.duck == 50
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.height(32.dp).widthIn(min = 44.dp).alpha(if (vol.fresh) 1f else 0.35f)
+                                .clip(LexShape.Pill)
+                                .border(x.borderWidth, if (half) currentTextColor else currentSubTextColor, LexShape.Pill)
+                                .background(if (half) currentTextColor else Color.Transparent)
+                                .clickable(enabled = vol.fresh && !isEditing) { duck.tap(50) }
+                                .padding(horizontal = 8.dp)
+                        ) {
+                            Text("50%", color = if (half) x.on(currentTextColor) else currentTextColor, fontSize = LexText.Body, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

@@ -613,23 +613,29 @@ fun SettingsScreen(
 
             // Owner 2026-12-10: one Style preset replaces Accent, Background, Gradient and Font colour.
             // Owner 2026-12-11: optionally one style by night and another by day.
+            // Owner 2026-12-11: collapsed by default; the explainer says what's set, tap to change
             val dayStyle = settings.dayStylePreset
-            SettingsRow(
-                label    = "Style",
-                sublabel = if (dayStyle == null) settings.stylePreset.label + ", day and night"
-                           else "Night " + settings.stylePreset.label + " · Day " + dayStyle.label,
-                icon     = Icons.Default.Palette
-            ) {
-                if (dayStyle == null) StyleSwatches(day = false, picked = settings.stylePreset) { p -> onUpdate { copy(stylePreset = p) } }
+            var styleOpen by remember { mutableStateOf(false) }
+            Box(Modifier.clickable { styleOpen = !styleOpen }) {
+                SettingsRow(
+                    label    = "Style",
+                    sublabel = if (dayStyle == null) settings.stylePreset.label + ", day and night"
+                               else "Night " + settings.stylePreset.label + " · Day " + dayStyle.label,
+                    icon     = Icons.Default.Palette
+                ) {
+                    if (styleOpen && dayStyle == null) StyleSwatches(day = false, picked = settings.stylePreset) { p -> onUpdate { copy(stylePreset = p) } }
+                    Icon(if (styleOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (styleOpen) "Close" else "Change",
+                        tint = c.divider, modifier = Modifier.padding(start = 8.dp).size(20.dp))
+                }
             }
-            SettingsRow(label = "Same by day and night", sublabel = "Off: pick a style for each", icon = Icons.Default.Brightness6) {
+            if (styleOpen) SettingsRow(label = "Same by day and night", sublabel = "Off: pick a style for each", icon = Icons.Default.Brightness6) {
                 Switch(
                     checked         = dayStyle == null,
                     onCheckedChange = { same -> onUpdate { copy(dayStylePreset = if (same) null else stylePreset) } },
                     colors          = switchColors()
                 )
             }
-            if (dayStyle != null) {
+            if (styleOpen && dayStyle != null) {
                 SettingsRow(label = "Night", icon = Icons.Default.DarkMode) {
                     StyleSwatches(day = false, picked = settings.stylePreset) { p -> onUpdate { copy(stylePreset = p) } }
                 }

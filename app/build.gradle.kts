@@ -25,8 +25,8 @@ android {
         applicationId  = "com.openlauncher.app"
         minSdk         = 21
         targetSdk      = 36
-        versionCode    = 78
-        versionName    = "0.0.5-lexus.78"   // <upstream base>-lexus.<versionCode>
+        versionCode    = 79
+        versionName    = "0.0.5-lexus.79"   // <upstream base>-lexus.<versionCode>
     }
 
     signingConfigs {
