@@ -699,14 +699,15 @@ private fun StandardMinimalPlayer(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         val muted = vol.fresh && vol.muted
+                        // owner 2026-12-11: smaller and a little lower than prev/play/next, so they read as extras
                         IconButton(
                             onClick = { if (!isEditing) duck.toggleMute() }, enabled = vol.fresh,
-                            modifier = Modifier.size(32.dp).clip(LexShape.Pill).background(if (muted) x.red else Color.Transparent)
+                            modifier = Modifier.align(Alignment.Bottom).size(28.dp)
                         ) {
                             Icon(if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                                 if (muted) "Unmute" else "Mute",
-                                tint = if (muted) Color.White else currentIconColor.copy(alpha = if (vol.fresh) 1f else 0.35f),   // fixed: white on the red mute fill
-                                modifier = Modifier.size(20.dp))
+                                tint = if (muted) x.red else currentIconColor.copy(alpha = if (vol.fresh) 1f else 0.35f),
+                                modifier = Modifier.size(16.dp))
                         }
                         IconButton(onClick = { if (!isEditing) onPrev() }, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.SkipPrevious, "Prev", tint = currentIconColor, modifier = Modifier.size(20.dp))
@@ -731,16 +732,16 @@ private fun StandardMinimalPlayer(
                             Icon(Icons.Default.SkipNext, "Next", tint = currentIconColor, modifier = Modifier.size(20.dp))
                         }
                         val half = vol.duck == 50
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.height(32.dp).widthIn(min = 44.dp).alpha(if (vol.fresh) 1f else 0.35f)
-                                .clip(LexShape.Pill)
-                                .border(x.borderWidth, if (half) currentTextColor else currentSubTextColor, LexShape.Pill)
-                                .background(if (half) currentTextColor else Color.Transparent)
+                        // plain text, no pill; lit = full text colour with a short bar under it
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.align(Alignment.Bottom).size(width = 36.dp, height = 28.dp).alpha(if (vol.fresh) 1f else 0.35f)
                                 .clickable(enabled = vol.fresh && !isEditing) { duck.tap(50) }
-                                .padding(horizontal = 8.dp)
                         ) {
-                            Text("50%", color = if (half) x.on(currentTextColor) else currentTextColor, fontSize = LexText.Body, fontWeight = FontWeight.Bold)
+                            Text("50%", color = if (half) currentTextColor else currentIconColor, fontSize = LexText.Small, fontWeight = FontWeight.Bold)
+                            Box(Modifier.padding(top = 2.dp).size(width = 16.dp, height = 2.dp).clip(LexShape.Bar)
+                                .background(if (half) currentTextColor else Color.Transparent))
                         }
                     }
                 }
