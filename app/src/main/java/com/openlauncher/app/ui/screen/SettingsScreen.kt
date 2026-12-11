@@ -611,30 +611,30 @@ fun SettingsScreen(
 
             SettingsDivider()
 
-            // Owner 2026-12-10: one Style preset replaces Accent, Background, Gradient and Font colour
+            // Owner 2026-12-10: one Style preset replaces Accent, Background, Gradient and Font colour.
+            // Owner 2026-12-11: optionally one style by night and another by day.
+            val dayStyle = settings.dayStylePreset
             SettingsRow(
                 label    = "Style",
-                sublabel = settings.stylePreset.label + " · colours for night; by day only the highlight and outlines change",
+                sublabel = if (dayStyle == null) settings.stylePreset.label + ", day and night"
+                           else "Night " + settings.stylePreset.label + " · Day " + dayStyle.label,
                 icon     = Icons.Default.Palette
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.openlauncher.app.ui.theme.StylePreset.entries.forEach { p ->
-                        val t = com.openlauncher.app.ui.theme.colorsFor(p, day = false)
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(LexShape.Inset)
-                                .background(t.surface)
-                                .border(2.dp, t.accent, LexShape.Inset)   // fixed: the swatch ring is the preset's accent sample, not an object outline
-                                .clickable { onUpdate { copy(stylePreset = p) } }
-                                .semantics { contentDescription = p.label },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (settings.stylePreset == p) androidx.compose.material3.Icon(
-                                Icons.Default.Check, null, tint = t.accent, modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
+                if (dayStyle == null) StyleSwatches(day = false, picked = settings.stylePreset) { p -> onUpdate { copy(stylePreset = p) } }
+            }
+            SettingsRow(label = "Same by day and night", sublabel = "Off: pick a style for each", icon = Icons.Default.Brightness6) {
+                Switch(
+                    checked         = dayStyle == null,
+                    onCheckedChange = { same -> onUpdate { copy(dayStylePreset = if (same) null else stylePreset) } },
+                    colors          = switchColors()
+                )
+            }
+            if (dayStyle != null) {
+                SettingsRow(label = "Night", icon = Icons.Default.DarkMode) {
+                    StyleSwatches(day = false, picked = settings.stylePreset) { p -> onUpdate { copy(stylePreset = p) } }
+                }
+                SettingsRow(label = "Day", icon = Icons.Default.LightMode) {
+                    StyleSwatches(day = true, picked = dayStyle) { p -> onUpdate { copy(dayStylePreset = p) } }
                 }
             }
 
@@ -1277,6 +1277,28 @@ private fun DimSetting(label: String, value: Int, onChange: (Int) -> Unit) {
             colors        = sliderColors(),
             modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         )
+    }
+}
+
+/** One swatch per style: night = tile colour, day = page colour; ring and tick in that cycle's accent. */
+@Composable
+private fun StyleSwatches(day: Boolean, picked: com.openlauncher.app.ui.theme.StylePreset, onPick: (com.openlauncher.app.ui.theme.StylePreset) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.openlauncher.app.ui.theme.StylePreset.entries.forEach { p ->
+            val t = com.openlauncher.app.ui.theme.colorsFor(p, day)
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(LexShape.Inset)
+                    .background(if (day) t.bg else t.surface)
+                    .border(2.dp, t.accent, LexShape.Inset)   // fixed: the swatch ring is the preset's accent sample, not an object outline
+                    .clickable { onPick(p) }
+                    .semantics { contentDescription = p.label + if (day) " by day" else " by night" },
+                contentAlignment = Alignment.Center
+            ) {
+                if (picked == p) androidx.compose.material3.Icon(Icons.Default.Check, null, tint = t.accent, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
 

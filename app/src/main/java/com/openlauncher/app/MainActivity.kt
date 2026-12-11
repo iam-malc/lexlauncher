@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.openlauncher.app.data.DayNightMode
+import com.openlauncher.app.data.styleFor
 import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.ui.components.Sidebar
@@ -100,8 +101,8 @@ class MainActivity : ComponentActivity() {
                 (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
             else d
         }.stateIn(lifecycleScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, vm.isDayMode.value)
-        val cornerPreset = vm.settings.map { it.stylePreset }
-            .stateIn(lifecycleScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, vm.settings.value.stylePreset)
+        val cornerPreset = kotlinx.coroutines.flow.combine(vm.settings, cornerDay) { s, d -> s.styleFor(d) }
+            .stateIn(lifecycleScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, vm.settings.value.styleFor(vm.isDayMode.value))
         corner = com.openlauncher.app.nav.CornerOverlay(this, vm.nowPlaying, cornerDay, cornerPreset, vm::playPause).also {
             it.follow(lifecycleScope, vm.settings.map { s -> s.cornerOverOsmand }, launcherResumed)
         }
@@ -156,7 +157,7 @@ class MainActivity : ComponentActivity() {
             val appPickerTarget by vm.appPickerTarget.collectAsStateWithLifecycle()
 
             // Style preset (owner 2026-12-10): every element reads the role table (LocalColors)
-            val colors         = com.openlauncher.app.ui.theme.colorsFor(settings.stylePreset, isDayMode)
+            val colors         = com.openlauncher.app.ui.theme.colorsFor(settings.styleFor(isDayMode), isDayMode)
             val accent         = colors.accent
             val bg             = colors.bg
             val bgBrush        = if (colors.radial) androidx.compose.ui.graphics.Brush.radialGradient(listOf(colors.bg, colors.bgEnd))

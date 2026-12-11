@@ -66,10 +66,15 @@ data class WidgetConfig(
     val enabled: Boolean = true
 )
 
+/** The style showing now: by day the day style if one is set, otherwise the one style. */
+fun AppSettings.styleFor(day: Boolean) = if (day) dayStylePreset ?: stylePreset else stylePreset
+
 data class AppSettings(
     val vehicleName: String = "MY CAR",
     // Owner 2026-12-10: one Style preset replaces accent / background / gradient / font colour
     val stylePreset: com.openlauncher.app.ui.theme.StylePreset = com.openlauncher.app.ui.theme.StylePreset.BLACK,
+    // Owner 2026-12-11: optional own style by day; null = same as stylePreset (day and night)
+    val dayStylePreset: com.openlauncher.app.ui.theme.StylePreset? = null,
     val wallpaperUri: String = "",
     val fontBold: Boolean = false,
     val textScale: Float = 1.0f,
