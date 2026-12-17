@@ -109,6 +109,7 @@ object OsmAndLink {
     private const val CALLBACK = "net.osmand.aidlapi.IOsmAndAidlCallback"
     private const val TX_REGISTER_NAV_UPDATES = 66   // registerForNavigationUpdates(ANavigationUpdateParams, callback): long
     private const val TX_GET_APP_INFO = 79           // getAppInfo(): AppInfoParams
+    private const val TX_GET_MAP_WIDGET_VALUES = 104 // getMapWidgetValues(out List<AMapWidgetValue>): boolean; 5.5+ only, Location group
     private const val CB_UPDATE_NAVIGATION_INFO = 5  // IOsmAndAidlCallback.updateNavigationInfo(ADirectionInfo)
     private const val CB_LAST = 9                    // the callback interface has 9 methods, all void
     private const val POLL_MS = 2_000L
@@ -122,6 +123,8 @@ object OsmAndLink {
     @Volatile private var remote: IBinder? = null
     @Volatile private var navRegistered = false
     private var answering: Boolean? = null   // poll thread only; logs changes, not every poll
+    @Volatile private var widgetApi = false   // OsmAnd+ 5.5+: code 104 is getMapWidgetValues (on older versions it may be another method)
+    private var lastLimit: String? = null    // poll thread only
     private var bound = false                // main thread only
     private var app: Context? = null
 
@@ -151,6 +154,9 @@ object OsmAndLink {
         override fun onServiceConnected(name: ComponentName?, service: IBinder) {
             Log.i(TAG, "OsmAnd+ API connected")
             navRegistered = false
+            widgetApi = runCatching {
+                androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(app!!.packageManager.getPackageInfo(OsmAnd.PACKAGE, 0)) >= 550_000
+            }.getOrDefault(false)
             remote = service
             wake.trySend(Unit)
         }
@@ -223,6 +229,34 @@ object OsmAndLink {
             val id = runCatching { registerNavUpdates(b) }.getOrDefault(-1L)
             Log.i(TAG, "OsmAnd+ navigation updates: " + if (id >= 0) "registered" else "refused")
         }
+        if (widgetApi) logSpeedLimit(b)
+    }
+
+    /**
+     * Test (lexus.80, owner 2026-12-17): OsmAnd+'s Speed limit widget as it reads, logged on change.
+     * Answers whether it stays current while OsmAnd+ is behind the launcher (its widgets may only
+     * update while its map is on screen; compare with the LexKeys "fg:" lines). Also written to
+     * logs/speedlimit.txt, because the logcat recorder has been dropping most lines since 12 Dec.
+     * ponytail: log only; the nav/speed tile display waits for this answer.
+     */
+    private fun logSpeedLimit(b: IBinder) {
+        val line = try {
+            transact(b, TX_GET_MAP_WIDGET_VALUES) { r -> describeWidgets(r) }
+        } catch (_: DeadObjectException) {
+            return
+        } catch (e: Exception) {
+            "failed: $e"
+        }
+        if (line == lastLimit) return
+        lastLimit = line
+        Log.i(TAG, "speed limit: $line")
+        app?.let { a ->
+            runCatching {
+                val f = java.io.File(com.openlauncher.app.util.Diagnostics.logsDir(a), "speedlimit.txt")
+                if (f.length() > 1_000_000) f.delete()   // ~10,000 changes
+                f.appendText(java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + " " + line + "\n")
+            }
+        }
     }
 
     private fun registerNavUpdates(b: IBinder): Long = transact(b, TX_REGISTER_NAV_UPDATES, { d ->
@@ -245,4 +279,14 @@ object OsmAndLink {
             data.recycle()
         }
     }
+}
+
+/** Reply of getMapWidgetValues: boolean, then a typed list of AMapWidgetValue (each a Bundle: id, title, value, panel, visible). */
+internal fun describeWidgets(r: Parcel): String {
+    if (r.readInt() == 0) return "no answer (OsmAnd+ map not opened since it started, or Location not granted)"
+    val n = r.readInt()
+    val ws = (0 until n.coerceAtLeast(0)).mapNotNull { if (r.readInt() != 0) r.readBundle(Bundle::class.java.classLoader) else null }
+    val w = ws.firstOrNull { it.getString("id").orEmpty().startsWith("max_speed") }
+        ?: return "no Speed limit widget on OsmAnd+'s map (widgets: ${ws.joinToString(" ") { it.getString("id").orEmpty() }})"
+    return "'${w.getString("value")}' visible=${w.getBoolean("visible")}"
 }
