@@ -10,6 +10,9 @@ import android.provider.Settings
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -79,10 +82,11 @@ class CornerOverlay(
 ) {
     private val app = context.applicationContext
     private val duck = duck(app)
-    private var view: ComposeView? = null
+    private var view: View? = null
     private var owner: OverlayOwner? = null
     private var lp: WindowManager.LayoutParams? = null
     private var scale = 1f
+    private var screenW = 0; private var screenH = 0
     private val warned = mutableSetOf<String>()
 
     /**
@@ -126,6 +130,7 @@ class CornerOverlay(
             ).apply {
                 gravity = Gravity.TOP or Gravity.END
                 x = (RIGHT * s).roundToInt(); y = (TOP * s).roundToInt()
+                if (collapsed.value) tabAt?.let { (tx, ty) -> x = tx; y = ty }
                 title = TAG
             }
             val v = ComposeView(app).apply {
@@ -143,17 +148,63 @@ class CornerOverlay(
                     }
                 }
             }
-            wm.addView(v, lp)
-            view = v; owner = o; showing = this; this.lp = lp; scale = s
+            // a ViewGroup's own OnTouchListener never fires while Compose's child takes the touch, so wrap it
+            val frame = object : android.widget.FrameLayout(app) {
+                override fun dispatchTouchEvent(e: MotionEvent) = onTabTouch(this, v, e) || super.dispatchTouchEvent(e)
+            }.apply { addView(v) }
+            wm.addView(frame, lp)
+            view = frame; owner = o; showing = this; this.lp = lp; scale = s; screenW = dm.widthPixels; screenH = dm.heightPixels
             Log.i(TAG, "shown ${size}x$size px at x=${dm.widthPixels - lp.x - size} y=${lp.y} (screen ${dm.widthPixels}x${dm.heightPixels}, 1 board px = $s px)")
         }.onFailure { o.destroy(); Log.w(TAG, "show failed", it) }
+    }
+
+    /**
+     * Owner (22 Dec): hold the collapsed tab, then drag it anywhere (corners hold OsmAnd+'s info, so no snapping).
+     * Raw screen coordinates, because the window moves under the finger. A plain tap still expands it.
+     */
+    private var down = floatArrayOf(0f, 0f); private var from = intArrayOf(0, 0)
+    private var dragging = false; private var decided = false
+
+    /** True = the drag took this event; false = it goes on to the tab (tap to expand) as before. */
+    private fun onTabTouch(root: View, compose: View, e: MotionEvent): Boolean {
+        val p = lp
+        if (p == null || !collapsed.value) return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { down = floatArrayOf(e.rawX, e.rawY); from = intArrayOf(p.x, p.y); dragging = false; decided = false }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = e.rawX - down[0]; val dy = e.rawY - down[1]
+                if (!decided && kotlin.math.hypot(dx, dy) > ViewConfiguration.get(app).scaledTouchSlop) {
+                    decided = true
+                    if (e.eventTime - e.downTime >= ViewConfiguration.getLongPressTimeout()) {
+                        // the tab's tap must not fire on release: cancel the gesture for Compose first
+                        MotionEvent.obtain(e).also { it.action = MotionEvent.ACTION_CANCEL; compose.dispatchTouchEvent(it); it.recycle() }
+                        dragging = true
+                    }
+                }
+                if (dragging) {
+                    // gravity END: x counts from the right edge
+                    p.x = (from[0] - dx.roundToInt()).coerceIn(0, (screenW - p.width).coerceAtLeast(0))
+                    p.y = (from[1] + dy.roundToInt()).coerceIn(0, (screenH - p.height).coerceAtLeast(0))
+                    runCatching { app.getSystemService(WindowManager::class.java).updateViewLayout(root, p) }
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                dragging = false; tabAt = p.x to p.y
+                Log.i(TAG, "tab moved to x=${screenW - p.x - p.width} y=${p.y}")
+                return true
+            }
+        }
+        return false
     }
 
     /** Board M option 1: the window shrinks to the tab in the same corner, so OsmAnd+ gets the rest back. */
     private fun setCollapsed(on: Boolean) {
         collapsed.value = on
+        tabAt = null   // owner (22 Dec): expanding puts it back in the top-right corner, and the next collapse starts there
         val v = view ?: return; val p = lp ?: return
         p.width = ((if (on) TAB else SQUARE) * scale).roundToInt(); p.height = p.width
+        p.x = (RIGHT * scale).roundToInt(); p.y = (TOP * scale).roundToInt()
         runCatching { app.getSystemService(WindowManager::class.java).updateViewLayout(v, p) }.onFailure { Log.w(TAG, "resize failed", it) }
         Log.i(TAG, if (on) "collapsed to ${p.width}x${p.height} px" else "expanded to ${p.width}x${p.height} px")
     }
@@ -179,6 +230,7 @@ class CornerOverlay(
         // Owner (10 Dec): stays collapsed until tapped, open again on the next car start. ponytail: kept in
         // memory only; TopWay's TWService kills the launcher at ignition off, so a car start begins expanded.
         private val collapsed = kotlinx.coroutines.flow.MutableStateFlow(false)
+        private var tabAt: Pair<Int, Int>? = null   // where the tab was dragged (x from the right, y); memory only, like [collapsed]
 
         // ponytail: one window per process; a second MainActivity (e.g. the installer's Open) skips add()
         private var showing: CornerOverlay? = null
